@@ -67,7 +67,7 @@ function InvestSheet({ b, onClose }) {
     setBusy(true);
     try { const { data } = await api.post(`/baskets/${b.id}/invest`, { venue: v, amount_inr: Number(amount) }); setDone(data || {}); }
     catch (e) {
-      if (e?.response?.status === 409 || errCode(e) === "short_usdt") setShort(e?.response?.data?.detail || {});
+      if (errCode(e) === "short_usdt") setShort(e?.response?.data?.detail || {});   // 409 in_progress shows its own message
       else setErr(apiError(e));
     } finally { setBusy(false); }
   };

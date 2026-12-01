@@ -55,9 +55,12 @@ const BTN_STYLES = {
   link: "bg-transparent text-bz-accent font-semibold text-[15px] px-0 py-1",
 };
 
-export function Button({ variant = "primary", loading = false, className = "", children, type = "button", ...rest }) {
+// `disabled` is taken out of `rest` on purpose: spread after it, the caller's disabled={false} switched the button back
+// on while it was loading, so a second tap could repeat the request (review 1 Dec: basket "Buy now" places real orders).
+export function Button({ variant = "primary", loading = false, disabled = false, className = "", children, type = "button", ...rest }) {
   return (
-    <button type={type} className={`${BTN_BASE} ${BTN_STYLES[variant]} ${className}`} disabled={loading || rest.disabled} {...rest}>
+    <button type={type} className={`${BTN_BASE} ${BTN_STYLES[variant]} ${className}`} {...rest} disabled={loading || disabled}
+      aria-busy={loading || undefined}>
       {loading && <Loader2 className="w-4 h-4 animate-spin" aria-hidden />}
       {children}
     </button>

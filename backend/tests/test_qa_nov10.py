@@ -295,7 +295,8 @@ def test_anon_xray_cleared_or_forged_cookie_gets_no_fresh_check(client, monkeypa
         client.cookies.clear()
         client.cookies.set("cz_anon", f"forged{i:04d}abcdef")
         codes.append(client.post("/api/xray", json={"query": "SOL"}).status_code)
-    assert codes == [200, 200, 200, 402, 402]                                           # only the small no-cookie allowance
+    # The landing-page visitor already used 1 of the network's 3 visitor checks (review 1 Dec).
+    assert codes == [200, 200, 402, 402, 402]
 
 
 def test_anon_cookie_is_signed():
