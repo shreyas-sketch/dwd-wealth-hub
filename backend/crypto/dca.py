@@ -44,6 +44,15 @@ async def legs(db, p: dict) -> dict[str, float]:
     return {p["coin"]: p["amount_inr"]}
 
 
+def short_usdt_hint(venue: str) -> str:
+    """What to do when the balance is short. KuCoin puts deposits in the Funding account, but buys can only use the
+    Trading account (the balance read here), so a member who deposited enough still sees "not enough"."""
+    if venue == "kucoin":
+        return ("Top up on KuCoin, then move the USDT from your Funding account to your Trading account "
+                "(Assets → Transfer). Buys can only use USDT in the Trading account.")
+    return f"Top up on {venue_name(venue)}."
+
+
 async def execute(db, user_id: str, venue: str, amounts_inr: dict[str, float], *, ref: str, now: datetime,
                   note: str) -> list[dict]:
     """Market-buy each coin with USDT on the user's exchange. Checks the balance first (all or nothing)."""
@@ -55,8 +64,8 @@ async def execute(db, user_id: str, venue: str, amounts_inr: dict[str, float], *
     bal = await ad.balances()
     have = float(bal.get("USDT", 0.0))
     if have + 1e-6 < need_usdt:
-        raise ExchangeError(f"Not enough USDT: this needs {need_usdt:,.2f} USDT and you have {have:,.2f} USDT. Top up on {venue_name(venue)}.",
-                            code="short_usdt")
+        raise ExchangeError(f"Not enough USDT: this needs {need_usdt:,.2f} USDT and you have {have:,.2f} USDT. "
+                            + short_usdt_hint(venue), code="short_usdt")
     out = []
     for i, (coin, inr) in enumerate(amounts_inr.items()):
         usdt = round(inr / fx, 2)
@@ -137,7 +146,7 @@ async def run_job(ctx) -> dict:
                 rows = await execute(db, p["user_id"], p["venue"], amounts, ref=p["_id"], now=now, note="Autopilot buy")
             except (ExchangeError, links.LinkError) as e:
                 msg = str(e)
-                await db.dca_plans.update_one({"_id": p["_id"]}, {"$set": {"last_error": msg[:160], "last_error_at": now}})
+                await db.dca_plans.update_one({"_id": p["_id"]}, {"$set": {"last_error": msg[:300], "last_error_at": now}})
                 await events.track(db, "dca_failed", user_id=p["user_id"], props={"reason": getattr(e, "code", "error")})
                 await alert(db, p["user_id"], "autopilot", f"Autopilot couldn't buy {name}", msg[:300], link="/app/autopilot",
                             dedupe=f"apf:{p['_id']}:{now.date().isoformat()}")

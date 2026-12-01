@@ -13,13 +13,17 @@ import { useConfirm } from "../components/Confirm";
 
 const VENUES = ["kucoin", "binance"];
 
-function LinkSheet({ open, onClose, initialVenue }) {
+// An exchange the team switched off (Admin › Features) isn't offered. One the member already linked stays listed so
+// they can still unlink it. (Binance answers 451 to our US servers, so it is off until the server moves.)
+const offered = (v) => v.available !== false;
+
+function LinkSheet({ open, onClose, initialVenue, choices = VENUES }) {
   const qc = useQueryClient();
-  const [venue, setVenue] = useState(initialVenue || "kucoin");
+  const [venue, setVenue] = useState(initialVenue || choices[0] || "kucoin");
   const [f, setF] = useState({ api_key: "", api_secret: "", passphrase: "" });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
-  useEffect(() => { if (open) { setVenue(initialVenue || "kucoin"); setF({ api_key: "", api_secret: "", passphrase: "" }); setErr(""); } }, [open, initialVenue]);
+  useEffect(() => { if (open) { setVenue(initialVenue || choices[0] || "kucoin"); setF({ api_key: "", api_secret: "", passphrase: "" }); setErr(""); } }, [open, initialVenue]); // eslint-disable-line react-hooks/exhaustive-deps
   const submit = async (e) => {
     e.preventDefault();
     setBusy(true); setErr("");
@@ -37,7 +41,7 @@ function LinkSheet({ open, onClose, initialVenue }) {
   return (
     <Sheet open={open} onClose={onClose} title="Link your exchange">
       <form onSubmit={submit} className="space-y-4">
-        <Segmented options={VENUES.map((v) => ({ value: v, label: venueName(v) }))} value={venue} onChange={setVenue} label="Exchange" testid="link-venue" />
+        {choices.length > 1 && <Segmented options={choices.map((v) => ({ value: v, label: venueName(v) }))} value={venue} onChange={setVenue} label="Exchange" testid="link-venue" />}
         <div className="rounded-bzbtn border border-bz-accent bg-bz-accent-tint px-3.5 py-3 flex gap-2.5">
           <ShieldCheck className="w-5 h-5 text-bz-accent shrink-0 mt-0.5" aria-hidden />
           <p className="text-[14px]"><b>Trading ON, Withdrawals OFF.</b> We refuse keys that can withdraw. Your coins stay in your own {name} account; we can only place buys.</p>
@@ -47,6 +51,7 @@ function LinkSheet({ open, onClose, initialVenue }) {
           <li>Turn on <b>{venue === "kucoin" ? "General + Spot trading" : "Reading + Spot trading"}</b>. Leave <b>Withdrawals off</b>.</li>
           {venue === "kucoin" && <li>Set an API passphrase and note it down.</li>}
           <li>Paste the details below.</li>
+          {venue === "kucoin" && <li data-testid="link-kucoin-trading">Before each buy date, move your USDT from <b>Funding</b> to <b>Trading</b> (Assets → Transfer). KuCoin puts deposits in Funding, and buys can only use Trading.</li>}
         </ol>
         <Field label="API key"><Input value={f.api_key} onChange={(e) => setF({ ...f, api_key: e.target.value })} autoComplete="off" spellCheck={false} data-testid="link-key" /></Field>
         <Field label="Secret key"><Input type="password" value={f.api_secret} onChange={(e) => setF({ ...f, api_secret: e.target.value })} autoComplete="off" data-testid="link-secret" /></Field>
@@ -65,7 +70,7 @@ function Balance({ venue }) {
   const q = useQuery({ queryKey: ["autopilot-balance", venue], queryFn: async () => (await api.get(`/autopilot/balance/${venue}`, { _silentGate: true })).data, staleTime: 60_000 });
   if (q.isLoading) return <span className="text-[13px] text-bz-muted">Checking balance…</span>;
   if (q.isError || !q.data) return <span className="text-[13px] text-bz-muted">Balance not available</span>;
-  return <span className="text-[13px]"><b className="tabular">{Number(q.data.usdt || 0).toLocaleString("en-IN", { maximumFractionDigits: 2 })} USDT</b> <span className="text-bz-muted">≈ {inr(q.data.inr_est)}</span></span>;
+  return <span className="text-[13px]"><b className="tabular">{Number(q.data.usdt || 0).toLocaleString("en-IN", { maximumFractionDigits: 2 })} USDT</b> <span className="text-bz-muted">≈ {inr(q.data.inr_est)}{venue === "kucoin" ? " in your Trading account" : ""}</span></span>;
 }
 
 function VenueRow({ v, onLink }) {
@@ -102,7 +107,7 @@ function NewPlan({ d }) {
   const coins = d.allowed?.coins?.length ? d.allowed.coins : ["BTC"];
   const freqs = d.allowed?.frequencies?.length ? d.allowed.frequencies : ["monthly"];
   const min = d.min_inr || 1000;
-  const linked = (d.venues || []).filter((v) => v.linked);
+  const linked = (d.venues || []).filter((v) => v.linked && offered(v));
   const [venue, setVenue] = useState(linked[0]?.venue || "kucoin");
   const [coin, setCoin] = useState(coins[0]);
   const [amount, setAmount] = useState(Math.max(min, 2000));
@@ -150,8 +155,11 @@ export default function Autopilot() {
         {header}
         <Loadable q={q} what="your autopilot" lines={5}>
           {(d) => {
-            const venues = (d.venues || []).length ? d.venues : VENUES.map((v) => ({ venue: v, linked: false }));
-            const anyLinked = venues.some((v) => v.linked);
+            const all = (d.venues || []).length ? d.venues : VENUES.map((v) => ({ venue: v, linked: false }));
+            const venues = all.filter((v) => offered(v) || v.linked);
+            const choices = venues.filter(offered).map((v) => v.venue);
+            const names = choices.map(venueName).join(" or ") || "a supported exchange";
+            const anyLinked = venues.some((v) => v.linked && offered(v));
             const plans = d.plans || [];
             const invested = plans.reduce((s, p) => s + (Number(p.invested_inr) || 0), 0);
             const value = plans.reduce((s, p) => s + (Number(p.value_inr) || 0), 0);
@@ -160,7 +168,8 @@ export default function Autopilot() {
                 <Card>
                   <Label>Your exchanges</Label>
                   <ul className="divide-y divide-bz-line">{venues.map((v) => <VenueRow key={v.venue} v={v} onLink={setLink} />)}</ul>
-                  {!anyLinked && <Button className="w-full mt-3" onClick={() => setLink("kucoin")} data-testid="link-open">Link an exchange</Button>}
+                  {!anyLinked && choices.length > 0 && <Button className="w-full mt-3" onClick={() => setLink(choices[0])} data-testid="link-open">Link {choices.length === 1 ? `your ${venueName(choices[0])} account` : "an exchange"}</Button>}
+                  {!choices.length && <p className="text-[14px] text-bz-muted mt-3">Linking an exchange is paused right now. Your plans are safe.</p>}
                 </Card>
                 {d.enabled === false && <Card inset><p className="text-[14px]">Autopilot buys are paused for maintenance. Your plans are safe and will resume.</p></Card>}
                 {plans.length > 0 && (
@@ -177,15 +186,15 @@ export default function Autopilot() {
                 <Card>
                   <Label>{plans.length ? "Add another autopilot" : "Start an autopilot"}</Label>
                   {anyLinked ? <NewPlan d={{ ...d, venues }} /> : (
-                    <Empty icon={Repeat} title="Link an exchange to start" sub="You need a KuCoin or Binance account with some USDT in it. We buy from there; your coins stay with you." />
+                    <Empty icon={Repeat} title="Link an exchange to start" sub={`You need a ${names} account with some USDT in it. We buy from there; your coins stay with you.`} />
                   )}
                 </Card>
-                <p className="text-[12px] text-bz-muted">Buys run at about 10 am IST. Keep enough USDT in your exchange; if it's short we skip that buy and tell you in your inbox. Crypto is unregulated in India and volatile; 30% tax and 1% TDS apply.</p>
+                <p className="text-[12px] text-bz-muted">Buys run at about 10 am IST. Keep enough USDT in your exchange (on KuCoin, in the Trading account); if it's short we skip that buy and tell you in your inbox. Crypto is unregulated in India and volatile; 30% tax and 1% TDS apply.</p>
               </>
             );
           }}
         </Loadable>
-        <LinkSheet open={!!link} initialVenue={link} onClose={() => setLink(null)} />
+        <LinkSheet open={!!link} initialVenue={link} choices={(q.data?.venues || []).filter(offered).map((v) => v.venue)} onClose={() => setLink(null)} />
       </div>
     </Gate>
   );
