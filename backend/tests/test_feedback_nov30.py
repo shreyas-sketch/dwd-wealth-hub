@@ -73,3 +73,34 @@ def test_trades_saved_before_the_change_still_show(client, mdb):
     t = client.get("/api/paper").json()["trades"]
     assert len(t) == 1 and t[0]["source"] == "Basket: Bitcoin Core"
     assert abs(t[0]["qty"] - 0.0005) < 1e-9 and t[0]["pnl_inr"] is None and t[0]["id"]
+
+
+async def test_team_listing_hides_the_automatic_one_for_that_coin(mdb, fakes):
+    from features.airdrops import AirdropIn, save
+    base = {"coin": "ASTER", "source": "auto", "status": "live", "steps": [], "hidden": False}
+    await mdb.airdrops.insert_many([{**base, "_id": "auto1", "name": "Aster Airdrop"},
+                                    {**base, "_id": "bonk1", "coin": "BONK", "name": "Bonk Drop"}])
+    # An ended listing from the team doesn't hide the live automatic one.
+    await save(AirdropIn(name="Aster S1 (over)", coin="aster", status="ended"))
+    assert (await mdb.airdrops.find_one({"_id": "auto1"}))["hidden"] is False
+    team = await save(AirdropIn(name="Aster S3 (team)", coin="aster", status="live"))
+    a = await mdb.airdrops.find_one({"_id": "auto1"})
+    assert a["hidden"] is True and a["duplicate_of"] == team["id"]
+    assert (await mdb.airdrops.find_one({"_id": "bonk1"}))["hidden"] is False   # other coins untouched
+
+
+def test_realised_pnl_follows_the_price(client, monkeypatch):
+    from features import paper
+    qa_login(client)
+    price = {"SOL": 10_000.0}
+
+    async def prices(syms):
+        return {s: price[s] for s in syms if s in price}
+    monkeypatch.setattr(paper, "_prices_inr", prices)
+    client.post("/api/paper/trade", json={"symbol": "SOL", "side": "buy", "amount_inr": 5000})   # 0.5 SOL at ₹10,000
+    price["SOL"] = 12_000.0
+    t = client.post("/api/paper/trade", json={"symbol": "SOL", "side": "sell", "amount_inr": 3000}).json()["trades"][0]
+    assert abs(t["qty"] - 0.25) < 1e-9 and abs(t["pnl_inr"] - 500) < 0.01             # sold 0.25 bought for ₹2,500
+    price["SOL"] = 8_000.0
+    t = client.post("/api/paper/trade", json={"symbol": "SOL", "side": "sell", "amount_inr": 99999}).json()["trades"][0]
+    assert abs(t["qty"] - 0.25) < 1e-9 and abs(t["pnl_inr"] - (-500)) < 0.01           # the rest, at a loss
