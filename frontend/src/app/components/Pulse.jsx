@@ -190,18 +190,18 @@ export function MarketStrip({ pulse: p }) {
           </li>
         ))}
       </ul>
-      <div className="grid grid-cols-1 sm:grid-cols-3 border-t border-bz-line">
-        <div className="px-5 py-4"><Mood fg={p.fear_greed} /></div>
+      <div className="grid grid-cols-2 sm:grid-cols-3 border-t border-bz-line">
+        <div className="col-span-2 sm:col-span-1 px-5 py-4"><Mood fg={p.fear_greed} /></div>
         {(p.total_mcap_usd != null || p.btc_dominance_pct != null) && (
           <div className="px-5 py-4 border-t sm:border-t-0 sm:border-l border-bz-line min-w-0">
-            <p className="text-[14px] text-bz-muted">Whole crypto market</p>
+            <p className="text-[14px] text-bz-muted truncate">Whole crypto market</p>
             <p className="font-bzdisplay text-[25px] font-bold tabular leading-tight mt-0.5">{usdShort(p.total_mcap_usd)}</p>
             {Number.isFinite(Number(p.btc_dominance_pct)) && p.btc_dominance_pct != null && <p className="text-[13px] text-bz-muted">Bitcoin is {Number(p.btc_dominance_pct).toFixed(1)}% of it</p>}
           </div>
         )}
         {etf && etf.net_usd_m != null && (
-          <div className="px-5 py-4 border-t sm:border-t-0 sm:border-l border-bz-line min-w-0">
-            <p className="text-[14px] text-bz-muted">Money into Bitcoin ETFs{etf.date ? `, ${sdate(etf.date)}` : ""}</p>
+          <div className="px-5 py-4 border-t sm:border-t-0 border-l border-bz-line min-w-0">
+            <p className="text-[14px] text-bz-muted leading-snug">Money into Bitcoin ETFs{etf.date ? `, ${sdate(etf.date)}` : ""}</p>
             <p className={`font-bzdisplay text-[25px] font-bold tabular leading-tight mt-0.5 ${etf.net_usd_m >= 0 ? "text-bz-accent" : "text-bz-miss"}`}>
               {etf.net_usd_m >= 0 ? "+" : "−"}${Math.abs(etf.net_usd_m).toLocaleString("en-US")}M
             </p>

@@ -98,16 +98,16 @@ export default function MyPlan() {
 
         <section className="space-y-3">
           <div>
-            <Label className="mb-1">Paper Money</Label>
-            <h2 className="font-bzserif text-[26px] font-semibold leading-tight">Practise <span className="text-bz-accent">before real money.</span></h2>
+            <h2 className="font-bzdisplay text-[25px] font-bold leading-tight">Paper Money</h2>
+            <p className="text-[15px] text-bz-muted mt-0.5">Practise your plan with pretend money before using real money.</p>
           </div>
           <PaperSection selectedPlan={current} />
         </section>
 
         <section className="space-y-3">
           <div>
-            <Label className="mb-1">My real portfolio</Label>
-            <h2 className="font-bzserif text-[26px] font-semibold leading-tight">What you <span className="text-bz-accent">actually hold.</span></h2>
+            <h2 className="font-bzdisplay text-[25px] font-bold leading-tight">Your real portfolio</h2>
+            <p className="text-[15px] text-bz-muted mt-0.5">What you actually hold on your linked exchange.</p>
           </div>
           <PortfolioSection />
         </section>

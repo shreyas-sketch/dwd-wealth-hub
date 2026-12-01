@@ -106,6 +106,17 @@ input[type="number"] {
   -moz-appearance: textfield;
 }
 
+/* Sticky top bar: the page shows faintly through it while scrolling. */
+.cz-bar {
+  background-color: var(--bz-bg);
+}
+@supports (backdrop-filter: blur(1px)) {
+  .cz-bar {
+    background-color: color-mix(in srgb, var(--bz-bg) 82%, transparent);
+    backdrop-filter: saturate(1.4) blur(12px);
+  }
+}
+
 .tabular {
   font-variant-numeric: tabular-nums;
 }

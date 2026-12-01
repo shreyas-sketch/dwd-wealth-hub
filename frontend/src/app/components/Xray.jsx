@@ -1,5 +1,5 @@
 // Coin X-Ray: one input → a plain safe / risky / likely-scam answer. Used on the public page and /app/xray.
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { CheckCircle2, ScanSearch, XCircle } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -116,16 +116,18 @@ export function XrayResult({ r }) {
   );
 }
 
-export default function XrayBox({ onDone, autoFocus = false }) {
+// initialQuery: text sent from the top bar's quick check; it is checked once on arrival.
+export default function XrayBox({ onDone, autoFocus = false, initialQuery = "" }) {
   const { user } = useAuth();
   const trialDays = useTrialDays();
   const qc = useQueryClient();
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(initialQuery);
   const [state, setState] = useState({ status: "idle" });
+  const ran = useRef(false);
 
-  const run = async (e) => {
+  const run = async (e, text) => {
     e?.preventDefault();
-    const q = query.trim();
+    const q = (text ?? query).trim();
     if (!q) return;
     setState({ status: "loading" });
     track("tool_opened", { tool: "xray", anon: !user });
@@ -141,6 +143,10 @@ export default function XrayBox({ onDone, autoFocus = false }) {
       else setState({ status: "error", msg: apiError(err) });
     }
   };
+
+  useEffect(() => {
+    if (initialQuery.trim() && !ran.current) { ran.current = true; run(null, initialQuery); }
+  }, [initialQuery]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className="space-y-3">

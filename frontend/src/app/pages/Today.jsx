@@ -7,7 +7,7 @@
 //   cycle dial panel                       ← components/CycleDial.jsx
 //   market strip                           ← components/Pulse.jsx MarketStrip
 //   your goal (wide) | what changed (verdicts, radar, inbox)
-//   tools list (phone only: the sidebar lists the same tools on a computer)
+//   tools list (phone only: the rail or sidebar lists the same tools on a tablet or computer)
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle, ChevronRight, Lock } from "lucide-react";
@@ -28,7 +28,7 @@ function greeting() {
 // A quiet surface for a group of related things. Radius sits between the hero (28) and inputs (12).
 function Group({ title, action, children, className = "", testid }) {
   return (
-    <section className={`rounded-bzcard bg-bz-card border border-bz-line px-5 py-4 ${className}`} data-testid={testid}>
+    <section className={`rounded-bzcard bg-bz-card border border-bz-line px-5 py-5 flex flex-col ${className}`} data-testid={testid}>
       <div className="flex items-baseline justify-between gap-3">
         <h2 className="font-bzdisplay text-[20px] font-bold">{title}</h2>
         {action}
@@ -62,15 +62,15 @@ function GoalGroup({ goal, plan }) {
   } : null);
   if (!g) {
     return (
-      <Group title="Your goal" className="md:col-span-7">
+      <Group title="Your goal" className="lg:col-span-7">
         <p className="text-[16px] mt-2 max-w-[48ch]">Pick a goal in rupees, like a down payment or 1 Bitcoin, and get a simple monthly plan. You also get ₹1,00,000 of practice money to try it.</p>
-        <LinkButton to="/app/plan" className="mt-4 w-full sm:w-auto">Make my plan</LinkButton>
+        <div className="mt-auto pt-5"><LinkButton to="/app/plan" className="w-full sm:w-auto">Make my plan</LinkButton></div>
       </Group>
     );
   }
   const p = Math.max(0, Math.min(100, Number(g.pct) || 0));
   return (
-    <Group title="Your goal" className="md:col-span-7" testid="goal-card" action={<Link to="/app/plan" className={linkCls}>Open plan</Link>}>
+    <Group title="Your goal" className="lg:col-span-7" testid="goal-card" action={<Link to="/app/plan" className={linkCls}>Open plan</Link>}>
       <p className="text-[16px] text-bz-muted mt-1">{g.name || "My goal"}</p>
       <p className="mt-3 flex items-baseline gap-2 flex-wrap">
         <span className="font-bzdisplay text-[39px] font-bold leading-none tabular">{inr(g.value_inr || 0)}</span>
@@ -80,7 +80,7 @@ function GoalGroup({ goal, plan }) {
         <span className="absolute inset-y-0 left-0 rounded-full bg-bz-gold" style={{ width: `${Math.max(p, 2)}%` }} />
       </div>
       <p className="text-[14px] mt-2"><b className="tabular">{p.toFixed(0)}%</b> <span className="text-bz-muted">of the way there.</span></p>
-      <p className="text-[13px] text-bz-muted mt-3 max-w-[60ch]">
+      <p className="text-[13px] text-bz-muted mt-auto pt-3 max-w-[60ch]">
         {g.source === "portfolio" ? "Counted from your linked exchange." : g.source === "paper" ? "Practice only: this is your Paper Money, not real money. Link an exchange to track the real thing." : "Start Paper Money or link an exchange to track it."}
       </p>
     </Group>
@@ -107,7 +107,7 @@ function WhatChanged({ canRadar, unread }) {
   const changed = (verdicts.data?.coins || []).filter((c) => c.changed_from);
   const fresh = (radar.data?.items || []).slice(0, 3);
   return (
-    <Group title="What changed" className="md:col-span-5" testid="what-changed">
+    <Group title="What changed" className="lg:col-span-5" testid="what-changed">
       {verdicts.isLoading ? <Skeleton lines={3} className="mt-3" /> : (
         <ul className="mt-1 divide-y divide-bz-line">
           {unread > 0 && (
@@ -137,7 +137,7 @@ function WhatChanged({ canRadar, unread }) {
   );
 }
 
-// Phone only. A plain list, split into what's open on your plan and what isn't, instead of 13 identical cards.
+// Phone only (a tablet has the rail, a computer the sidebar). A plain list, split into what's open on your plan and what isn't, instead of 13 identical cards.
 function Tools() {
   const { user, plan } = useAuth();
   const admin = user?.role === "admin";
@@ -162,7 +162,7 @@ function Tools() {
     </ul>
   );
   return (
-    <section className="lg:hidden" aria-labelledby="tools-title">
+    <section className="md:hidden" aria-labelledby="tools-title">
       <h2 id="tools-title" className="font-bzdisplay text-[20px] font-bold">Your tools</h2>
       {list(open)}
       {locked.length > 0 && (
@@ -188,8 +188,8 @@ export default function Today() {
   return (
     <div className="space-y-5 md:space-y-6">
       <header>
-        <p className="text-[16px] text-bz-muted">{istLongToday()}</p>
-        <h1 className="font-bzdisplay text-[39px] sm:text-[49px] font-bold leading-[1.02] tracking-[-0.01em] mt-0.5">
+        <p className="text-[15px] sm:text-[16px] text-bz-muted">{istLongToday()}</p>
+        <h1 className="font-bzdisplay text-[31px] sm:text-[39px] lg:text-[44px] font-bold leading-[1.05] tracking-[-0.01em] mt-0.5">
           {greeting()}{firstName ? `, ${firstName}` : ""}
         </h1>
       </header>
@@ -207,9 +207,9 @@ export default function Today() {
         </>
       )}
 
-      <div className="grid gap-5 md:gap-6 md:grid-cols-12 items-start">
+      <div className="grid gap-5 md:gap-6 lg:grid-cols-12 items-start">
         {plans.isLoading && !coach.data
-          ? <section className="md:col-span-7 rounded-bzcard bg-bz-card border border-bz-line p-5"><Skeleton lines={3} /></section>
+          ? <section className="lg:col-span-7 rounded-bzcard bg-bz-card border border-bz-line p-5"><Skeleton lines={3} /></section>
           : <GoalGroup goal={coach.data?.goal} plan={first} />}
         <WhatChanged canRadar={canRadar} unread={inbox.data?.unread || 0} />
       </div>
