@@ -5,7 +5,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Lock, Wallet } from "lucide-react";
 import { api, apiError } from "@/lib/api";
-import { inr, inrPrice, inrShort, sdate } from "@/lib/format";
+import { dtime, inr, inrPrice, inrShort, sdate } from "@/lib/format";
 
 const Rs = ({ v }) => <><span className="sm:hidden">{inrShort(v)}</span><span className="hidden sm:inline">{inr(v)}</span></>;
 import { AXIS_TICK, C, TOOLTIP } from "../chart";
@@ -15,6 +15,61 @@ import { useConfirm } from "../Confirm";
 
 const COINS = ["BTC", "ETH", "SOL", "XRP"];   // fallback; the server sends the full list as `tradable`
 const lakhAxis = (v) => (Math.abs(v) >= 1e5 ? `₹${(v / 1e5).toFixed(2)} L` : `₹${Math.round(v / 1000)}K`);
+
+// Every practice fill, newest first, shaped like an exchange's trade history (time, pair, side, price, quantity, total,
+// fee, realised P&L on sells). Feedback 30 Nov: the console had no record of the trades made.
+function TradeHistory({ trades }) {
+  const [all, setAll] = useState(false);
+  const rows = trades || [];
+  if (!rows.length) return null;
+  const shown = all ? rows : rows.slice(0, 10);
+  const qty = (v) => Number(v || 0).toLocaleString("en-IN", { maximumFractionDigits: 8 });
+  return (
+    <Card data-testid="paper-trades">
+      <div className="flex items-baseline justify-between gap-3">
+        <Label>Transaction history</Label>
+        <span className="text-[12px] text-bz-muted">{rows.length} {rows.length === 1 ? "trade" : "trades"} · practice, no fees</span>
+      </div>
+      <div className="overflow-x-auto -mx-5 px-5">
+        <table className="w-full text-[13px] sm:text-[14px] tabular sm:min-w-[640px]">
+          <thead><tr className="text-left text-bz-muted text-[12px] sm:text-[13px]">
+            <th className="py-2 pr-2 font-medium">Time</th>
+            <th className="py-2 px-2 font-medium">Pair</th>
+            <th className="py-2 px-2 font-medium">Side</th>
+            <th className="py-2 px-2 font-medium text-right hidden sm:table-cell">Price</th>
+            <th className="py-2 px-2 font-medium text-right hidden sm:table-cell">Quantity</th>
+            <th className="py-2 px-2 font-medium text-right">Total</th>
+            <th className="py-2 pl-2 font-medium text-right">P&amp;L</th>
+          </tr></thead>
+          <tbody>
+            {shown.map((t) => (
+              <tr key={t.id} className="border-t border-bz-line align-top" data-testid="paper-trade-row">
+                <td className="py-2.5 pr-2">
+                  <div className="whitespace-nowrap">{dtime(t.at)}</div>
+                  <div className="text-[11px] text-bz-muted">{t.source}</div>
+                  <div className="text-[11px] text-bz-muted font-bzmono hidden sm:block">{t.id}</div>
+                </td>
+                <td className="py-2.5 px-2 font-semibold whitespace-nowrap">{t.symbol}/INR</td>
+                <td className={`py-2.5 px-2 font-semibold ${t.side === "buy" ? "text-bz-accent" : "text-bz-miss"}`}>{t.side === "buy" ? "Buy" : "Sell"}</td>
+                <td className="py-2.5 px-2 text-right hidden sm:table-cell">{inrPrice(t.price_inr)}</td>
+                <td className="py-2.5 px-2 text-right hidden sm:table-cell">{qty(t.qty)} {t.symbol}</td>
+                <td className="py-2.5 px-2 text-right"><Rs v={t.amount_inr} /><div className="text-[11px] text-bz-muted sm:hidden">{qty(t.qty)} @ {inrPrice(t.price_inr)}</div></td>
+                <td className={`py-2.5 pl-2 text-right ${t.pnl_inr == null ? "text-bz-muted" : t.pnl_inr >= 0 ? "text-bz-accent" : "text-bz-miss"}`}>
+                  {t.pnl_inr == null ? "—" : `${t.pnl_inr >= 0 ? "+" : "−"}${inr(Math.abs(t.pnl_inr))}`}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {rows.length > 10 && (
+        <Button variant="small" className="mt-3" onClick={() => setAll((v) => !v)} data-testid="paper-trades-toggle">
+          {all ? "Show the latest 10" : `Show all ${rows.length}`}
+        </Button>
+      )}
+    </Card>
+  );
+}
 
 export function usePaper() {
   return useQuery({
@@ -183,6 +238,7 @@ export default function PaperSection({ selectedPlan }) {
         </Card>
       )}
       <Card><TradeForm paper={p} onPaper={setPaper} /></Card>
+      <TradeHistory trades={p.trades} />
       <div className="flex flex-wrap gap-2 items-center">
         {selectedPlan && p.plan_id !== selectedPlan.id && <Button variant="quiet" onClick={() => act("start")} loading={busy === "start"}>Restart on "{selectedPlan.goal_name}"</Button>}
         <Button variant="small" onClick={askReset} loading={busy === "reset"} data-testid="paper-reset">Reset paper money</Button>

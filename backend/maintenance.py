@@ -6,6 +6,7 @@ old ones; they cost one indexed query each.
 from __future__ import annotations
 
 import logging
+from datetime import datetime, timezone
 
 log = logging.getLogger("maintenance")
 
@@ -51,7 +52,37 @@ async def reword_exchange_claim(db) -> int:
     return n
 
 
-FIXES = [fix_legacy_radar_checks, drop_non_coin_verdicts, reword_exchange_claim]
+async def hide_duplicate_airdrops(db) -> int:
+    """The automatic finder used to match listings on coin AND exact name, so one airdrop worded differently on
+    different days was listed again (feedback 30 Nov: the same airdrop three times). Keep one visible listing per
+    coin and hide the automatic repeats (hidden, not deleted). Which one stays: the team's own listing, else a live
+    one, else the one members have ticked the most steps on, else the most recently updated."""
+    from growth.clock import as_utc
+    groups: dict[str, list[dict]] = {}
+    async for a in db.airdrops.find({"hidden": {"$ne": True}, "coin": {"$nin": [None, ""]}}):
+        groups.setdefault(str(a["coin"]).upper(), []).append(a)
+    hidden = 0
+    for coin, rows in groups.items():
+        if len(rows) < 2:
+            continue
+        ticks = {}
+        async for p in db.airdrop_progress.find({"airdrop_id": {"$in": [a["_id"] for a in rows]}}, {"airdrop_id": 1, "done_steps": 1}):
+            ticks[p["airdrop_id"]] = ticks.get(p["airdrop_id"], 0) + len(p.get("done_steps") or [])
+        epoch = datetime(2000, 1, 1, tzinfo=timezone.utc)
+        keep = max(rows, key=lambda a: (a.get("source") != "auto", a.get("status") == "live", ticks.get(a["_id"], 0),
+                                        as_utc(a.get("updated_at") or a.get("created_at") or epoch)))
+        for a in rows:
+            if a["_id"] == keep["_id"] or a.get("source") != "auto":
+                continue
+            await db.airdrops.update_one({"_id": a["_id"]}, {"$set": {"hidden": True, "duplicate_of": keep["_id"],
+                                                                      "pulled_reason": f"duplicate of {keep['name']}"}})
+            hidden += 1
+    if hidden:
+        log.info("hid %d duplicate airdrop listings", hidden)
+    return hidden
+
+
+FIXES = [fix_legacy_radar_checks, drop_non_coin_verdicts, reword_exchange_claim, hide_duplicate_airdrops]
 
 
 async def run_data_fixes(db) -> dict:
