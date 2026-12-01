@@ -23,7 +23,11 @@ function TradeHistory({ trades }) {
   const rows = trades || [];
   if (!rows.length) return null;
   const shown = all ? rows : rows.slice(0, 10);
-  const qty = (v) => Number(v || 0).toLocaleString("en-IN", { maximumFractionDigits: 8 });
+  // Decimals by size, like an exchange: 7,07,334.78 PEPE, 77.3150 DOGE, 0.00017564 BTC.
+  const qty = (v) => { const n = Number(v || 0); return n.toLocaleString("en-IN", { maximumFractionDigits: n >= 1000 ? 2 : n >= 1 ? 4 : 8 }); };
+  // Exact rupees in a trade log, never "₹2K" for ₹1,500 (QA 1 Dec, phone width).
+  const pnl = (v) => (v == null ? { text: "—", cls: "text-bz-muted" } : Math.abs(v) < 0.5 ? { text: "₹0", cls: "text-bz-muted" }
+    : { text: `${v > 0 ? "+" : "−"}${inr(Math.abs(v))}`, cls: v > 0 ? "text-bz-accent" : "text-bz-miss" });
   return (
     <Card data-testid="paper-trades">
       <div className="flex items-baseline justify-between gap-3">
@@ -53,10 +57,8 @@ function TradeHistory({ trades }) {
                 <td className={`py-2.5 px-2 font-semibold ${t.side === "buy" ? "text-bz-accent" : "text-bz-miss"}`}>{t.side === "buy" ? "Buy" : "Sell"}</td>
                 <td className="py-2.5 px-2 text-right hidden sm:table-cell">{inrPrice(t.price_inr)}</td>
                 <td className="py-2.5 px-2 text-right hidden sm:table-cell">{qty(t.qty)} {t.symbol}</td>
-                <td className="py-2.5 px-2 text-right"><Rs v={t.amount_inr} /><div className="text-[11px] text-bz-muted sm:hidden">{qty(t.qty)} @ {inrPrice(t.price_inr)}</div></td>
-                <td className={`py-2.5 pl-2 text-right ${t.pnl_inr == null ? "text-bz-muted" : t.pnl_inr >= 0 ? "text-bz-accent" : "text-bz-miss"}`}>
-                  {t.pnl_inr == null ? "—" : `${t.pnl_inr >= 0 ? "+" : "−"}${inr(Math.abs(t.pnl_inr))}`}
-                </td>
+                <td className="py-2.5 px-2 text-right whitespace-nowrap">{inr(t.amount_inr)}<div className="text-[11px] text-bz-muted sm:hidden">{qty(t.qty)} {t.symbol}</div><div className="text-[11px] text-bz-muted sm:hidden">@ {inrPrice(t.price_inr)}</div></td>
+                <td className={`py-2.5 pl-2 text-right whitespace-nowrap ${pnl(t.pnl_inr).cls}`}>{pnl(t.pnl_inr).text}</td>
               </tr>
             ))}
           </tbody>

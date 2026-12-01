@@ -169,7 +169,20 @@ async def save(body: AirdropIn, airdrop_id: Optional[str] = None, *, auto: Optio
         # Ticks on steps the admin removed are dropped, so a later step can't inherit them.
         await db().airdrop_progress.update_many({"airdrop_id": airdrop_id},
                                                 {"$pull": {"done_steps": {"$nin": [st["id"] for st in steps]}}})
+        await _hide_auto_repeats(doc, airdrop_id)
         return public(await db().airdrops.find_one({"_id": airdrop_id}))
     doc.update(_id=uuid.uuid4().hex[:12], created_at=now)
     await db().airdrops.insert_one(doc)
+    await _hide_auto_repeats(doc, doc["_id"])
     return public(doc)
+
+
+async def _hide_auto_repeats(doc: dict, keep_id: str) -> None:
+    """A live listing saved by the team replaces any automatic listing of the same coin, so members never see the
+    activity twice (QA 1 Dec: the team adding ASTER by hand next to the finder's ASTER showed both until the next
+    deploy's clean-up). Hidden, not deleted."""
+    if doc.get("source") != "admin" or doc.get("status") != "live" or not doc.get("coin"):
+        return
+    await db().airdrops.update_many({"coin": doc["coin"], "source": "auto", "hidden": {"$ne": True}, "_id": {"$ne": keep_id}},
+                                    {"$set": {"hidden": True, "duplicate_of": keep_id,
+                                              "pulled_reason": f"duplicate of {doc.get('name')}"}})
