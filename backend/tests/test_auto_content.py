@@ -122,10 +122,16 @@ async def test_job_leaves_team_listings_alone_and_respects_cap(mdb, fakes, monke
     await mdb.airdrops.insert_one({"_id": "team1", "name": "Aster Season 3", "coin": "ASTER", "source": "admin",
                                    "status": "live", "steps": []})
     monkeypatch.setenv("AIRDROP_AUTO_MAX_NEW", "1")
-    r = await _job(mdb, monkeypatch, [cand(), cand(name="Aster Bonus"), cand(name="Aster Extra")])
+    for sym, site in (("BONK", "bonkdrop.io"), ("EXTRA", "extrachain.org")):
+        fakes["info"][sym] = {"symbol": sym, "homepage": f"https://{site}", "categories": []}
+    r = await _job(mdb, monkeypatch, [cand(), cand(name="Aster Bonus"),
+                                      cand(name="Bonk Drop", coin="BONK", official_url="https://bonkdrop.io/claim"),
+                                      cand(name="Extra Drop", coin="EXTRA", official_url="https://extrachain.org/claim")])
+    # Any wording of the team's ASTER airdrop counts as the team's listing (feedback 30 Nov: one activity, once).
     assert {"name": "Aster Season 3", "why": "the team already lists it"} in r["dropped"]
-    assert r["added"] == ["Aster Bonus"]
-    assert {"name": "Aster Extra", "why": "daily limit reached"} in r["dropped"]
+    assert {"name": "Aster Bonus", "why": "the team already lists it"} in r["dropped"]
+    assert r["added"] == ["Bonk Drop"]
+    assert {"name": "Extra Drop", "why": "daily limit reached"} in r["dropped"]
     assert (await mdb.airdrops.find_one({"_id": "team1"}))["source"] == "admin"
 
 

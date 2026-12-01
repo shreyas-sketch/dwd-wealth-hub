@@ -28,6 +28,49 @@ TRADABLE_ORDER = ("BTC", "ETH", "SOL", "XRP", "BNB", "DOGE", "ADA", "TRX", "LINK
 TRADABLE = set(TRADABLE_ORDER)
 
 
+def _trade(at, symbol: str, side: str, qty: float, price_inr: float, note: str, *, cost_inr: Optional[float] = None) -> dict:
+    """One fill in the trade log, shaped like a real exchange fill (order id, quantity, price, total). Sells also
+    keep the realised profit or loss against the average buy price."""
+    import uuid
+    t = {"id": "PM" + uuid.uuid4().hex[:10].upper(), "at": at, "symbol": symbol, "side": side, "qty": qty,
+         "inr": qty * price_inr, "price_inr": price_inr, "note": note}
+    if side == "sell" and cost_inr is not None:
+        t["pnl_inr"] = qty * price_inr - cost_inr
+    return t
+
+
+def _source(note: str) -> str:
+    n = (note or "").strip()
+    low = n.lower()
+    if low == "manual":
+        return "Your trade"
+    if low == "plan start":
+        return "Plan start"
+    if low.startswith("rebalance"):
+        return "Rebalance to plan"
+    if low.startswith("basket "):
+        return "Basket: " + n[7:]
+    return n[:1].upper() + n[1:] if n else "Trade"
+
+
+def trade_log(doc: dict, limit: int = 200) -> list[dict]:
+    """Newest first. Trades saved before 1 Dec have no id, quantity or P&L: quantity is worked out from amount and
+    price, and their P&L stays empty rather than guessed."""
+    out = []
+    for i, t in enumerate(reversed((doc.get("trades") or [])[-limit:])):
+        price = float(t.get("price_inr") or 0)
+        amount = float(t.get("inr") or 0)
+        qty = t.get("qty")
+        if qty is None:
+            qty = amount / price if price else 0.0
+        out.append({"id": t.get("id") or f"PM-OLD-{len(doc.get('trades') or []) - i}", "at": iso(t.get("at")),
+                    "symbol": t.get("symbol"), "side": t.get("side"), "qty": qty, "price_inr": smart_round(price),
+                    "amount_inr": round(amount, 2), "fee_inr": 0.0, "status": "filled",
+                    "pnl_inr": round(t["pnl_inr"], 2) if t.get("pnl_inr") is not None else None,
+                    "source": _source(t.get("note"))})
+    return out
+
+
 class TradeIn(BaseModel):
     symbol: str = Field(..., max_length=15)
     side: Literal["buy", "sell"]
@@ -52,7 +95,7 @@ async def view(user: dict, doc: Optional[dict] = None) -> dict:
     can_trade = plans.plan_allows((await plans.effective_plan(db(), user))["plan"], "paper_trade")
     if not doc:
         return {"start_inr": START_INR, "cash_inr": START_INR, "value_inr": START_INR, "pnl_inr": 0.0, "pnl_pct": 0.0,
-                "positions": [], "history": [], "plan_id": None, "can_trade": can_trade, "started_at": None,
+                "positions": [], "history": [], "trades": [], "plan_id": None, "can_trade": can_trade, "started_at": None,
                 "tradable": list(TRADABLE_ORDER)}
     pos = doc.get("positions") or {}
     px = await _prices_inr(list(pos))
@@ -73,7 +116,7 @@ async def view(user: dict, doc: Optional[dict] = None) -> dict:
     return {"start_inr": start, "cash_inr": round(doc["cash_inr"], 2), "value_inr": round(total, 2),
             "pnl_inr": round(total - start, 2), "pnl_pct": round((total / start - 1) * 100, 2),
             "positions": rows, "history": hist, "plan_id": doc.get("plan_id"), "can_trade": can_trade, "tradable": list(TRADABLE_ORDER),
-            "started_at": iso(doc.get("started_at")), "plan_drift": await _plan_drift(uid, doc)}
+            "started_at": iso(doc.get("started_at")), "plan_drift": await _plan_drift(uid, doc), "trades": trade_log(doc)}
 
 
 async def _plan_drift(uid: str, doc: dict) -> Optional[dict]:
@@ -127,8 +170,7 @@ async def buy_many(user: dict, amounts_inr: dict[str, float], *, plan_id: Option
         p["qty"] += amt / px[s]
         p["cost_inr"] += amt
         doc["cash_inr"] -= amt
-        doc["trades"] = (doc.get("trades") or [])[-199:] + [{"at": now, "symbol": s, "side": "buy", "inr": amt,
-                                                              "price_inr": px[s], "note": note}]
+        doc["trades"] = (doc.get("trades") or [])[-199:] + [_trade(now, s, "buy", amt / px[s], px[s], note)]
     if plan_id:
         doc["plan_id"] = plan_id
     await db().paper.replace_one({"_id": uid}, doc, upsert=True)
@@ -173,13 +215,14 @@ async def trade(body: TradeIn, user: dict = Depends(user_dep())):
         p = doc["positions"][sym]
         qty = min(p["qty"], body.amount_inr / px)
         frac = qty / p["qty"] if p["qty"] else 1
-        p["cost_inr"] -= p["cost_inr"] * frac
+        cost_sold = p["cost_inr"] * frac
+        p["cost_inr"] -= cost_sold
         p["qty"] -= qty
         doc["cash_inr"] += qty * px
         if p["qty"] <= 1e-12:
             doc["positions"].pop(sym)
-        doc["trades"] = (doc.get("trades") or [])[-199:] + [{"at": utcnow(), "symbol": sym, "side": "sell", "inr": qty * px,
-                                                              "price_inr": px, "note": "manual"}]
+        doc["trades"] = (doc.get("trades") or [])[-199:] + [_trade(utcnow(), sym, "sell", qty, px, "manual",
+                                                                    cost_inr=cost_sold)]
         await db().paper.replace_one({"_id": uid}, doc)
     await events.track(db(), "paper_trade", user_id=uid, props={"symbol": sym, "side": body.side})
     return await view(user, doc)
@@ -204,7 +247,7 @@ async def rebalance(user: dict = Depends(user_dep())):
     now = utcnow()
     trades = doc.get("trades") or []
     for s, p in pos.items():
-        trades.append({"at": now, "symbol": s, "side": "sell", "inr": p["qty"] * px[s], "price_inr": px[s], "note": "rebalance"})
+        trades.append(_trade(now, s, "sell", p["qty"], px[s], "rebalance", cost_inr=p["cost_inr"]))
     total = doc["cash_inr"] + sum(p["qty"] * px[s] for s, p in pos.items())
     doc.update(cash_inr=total, positions={}, trades=trades[-200:])
     await db().paper.replace_one({"_id": uid}, doc)

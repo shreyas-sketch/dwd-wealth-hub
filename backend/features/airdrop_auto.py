@@ -24,7 +24,7 @@ from __future__ import annotations
 import logging
 import os
 import re
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from typing import Optional
 from urllib.parse import urlparse
 
@@ -143,6 +143,24 @@ async def check(c: dict, seen: list[str], today: date) -> tuple[Optional[dict], 
             "description": desc, "steps": [{"text": t} for t in steps][:30], "sources": srcs[:10]}, ""
 
 
+async def same_listing(d, coin: str) -> Optional[dict]:
+    """The listing a new candidate for `coin` would repeat: any live, visible listing of the same coin. Matching
+    on the exact name too let one airdrop be listed again whenever the research worded its name differently
+    ("Aster Airdrop", "Aster Season 2 airdrop"), so members saw the same activity several times (feedback 30 Nov).
+    The team's own listing wins over an automatic one."""
+    rows = [a async for a in d.airdrops.find({"coin": coin, "hidden": {"$ne": True}, "status": "live"})]
+    if not rows:
+        return None
+    return next((a for a in rows if a.get("source") != "auto"), None) or max(rows, key=_last_touched)
+
+
+_EPOCH = datetime(2000, 1, 1, tzinfo=timezone.utc)
+
+
+def _last_touched(a: dict) -> datetime:
+    return as_utc(a.get("updated_at") or a.get("created_at") or _EPOCH)
+
+
 async def _upkeep(d, today: date, now) -> dict:
     from notify.service import alert_many
     ended = hidden = pulled = 0
@@ -210,8 +228,7 @@ async def job_run(ctx) -> dict:
             dropped.append({"name": _clip(c.get("name"), 80), "why": why})
             continue
         sources = fields.pop("sources")
-        same = await d.airdrops.find_one({"coin": fields["coin"], "hidden": {"$ne": True},
-                                          "name": {"$regex": f"^{re.escape(fields['name'])}$", "$options": "i"}})
+        same = await same_listing(d, fields["coin"])
         if same and same.get("source") != "auto":
             dropped.append({"name": fields["name"], "why": "the team already lists it"})
             continue
