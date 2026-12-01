@@ -118,6 +118,9 @@ async def practice(basket_id: str, body: AmountIn, user: dict = Depends(user_dep
     return await view(user, doc)
 
 
+INVEST_LOCK_MINUTES = 2
+
+
 @router.post("/{basket_id}/invest")
 async def invest(basket_id: str, body: InvestIn, user: dict = Depends(user_dep())):
     await plans.require(db(), user, "baskets")
@@ -126,6 +129,13 @@ async def invest(basket_id: str, body: InvestIn, user: dict = Depends(user_dep()
     b = await _basket(basket_id)
     amounts = _split(b, body.amount_inr)
     now = utcnow()
+    # One real-money basket buy per member at a time: a repeated tap or a retried request while the first is still
+    # placing orders must not buy the basket twice (review 1 Dec). The lease expires on its own if a worker dies.
+    from jobs.registry import claim_lock, release_lock
+    lock, owner = f"basket_invest:{user['_id']}", uuid.uuid4().hex
+    if not await claim_lock(db(), lock, now, minutes=INVEST_LOCK_MINUTES, owner=owner):
+        raise HTTPException(status_code=409, detail={
+            "code": "in_progress", "msg": "Your last basket buy is still going through. Check your exchange before buying again."})
     try:
         rows = await dca.execute(db(), str(user["_id"]), body.venue, amounts, ref=f"basket{uuid.uuid4().hex[:8]}",
                                  now=now, note=f"Basket {b['name']}")
@@ -134,6 +144,8 @@ async def invest(basket_id: str, body: InvestIn, user: dict = Depends(user_dep()
     except ExchangeError as e:
         status = 409 if e.code == "short_usdt" else 400
         raise HTTPException(status_code=status, detail={"code": e.code, "msg": str(e)})
+    finally:
+        await release_lock(db(), lock, owner)
     await db().basket_holders.update_one({"_id": f"{user['_id']}:{basket_id}"},
                                          {"$set": {"user_id": str(user["_id"]), "basket_id": basket_id, "at": now}}, upsert=True)
     await events.track(db(), "basket_invest", user_id=str(user["_id"]),

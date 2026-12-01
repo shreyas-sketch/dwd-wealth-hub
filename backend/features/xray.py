@@ -92,7 +92,7 @@ LINK_WORDS = ("airdrop", "claim", "giveaway", "double", "bonus", "reward", "conn
               "verify", "validate", "support", "recover", "unlock", "kyc", "free-crypto", "doubler", "profit",
               "earn", "mining", "payout", "withdraw", "wallet-sync", "presale", "restore", "seed-phrase", "rectify")
 # Bump when the X-Ray rules change, so saved results (the radar) are checked again under the new rules.
-XRAY_RULES_VERSION = 4
+XRAY_RULES_VERSION = 5
 
 URL_RE = re.compile(r"(https?://[^\s]+|(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)+(?:/[^\s]*)?)", re.I)
 EVM_RE = re.compile(r"^0x[a-fA-F0-9]{40}$")
@@ -113,7 +113,10 @@ MSG_RULES: list[tuple[str, str, str, str]] = [   # (regex, severity, title, deta
      "Mentions your seed phrase or private key", "Never share or type your seed phrase anywhere. Anyone with it can take everything."),
     (r"(customer|technical) support|support team|binance team|kucoin team|account (will be )?(blocked|suspended|frozen)|kyc (update|pending|expired)",
      "high", "Pretends to be the exchange or support", "Exchanges don't message you first on WhatsApp/Telegram about blocks or KYC."),
-    (r"part[- ]?time|task|like and earn|prepaid|rating job|review job|work from home",
+    # Whole words and job context only: "multitasking" or "finish the task" is not a task scam (review 1 Dec).
+    (r"\bpart[- ]?time (job|work|income|earning)|\b(online|daily|simple|easy|paid|prepaid) tasks?\b|"
+     r"\btasks?\b.{0,40}\b(earn|commission|income|salary|paid|reward|profit)|like and earn|rating job|review job|"
+     r"work from home",
      "high", "Looks like a 'task' job scam", "Task scams pay small amounts first, then ask you to 'invest' to unlock bigger tasks."),
     (r"(sebi|rbi).{0,20}(approved|registered|guarantee)", "high", "Claims SEBI/RBI approval for crypto",
      "Crypto schemes in India are not SEBI or RBI approved. This claim is false."),
@@ -121,7 +124,7 @@ MSG_RULES: list[tuple[str, str, str, str]] = [   # (regex, severity, title, deta
      "medium", "Rushes you", "Pressure to act fast stops you from checking. Real chances don't vanish in hours."),
     (r"telegram|vip group|signal group|whatsapp group|join (our|my|the) group|premium group",
      "medium", "Pulls you into a private group", "Pump-and-dump and fake-signal groups run on Telegram and WhatsApp."),
-    (r"100x|1000x|next (bitcoin|shiba|pepe)|to the moon|moon ?shot|gem alert|pump", "medium",
+    (r"\b(100|1000)x\b|next (bitcoin|shiba|pepe)|to the moon|moon ?shot|gem alert|\bpump(s|ing|ed)?\b", "medium",
      "Hype words", "Hype like '100x' or 'next Bitcoin' is used to sell tokens to late buyers."),
     (r"(dm|message|contact) me|inbox me|call me", "low", "Asks you to contact them privately",
      "Moving the chat private keeps others from warning you."),
@@ -165,6 +168,25 @@ def is_meme(c: dict) -> bool:
 UNKNOWN_SITE = "Not a crypto site we know"
 
 
+def copied_brand(host: str) -> Optional[str]:
+    """The brand a non-official host uses by name: 'binance-bonus.com', 'kucoinrewards.io', 'secure.metamaskwallet.io'.
+
+    The name must be a whole part of the address (between dots or hyphens) or start or end one. Only long brands that
+    aren't everyday words may sit inside a part: 'getbinancebonus.com' is caught, but 'bookxpress.in' and
+    'lookxyz.com' no longer count as copying OKX (review 1 Dec: both were 'likely scam')."""
+    tokens: list[str] = []
+    for label in host.lower().split("."):
+        tokens.append(label.replace("-", ""))
+        tokens.extend(p for p in label.split("-") if p)
+    for b in sorted(BRANDS, key=lambda x: (-len(x), x)):     # longest first, same answer every run
+        for t in tokens:
+            if t == b or t.startswith(b) or t.endswith(b):
+                return b
+            if len(b) >= 7 and b not in COMMON_WORDS and b in t:
+                return b
+    return None
+
+
 def link_flags(url: str) -> tuple[list[dict], list[str]]:
     red, green = [], []
     u = url if "://" in url else "https://" + url
@@ -185,10 +207,10 @@ def link_flags(url: str) -> tuple[list[dict], list[str]]:
     if legit:
         green.append(f"Official domain ({root})")
     else:
-        hit = [b for b in BRANDS if b in host.replace("-", "").replace(".", "")]
-        if hit:
-            red.append(_flag(f"Copies the name '{hit[0]}' but isn't the real site",
-                             f"The real {BRAND_NAMES.get(hit[0], hit[0].title())} site is not {host}. "
+        copied = copied_brand(host)
+        if copied:
+            red.append(_flag(f"Copies the name '{copied}' but isn't the real site",
+                             f"The real {BRAND_NAMES.get(copied, copied.title())} site is not {host}. "
                              "Look-alike sites steal logins and wallets.", "high", decisive=True))
         elif lookalike_brand(host):
             b = lookalike_brand(host)
@@ -457,12 +479,24 @@ async def cached_xray(query: str) -> dict:
                                               lambda: run_xray(query)))
 
 
+def anon_visitors_per_ip_day() -> int:
+    """Logged-out visitors on one network that may run an X-Ray each day. ANON_XRAY_NOCOOKIE_PER_IP_DAY is the
+    older name (it used to cover only requests without a cookie)."""
+    for name in ("ANON_XRAY_VISITORS_PER_IP_DAY", "ANON_XRAY_NOCOOKIE_PER_IP_DAY"):
+        try:
+            v = (os.environ.get(name) or "").strip()
+            if v:
+                return max(0, int(v))
+        except ValueError:
+            continue
+    return 30
+
+
 @router.post("/xray")
 async def xray(body: XRayIn, request: Request, response: Response):
     if not body.query.strip():
         raise HTTPException(status_code=400, detail={"code": "empty", "msg": "Type a coin name, link or message to check."})
     user = await optional_user(request)
-    had_cookie = events.anon_id_from(request) is not None
     anon = events.ensure_anon_cookie(request, response)
     if user:
         usage = await plans.consume(db(), user, "xray")
@@ -470,13 +504,12 @@ async def xray(body: XRayIn, request: Request, response: Response):
         per_day = (await appsettings.get(db()))["anon_xray_per_day"]
         from accounts.routes import client_ip
         ip = client_ip(request)
-        if not had_cookie:
-            # No valid visitor cookie (cleared, forged, or a script): a real browser gets one from the page view
-            # before its first check, so these share one small allowance per network instead of each getting
-            # a fresh one (QA 10 Nov: the logged-out limit could be bypassed). The check also counts against
-            # the cookie issued with this answer.
-            await plans.anon_consume(db(), f"nocookie:{ip}", "xray",
-                                     int(os.environ.get("ANON_XRAY_NOCOOKIE_PER_IP_DAY", "30") or 30))
+        if per_day > 0 and not await plans.anon_used(db(), f"a:{anon}", "xray"):
+            # A visitor's first check of the day also counts against their network. Visitor cookies cost nothing to
+            # get (any page view, POST /api/events, or this endpoint hands one out), so a per-cookie allowance alone
+            # let a script take a fresh cookie before every check (review 1 Dec; the 10 Nov fix only covered
+            # requests with no cookie). This caps how many logged-out visitors on one network can check per day.
+            await plans.anon_consume(db(), f"visitors:{ip}", "xray", anon_visitors_per_ip_day())
         usage = await plans.anon_consume(db(), f"a:{anon}", "xray", per_day)
         # Per-IP backstop only (CGNAT: many visitors share one carrier IP — see OTP_MAX_PER_IP_HOUR).
         ip_cap = int(os.environ.get("ANON_XRAY_PER_IP_DAY", "1000") or 1000)

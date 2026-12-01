@@ -230,10 +230,18 @@ async def refund(db, user: dict, feature: str) -> None:
     await db.usage.update_one({"_id": f"{_uid(user)}:{ist_month_key()}", feature: {"$gt": 0}}, {"$inc": {feature: -1}})
 
 
-async def anon_consume(db, anon_key: str, feature: str, per_day: int) -> dict:
+def _anon_key(anon_key: str, feature: str) -> str:
     from growth.clock import IST
-    day = utcnow().astimezone(IST).date().isoformat()
-    key = f"{anon_key}:{feature}:{day}"
+    return f"{anon_key}:{feature}:{utcnow().astimezone(IST).date().isoformat()}"
+
+
+async def anon_used(db, anon_key: str, feature: str) -> int:
+    """Today's count for one anonymous bucket (0 when it hasn't been used today)."""
+    return int((await db.anon_usage.find_one({"_id": _anon_key(anon_key, feature)}) or {}).get("n", 0))
+
+
+async def anon_consume(db, anon_key: str, feature: str, per_day: int) -> dict:
+    key = _anon_key(anon_key, feature)
     got = await _take(db.anon_usage, key, "n", per_day, {"at": utcnow()})
     if got is None:
         used = int((await db.anon_usage.find_one({"_id": key}) or {}).get("n", per_day))
