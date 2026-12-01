@@ -51,7 +51,7 @@ function InvestSheet({ b, onClose }) {
   const confirm = useConfirm();
   const ap = useAutopilotInfo();
   const venues = ap.data?.venues || [];
-  const linked = venues.filter((v) => v.linked);
+  const linked = venues.filter((v) => v.linked && v.available !== false);
   const [venue, setVenue] = useState(null);
   const [amount, setAmount] = useState(b.min_inr || 5000);
   const [busy, setBusy] = useState(false);
@@ -116,7 +116,7 @@ function AutopilotSheet({ b, onClose }) {
   const qc = useQueryClient();
   const ap = useAutopilotInfo();
   const venues = ap.data?.venues || [];
-  const linked = venues.filter((v) => v.linked);
+  const linked = venues.filter((v) => v.linked && v.available !== false);
   const freqs = ap.data?.allowed?.frequencies || ["monthly"];
   const [venue, setVenue] = useState(null);
   const [amount, setAmount] = useState(Math.max(b.min_inr || 0, ap.data?.min_inr || 1000, 5000));

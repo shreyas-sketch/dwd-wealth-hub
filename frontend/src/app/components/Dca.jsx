@@ -45,7 +45,7 @@ export function scheduleBody(v) {
 }
 
 export function VenuePicker({ venues, value, onChange }) {
-  const linked = (venues || []).filter((v) => v.linked);
+  const linked = (venues || []).filter((v) => v.linked && v.available !== false);   // switched-off exchanges can't buy
   if (!linked.length) return <p className="text-[14px] text-bz-miss">Link an exchange first.</p>;
   return (
     <Field label="From my exchange">
