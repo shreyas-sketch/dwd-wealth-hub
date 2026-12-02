@@ -37,6 +37,7 @@ function AirdropCard({ a }) {
         {a.deadline && <Chip tone={left != null && left <= 3 ? "bear" : "gold"}>Ends {hdate(a.deadline)}{left != null ? ` · ${left} day${left === 1 ? "" : "s"} left` : ""}</Chip>}
       </div>
       {a.reward && <p className="text-[15px] mt-3"><b>Reward:</b> {a.reward}</p>}
+      <p className={`text-[15px] ${a.reward ? "mt-1" : "mt-3"}`} data-testid="airdrop-cost"><b>Cost:</b> {a.cost || "See the steps below."} <span className="text-bz-muted">Never pay to receive an airdrop.</span></p>
       {a.description && <p className="text-[14.5px] text-bz-muted mt-1.5">{a.description}</p>}
       {steps.length > 0 && (
         <div className="mt-4">

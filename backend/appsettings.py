@@ -20,7 +20,11 @@ DEFAULTS: dict = {
     "scenario_rates": {"bad": -15.0, "average": 15.0, "good": 35.0},
     "crash_levels": [20, 30, 40],                      # BTC fall from its 30-day high, in %
     "anon_xray_per_day": 1,                            # Coin X-Ray checks per day without an account
+    # Workshop pass: every account gets the ₹5,000 plan's features through the end of this IST day ("YYYY-MM-DD");
+    # None = off. For live events where people who signed up earlier (trial over) follow along (2X Alpha, 4–6 Dec).
+    "event_pass_until": None,
 }
+EVENT_PASS_MAX_DAYS = 60
 
 
 @dataclass(frozen=True)
@@ -111,6 +115,25 @@ def validate(patch: Any) -> dict:
             v = _number(key, patch[key], errors)
             if v is not None:
                 clean[key] = v
+    if "event_pass_until" in patch:
+        raw = patch["event_pass_until"]
+        if raw in (None, "", False):
+            clean["event_pass_until"] = None
+        else:
+            from datetime import date, timedelta
+            from growth.clock import IST, utcnow
+            try:
+                d = date.fromisoformat(str(raw).strip()[:10])
+            except ValueError:
+                errors["event_pass_until"] = "Workshop pass end date must be a date like 2026-12-06."
+            else:
+                today = utcnow().astimezone(IST).date()
+                if d < today:
+                    errors["event_pass_until"] = "Workshop pass end date is in the past. Leave it empty to switch the pass off."
+                elif d > today + timedelta(days=EVENT_PASS_MAX_DAYS):
+                    errors["event_pass_until"] = f"Workshop pass can run at most {EVENT_PASS_MAX_DAYS} days from today."
+                else:
+                    clean["event_pass_until"] = d.isoformat()
     if "scenario_rates" in patch and patch["scenario_rates"] is not None:
         r = patch["scenario_rates"]
         if not isinstance(r, dict):

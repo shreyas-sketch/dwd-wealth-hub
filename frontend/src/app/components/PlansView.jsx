@@ -65,12 +65,15 @@ export default function PlansView({ inShell = false }) {
   if (cat.isLoading) return <div className="grid gap-3 md:grid-cols-3"><SkeletonCard lines={5} /><SkeletonCard lines={5} /><SkeletonCard lines={5} /></div>;
   if (cat.isError) return <ErrorCard error={cat.error} onRetry={() => cat.refetch()} what="the plans" />;
   const plans = cat.data?.plans || [];
-  const current = user ? (plan?.source === "trial" ? null : plan?.plan || "free") : null;
+  const current = user ? (plan?.source === "trial" || plan?.source === "event" ? null : plan?.plan || "free") : null;
   return (
     <div className="space-y-4">
       {cat.data?.trial_days ? (
         <Card inset><p className="text-[15px]"><b>New accounts get {cat.data.trial_days} days of the ₹5,000 plan free.</b> No card needed. After that you stay on Free unless you upgrade.</p></Card>
       ) : null}
+      {user && plan?.source === "event" && (
+        <p className="text-[14px] text-bz-muted" data-testid="event-pass-note">Every tool is open for you during the workshop{plan.event_pass_until ? `, until ${hdate(new Date(new Date(plan.event_pass_until).getTime() - 1000).toISOString())}` : ""}. After that you're back on Free unless you pick a plan.</p>
+      )}
       {user && plan?.source === "trial" && (
         <p className="text-[14px] text-bz-muted">You're on a free trial of the {plan.label || "₹5,000 plan"}{plan.trial_ends_at ? ` until ${hdate(plan.trial_ends_at)}` : ""}. Pick a plan to keep your features.</p>
       )}

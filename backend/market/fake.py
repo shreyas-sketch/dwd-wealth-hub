@@ -84,6 +84,13 @@ def _today() -> date:
     return utcnow().astimezone(IST).date()
 
 
+def _supply(symbol: str, mcap: float, px: float) -> dict:
+    fixed = {"BTC": (20_119_925, 21_000_000), "ETH": (120_700_000, None), "SOL": (560_000_000, None),
+             "XRP": (60_000_000_000, 100_000_000_000)}
+    circ, mx = fixed.get(symbol, (round(mcap / px) if px else None, None))
+    return {"circulating_supply": circ, "total_supply": mx or circ, "max_supply": mx}
+
+
 class FakeMarket:
     def _series(self, symbol: str, days: int) -> list[tuple[str, float]]:
         end = _today()
@@ -132,7 +139,19 @@ class FakeMarket:
                 "chain": {"SOL": "solana", "BONK": "solana", "WIF": "solana", "PEPE": "ethereum", "SHIB": "ethereum",
                           "LINK": "ethereum", "FLOKI": "ethereum"}.get(symbol),
                 "contract": None, "genesis_date": genesis, "categories": [],
+                **_supply(symbol, mcap, px),
                 "description": DESCRIPTIONS.get(symbol, f"{name} is a crypto token."), "homepage": None}
+
+    async def exchange_daily(self, symbol: str, days: int) -> list[tuple[str, float]]:
+        return await self.history(symbol, days) if self._coin(symbol.upper()) else []
+
+    async def public_treasury(self, cid: str) -> dict:
+        if cid == "bitcoin":
+            return {"total_holdings": 1_282_958, "companies": [
+                {"name": "Strategy", "total_holdings": 852_500, "percentage_of_total_supply": 4.06},
+                {"name": "Metaplanet", "total_holdings": 44_000, "percentage_of_total_supply": 0.21},
+                {"name": "Twenty One Capital", "total_holdings": 43_514, "percentage_of_total_supply": 0.21}]}
+        return {"total_holdings": 0, "companies": []}
 
     async def top_coins(self, n: int) -> list[dict]:
         rows = [self._coin(s) for s in sorted(BASE, key=lambda k: BASE[k][3])]

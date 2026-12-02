@@ -64,7 +64,9 @@ def _row(m: dict) -> dict:
     return {"id": m.get("id"), "symbol": (m.get("symbol") or "").upper(), "name": m.get("name"),
             "rank": m.get("market_cap_rank"), "price_usd": m.get("current_price"),
             "market_cap_usd": m.get("market_cap"), "volume_24h_usd": m.get("total_volume"),
-            "change_24h": m.get("price_change_percentage_24h"), "ath_usd": m.get("ath"), "image": m.get("image")}
+            "change_24h": m.get("price_change_percentage_24h"), "ath_usd": m.get("ath"), "image": m.get("image"),
+            "circulating_supply": m.get("circulating_supply"), "total_supply": m.get("total_supply"),
+            "max_supply": m.get("max_supply")}
 
 
 class LiveMarket:
@@ -144,6 +146,8 @@ class LiveMarket:
                 "market_cap_usd": (md.get("market_cap") or {}).get("usd"),
                 "volume_24h_usd": (md.get("total_volume") or {}).get("usd"),
                 "change_24h": md.get("price_change_percentage_24h"), "ath_usd": (md.get("ath") or {}).get("usd"),
+                "circulating_supply": md.get("circulating_supply"), "total_supply": md.get("total_supply"),
+                "max_supply": md.get("max_supply"),
                 "chain": chain, "contract": contract, "genesis_date": genesis,
                 "categories": m.get("categories") or [],
                 "description": ((m.get("description") or {}).get("en") or "")[:1200],
@@ -160,15 +164,50 @@ class LiveMarket:
                 except httpx.HTTPError:
                     continue
             return {"symbol": None, "name": None, "contract": q, "chain": plats[0], "unlisted": True}
-        sym = q.upper()
-        cid = IDS.get(sym)
-        if not cid:
-            d = await self._get(f"{CG}/search", {"query": q})
-            coins = d.get("coins") or []
-            exact = [c for c in coins if (c.get("symbol") or "").upper() == sym or (c.get("name") or "").lower() == q.lower()]
-            pick = (exact or coins or [None])[0]
-            cid = pick["id"] if pick else None
+        cid = await self.search_id(q)
         return await self._detail(cid) if cid else None
+
+    async def search_id(self, query: str) -> Optional[str]:
+        """CoinGecko id for a symbol or name: the fixed IDS map first, else one /search call."""
+        q = query.strip()
+        sym = q.upper()
+        if IDS.get(sym):
+            return IDS[sym]
+        d = await self._get(f"{CG}/search", {"query": q})
+        coins = d.get("coins") or []
+        exact = [c for c in coins if (c.get("symbol") or "").upper() == sym or (c.get("name") or "").lower() == q.lower()]
+        pick = (exact or coins or [None])[0]
+        return pick["id"] if pick else None
+
+    async def exchange_daily(self, symbol: str, days: int) -> list[tuple[str, float]]:
+        """Daily closes from Binance's market-data host, else KuCoin: no CoinGecko budget spent (Coin X-Ray's chart
+        check). [] when neither lists the coin against USDT."""
+        from datetime import datetime, timezone
+        sym = symbol.upper()
+        c = self._client or shared_client()
+        try:
+            r = await c.get("https://data-api.binance.vision/api/v3/klines",
+                            params={"symbol": f"{sym}USDT", "interval": "1d", "limit": min(days, 1000)}, timeout=10)
+            if r.status_code == 200:
+                return [(datetime.fromtimestamp(k[0] / 1000, tz=timezone.utc).date().isoformat(), float(k[4])) for k in r.json()]
+        except (httpx.HTTPError, ValueError, TypeError, IndexError):
+            pass
+        try:
+            end = int(time.time())
+            r = await c.get("https://api.kucoin.com/api/v1/market/candles",
+                            params={"type": "1day", "symbol": f"{sym}-USDT", "startAt": end - days * 86400, "endAt": end},
+                            timeout=10)
+            rows = (r.json() or {}).get("data") or [] if r.status_code == 200 else []
+            return [(datetime.fromtimestamp(int(k[0]), tz=timezone.utc).date().isoformat(), float(k[2])) for k in reversed(rows)]
+        except (httpx.HTTPError, ValueError, TypeError, IndexError):
+            return []
+
+    async def detail(self, cid: str) -> Optional[dict]:
+        return await self._detail(cid)
+
+    async def public_treasury(self, cid: str) -> dict:
+        """Listed companies holding bitcoin or ethereum (CoinGecko tracks only these two)."""
+        return await self._get(f"{CG}/companies/public_treasury/{cid}")
 
     async def global_stats(self) -> dict:
         d = (await self._get(f"{CG}/global")).get("data") or {}

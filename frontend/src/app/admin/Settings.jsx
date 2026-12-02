@@ -62,6 +62,7 @@ export function validateSettings(f, spec) {
 // Server field name → form key.
 const fromServer = (field) => {
   if (field === "scenario_rates") return "rates";
+  if (field === "event_pass_until") return "event";
   const hit = Object.entries(KEY).find(([, v]) => v === field);
   return hit ? hit[0] : "form";
 };
@@ -74,6 +75,7 @@ function Editor({ s, spec }) {
     bad: s.scenario_rates?.bad ?? -15, average: s.scenario_rates?.average ?? 15, good: s.scenario_rates?.good ?? 35,
     crash: (s.crash_levels || [20, 30, 40]).join(", "),
     anon: s.anon_xray_per_day ?? 1,
+    event: s.event_pass_until || "",
   });
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState({});
@@ -90,13 +92,13 @@ function Editor({ s, spec }) {
     setBusy(true);
     try {
       const { data } = await api.post("/admin/settings", {
-        trial_days: Number(f.trial_days), anon_xray_per_day: Number(f.anon),
+        trial_days: Number(f.trial_days), anon_xray_per_day: Number(f.anon), event_pass_until: f.event || null,
         crash_levels: String(f.crash).split(",").map((x) => Number(x.trim())).filter((x) => String(x) !== ""),
         scenario_rates: { bad: Number(f.bad), average: Number(f.average), good: Number(f.good) },
       });
       if (data) {
         qc.setQueryData(["admin", "settings", null], data);
-        setF((cur) => ({ ...cur, crash: (data.crash_levels || []).join(", ") }));
+        setF((cur) => ({ ...cur, crash: (data.crash_levels || []).join(", "), event: data.event_pass_until || "" }));
       }
       qc.invalidateQueries({ queryKey: ["admin", "crash-notes"] });
       setOk("Saved.");
@@ -119,6 +121,16 @@ function Editor({ s, spec }) {
           </Field>
           <Field label="X-Ray checks / day without login" hint={range("anon_xray_per_day")} error={errors.anon}>
             <Input type="number" inputMode="numeric" value={f.anon} onChange={set("anon")} aria-invalid={!!errors.anon} data-testid="settings-anon" />
+          </Field>
+        </div>
+        <div className="max-w-[520px] pt-1">
+          <Field label="Workshop pass: every tool for everyone, through"
+            hint="Every account, including people whose trial has ended, gets the ₹5,000 plan's tools until the end of this day (IST). It doesn't change anyone's real plan, bulk alerts or revenue reports. Leave empty to switch it off."
+            error={errors.event}>
+            <div className="flex gap-2 items-center">
+              <Input type="date" value={f.event} onChange={set("event")} aria-invalid={!!errors.event} data-testid="settings-event" />
+              {f.event && <Button type="button" variant="small" onClick={() => { setF({ ...f, event: "" }); setOk(""); }} data-testid="settings-event-off">Switch off</Button>}
+            </div>
           </Field>
         </div>
       </Card>

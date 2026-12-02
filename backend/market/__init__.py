@@ -250,7 +250,151 @@ async def monthly_closes(symbol: str, years: int) -> list[tuple[str, float]]:
 
 async def search(query: str) -> Optional[dict]:
     q = (query or "").strip()
-    return await _cached(f"search:{q.lower()}", 600, lambda: provider().search(q)) if q else None
+    return await _cached(f"search:{q.lower()}", 600, lambda: _search(q)) if q else None
+
+
+# --- Coin lookup that spares CoinGecko (workshop 4–6 Dec: hundreds of people X-Ray coins in the same minute) ----
+# A free/demo key allows ~12 calls a minute per worker. So: names and symbols of the top 250 coins are matched
+# against one cached /coins/markets list (no /search call), and a coin's slow-changing details (description, supply,
+# chain, age) are kept in Mongo for every worker to share, with the fresh price from that list laid on top.
+NAME_IDS = {"bitcoin": "bitcoin", "ethereum": "ethereum", "ether": "ethereum", "solana": "solana", "ripple": "ripple",
+            "xrp": "ripple", "bnb": "binancecoin", "binance coin": "binancecoin", "kucoin": "kucoin-shares",
+            "kucoin token": "kucoin-shares", "kcs": "kucoin-shares", "tron": "tron", "layerzero": "layerzero"}
+TOP_N = 250
+DETAIL_TTL = 6 * 3600          # description, supply, chain, age: safe to reuse for hours
+DETAIL_TTL_NO_PRICE = 900      # coins outside the top 250 have no fresh price to lay on top, so refetch sooner
+ID_TTL = 24 * 3600
+_CONTRACT = __import__("re").compile(r"^(0x[0-9a-fA-F]{40}|[1-9A-HJ-NP-Za-km-z]{32,44})$")
+
+
+async def _shared_get(key: str, ttl: Optional[float]):
+    """A value another worker already fetched (Mongo `coin_cache`); ttl None = any age (fallback on errors)."""
+    try:
+        from state import db
+        doc = await db().coin_cache.find_one({"_id": key})
+    except Exception:  # noqa: BLE001 — no database bound (scripts) or Mongo hiccup: just fetch
+        return None
+    if doc and (ttl is None or time.time() - float(doc.get("at") or 0) < ttl):
+        return doc.get("data")
+    return None
+
+
+async def _shared_put(key: str, data) -> None:
+    try:
+        from state import db
+        await db().coin_cache.replace_one({"_id": key}, {"_id": key, "data": data, "at": time.time()}, upsert=True)
+    except Exception:  # noqa: BLE001
+        pass
+
+
+async def top_rows() -> list[dict]:
+    """The top 250 coins (one CoinGecko call, cached 5 minutes, last good copy kept in Mongo for up to 6 hours so a
+    CoinGecko cool-down or a restart doesn't break coin lookups); [] when none can be read."""
+    async def fetch():
+        rows = await provider().top_coins(TOP_N)
+        if rows:
+            await _shared_put("top", rows)
+        return rows
+    try:
+        return await _cached(f"top:{TOP_N}", 300, fetch)
+    except Exception:  # noqa: BLE001
+        return await _shared_get("top", 6 * 3600) or []
+
+
+def match_row(q: str, rows: list[dict]) -> Optional[dict]:
+    """The coin a person means by 'eth', 'Ethereum', 'ripple' or 'kucoin', from the top-coins list (largest first)."""
+    ql = " ".join(q.lower().split())
+    want = NAME_IDS.get(ql)
+    if want:
+        hit = next((r for r in rows if r.get("id") == want), None)
+        if hit:
+            return hit
+    for field in ("symbol", "name", "id"):
+        hit = next((r for r in rows if (r.get(field) or "").lower() == ql), None)
+        if hit:
+            return hit
+    return None
+
+
+async def coin_detail(cid: str, row: Optional[dict] = None) -> Optional[dict]:
+    p = provider()
+    key = f"detail:{cid}"
+    static = await _shared_get(key, DETAIL_TTL if row else DETAIL_TTL_NO_PRICE)
+    if static is None:
+        try:
+            static = await p.detail(cid)
+        except Exception:  # noqa: BLE001 — rate-limited or down: an older copy beats an error on screen
+            static = await _shared_get(key, None)
+            if static is None and row:
+                # Still answer from the top-coins list (price, size, supply); only the description and age are missing.
+                static = {**{k: row.get(k) for k in ("id", "symbol", "name", "circulating_supply", "total_supply",
+                                                      "max_supply")},
+                          "chain": None, "contract": None, "genesis_date": None, "categories": [], "description": "",
+                          "homepage": None, "partial": True}
+            if static is None:
+                raise
+        else:
+            if static:
+                await _shared_put(key, static)
+    if not static:
+        return None
+    out = dict(static)
+    for k in ("price_usd", "market_cap_usd", "volume_24h_usd", "change_24h", "rank", "ath_usd"):
+        if row and row.get(k) is not None:
+            out[k] = row[k]
+    return out
+
+
+async def _search(q: str) -> Optional[dict]:
+    p = provider()
+    if not hasattr(p, "detail") or _CONTRACT.match(q) and not q.isalpha():
+        return await p.search(q)                # fake market, or a contract address
+    row = match_row(q, await top_rows())
+    cid = row.get("id") if row else None
+    if not cid:
+        ql = " ".join(q.lower().split())
+        cid = NAME_IDS.get(ql) or await _shared_get(f"id:{ql}", ID_TTL)
+        if not cid:
+            cid = await p.search_id(q)
+            if cid:
+                await _shared_put(f"id:{ql}", cid)
+    return await coin_detail(cid, row) if cid else None
+
+
+async def exchange_daily(symbol: str, days: int) -> list[tuple[str, float]]:
+    """Daily closes from the exchanges' public price feeds (Binance, else KuCoin), cached 1 hour; [] if not listed."""
+    p = provider()
+    if not hasattr(p, "exchange_daily"):
+        return []
+    try:
+        return await _cached(f"xd:{symbol.upper()}:{days}", 3600, lambda: p.exchange_daily(symbol, days))
+    except Exception:  # noqa: BLE001
+        return []
+
+
+async def public_treasury(cid: str) -> Optional[dict]:
+    """{total_holdings, pct_of_supply, companies: [{name, holdings}]} for bitcoin / ethereum; None for other coins."""
+    if cid not in ("bitcoin", "ethereum"):
+        return None
+    p = provider()
+    if not hasattr(p, "public_treasury"):
+        return None
+
+    async def fetch():
+        hit = await _shared_get(f"treasury:{cid}", 24 * 3600)
+        if hit:
+            return hit
+        d = await p.public_treasury(cid)
+        out = {"total_holdings": d.get("total_holdings"),
+               "pct_of_supply": round(sum(float(c.get("percentage_of_total_supply") or 0) for c in d.get("companies") or []), 2),
+               "count": len(d.get("companies") or []),
+               "companies": [{"name": c.get("name"), "holdings": c.get("total_holdings")} for c in (d.get("companies") or [])[:3]]}
+        await _shared_put(f"treasury:{cid}", out)
+        return out
+    try:
+        return await _cached(f"treasury:{cid}", 3600, fetch)
+    except Exception:  # noqa: BLE001
+        return None
 
 
 async def global_stats() -> dict:

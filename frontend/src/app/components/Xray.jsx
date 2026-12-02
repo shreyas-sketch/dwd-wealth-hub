@@ -24,6 +24,56 @@ function Fact({ k, v }) {
   );
 }
 
+// The four checks from the workshop (Day 1 slide 54), in the same order and words.
+function FourChecks({ checks, verdict, user }) {
+  const rows = [
+    ["What does it do?", checks.what_it_does],
+    ["How much of it is there?", checks.supply?.line],
+    ["Who is buying it?", checks.holders?.line],
+    ["What is the chart saying?", checks.chart?.line],
+  ];
+  return (
+    <Card data-testid="xray-checks">
+      <Label>The four checks</Label>
+      <ol className="space-y-3.5">
+        {rows.map(([q, a], i) => (
+          <li key={q} className="flex gap-3">
+            <span className="w-6 h-6 rounded-full bg-bz-gold-tint text-bz-gold text-[13px] font-bold grid place-items-center shrink-0 tabular">{i + 1}</span>
+            <div className="min-w-0">
+              <p className="font-semibold text-[15px]">{q}</p>
+              <p className="text-[14.5px] text-bz-muted mt-0.5 leading-relaxed">{a || "Not enough data for this one."}</p>
+              {i === 3 && verdict && (
+                <div className="mt-2 flex items-center gap-2 flex-wrap">
+                  <span className="text-[13px] font-semibold">Today's AI verdict:</span>
+                  <VerdictChip v={verdict.verdict} conf={verdict.confidence} />
+                  {user && verdict.symbol && <Link to={`/app/coin/${verdict.symbol}`} className="text-sm font-semibold text-bz-accent">Open coin page</Link>}
+                </div>
+              )}
+              {i === 3 && verdict?.summary && <p className="text-[14px] text-bz-muted mt-1">{verdict.summary}</p>}
+            </div>
+          </li>
+        ))}
+      </ol>
+    </Card>
+  );
+}
+
+// Day 2 scam check: who made it, who holds it, whether you can sell it (from the token security scan).
+function SafetyScan({ s }) {
+  const sell = s.can_sell === true ? "Yes, no sell block found" : s.can_sell === false ? "No, selling can be blocked" : "Couldn't tell";
+  const holds = [s.holders != null && `${Number(s.holders).toLocaleString("en-IN")} wallets`,
+                 s.top10_pct != null && `top 10 hold ${Math.round(s.top10_pct)}%`].filter(Boolean).join(", ");
+  const made = [s.creator && `Wallet ${s.creator}`, s.creator_pct != null && `still holds ${s.creator_pct}%`].filter(Boolean).join(", ");
+  return (
+    <Card data-testid="xray-safety">
+      <Label>Token safety scan</Label>
+      <Fact k="Who made it" v={made || "Not shown by the scan"} />
+      <Fact k="Who holds it" v={holds || "Not shown by the scan"} />
+      <Fact k="Can you sell it?" v={<span className={s.can_sell === false ? "text-bz-miss" : s.can_sell ? "text-bz-accent" : ""}>{sell}</span>} />
+    </Card>
+  );
+}
+
 export function XrayResult({ r }) {
   const { user } = useAuth();
   const x = XRAY[r.label] || { label: r.label || "Unknown", tone: "muted", bar: "gold" };
@@ -76,6 +126,9 @@ export function XrayResult({ r }) {
         </Card>
       )}
 
+      {r.checks && <FourChecks checks={r.checks} verdict={r.verdict} user={user} />}
+      {c?.security && <SafetyScan s={c.security} />}
+
       {(c || r.what_it_does) && (
         <div className="grid gap-3 sm:grid-cols-2">
           {c && (
@@ -92,7 +145,7 @@ export function XrayResult({ r }) {
               <Fact k="Contract" v={c.contract} />
             </Card>
           )}
-          {r.what_it_does && (
+          {r.what_it_does && !r.checks && (
             <Card>
               <Label>What it does</Label>
               <p className="text-[15px] leading-relaxed">{r.what_it_does}</p>
