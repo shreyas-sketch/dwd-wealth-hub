@@ -32,6 +32,7 @@ JOBS: dict[str, tuple[str, tuple, str]] = {
     "news_fetch": ("News Decoder fetch + summaries", ("every", 120), "features.news:job_fetch"),
     "events_alerts": ("Events Calendar day-before alerts", ("daily", 18, 0), "features.calendar:job_alerts"),
     "airdrops_auto": ("Automatic Airdrop Finder", ("daily", 7, 0), "features.airdrop_auto:job_run"),
+    "xray_warm": ("Warm up Coin X-Ray for the workshop coins", ("daily", 19, 15), "features.xray:job_warm"),
     "baskets_auto": ("Automatic basket refresh (first Monday)", ("weekly", 0, 8, 0), "features.baskets:job_auto_refresh"),
 }
 

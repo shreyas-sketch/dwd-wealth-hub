@@ -7,6 +7,7 @@ import { api, apiError } from "@/lib/api";
 import { ago, inr } from "@/lib/format";
 import brand from "@/brand";
 import { Button, Card, Chip, Label, Meter, PageHeader, Sheet, Spinner } from "../components/ui";
+import RichText from "../components/RichText";
 import { Gate, LockCard, UsageLine } from "../components/common";
 
 const STARTERS = [
@@ -77,14 +78,14 @@ function Bubble({ m }) {
     return (
       <div className="max-w-[92%] rounded-[16px] rounded-bl-[4px] border border-bz-gold bg-bz-gold-tint px-4 py-3" data-testid="ask-refused">
         <div className="flex items-center gap-1.5 font-bzmono text-[10.5px] uppercase tracking-[0.16em] text-bz-gold-deep mb-1"><ShieldAlert className="w-3.5 h-3.5" aria-hidden /> Not a buy / sell call</div>
-        <p className="text-[15.5px] whitespace-pre-wrap">{m.text}</p>
+        <RichText text={m.text} className="text-[15.5px]" />
         <p className="text-[13px] mt-2">Try <Link to="/app/xray" className="font-semibold text-bz-accent">Coin X-Ray</Link> or today's <Link to="/app/verdicts" className="font-semibold text-bz-accent">Verdicts</Link>.</p>
       </div>
     );
   }
   return (
     <div className="max-w-[92%]">
-      <div className="rounded-[16px] rounded-bl-[4px] border border-bz-line bg-bz-card px-4 py-3 text-[15.5px] leading-relaxed whitespace-pre-wrap" data-testid="ask-answer">{m.text}</div>
+      <div className="rounded-[16px] rounded-bl-[4px] border border-bz-line bg-bz-card px-4 py-3 text-[15.5px] leading-relaxed" data-testid="ask-answer"><RichText text={m.text} /></div>
       <Sources sources={m.sources} />
     </div>
   );

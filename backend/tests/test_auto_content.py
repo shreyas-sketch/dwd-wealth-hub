@@ -8,10 +8,11 @@ import market
 import state
 from features import airdrop_auto as aa
 from features import baskets
-from growth.clock import utcnow
+from growth.clock import IST, utcnow
 from jobs.registry import Ctx
 
-TODAY = date(2026, 11, 11)
+# The job judges deadlines against the real date, so the fixtures must too (a fixed 11 Nov went stale on 1 Dec).
+TODAY = utcnow().astimezone(IST).date()
 SEEN = ["https://www.coindesk.com/aster-airdrop", "https://theblock.co/post/aster-s3"]
 
 

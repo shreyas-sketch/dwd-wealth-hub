@@ -90,6 +90,23 @@ def _uid(user) -> str:
     return str(user["_id"]) if isinstance(user, dict) else str(user)
 
 
+async def event_pass_end(db, now: Optional[datetime] = None) -> Optional[datetime]:
+    """End (UTC) of the workshop pass set in Admin › Settings, or None when it's off or over. The pass opens features
+    for every account; it is not a plan, so bulk alerts (nonfree_plans) and revenue reports ignore it."""
+    import appsettings
+    from datetime import date, time as dtime, timedelta
+    raw = (await appsettings.get(db)).get("event_pass_until")
+    if not raw:
+        return None
+    try:
+        from growth.clock import IST
+        d = date.fromisoformat(str(raw)[:10])
+        end = as_utc(datetime.combine(d + timedelta(days=1), dtime(0, 0), tzinfo=IST))
+    except ValueError:
+        return None
+    return end if end > as_utc(now or utcnow()) else None
+
+
 async def effective_plan(db, user: dict, now: Optional[datetime] = None) -> dict:
     """{plan, source, trial_ends_at, paid_until, cancelling}"""
     now = now or utcnow()
@@ -109,7 +126,10 @@ async def effective_plan(db, user: dict, now: Optional[datetime] = None) -> dict
     trial_end = user.get("trial_ends_at")
     if trial_end and as_utc(trial_end) > now:
         cands.append(("pro", "trial", as_utc(trial_end)))
-    order = {"paid": 3, "grant": 2, "trial": 1}
+    event_end = await event_pass_end(db, now)
+    if event_end:
+        cands.append(("pro", "event", event_end))
+    order = {"paid": 3, "grant": 2, "trial": 1, "event": 0}
     best = ("free", "free", None)
     for c in cands:
         if RANK[c[0]] > RANK[best[0]] or (RANK[c[0]] == RANK[best[0]] and order.get(c[1], 0) > order.get(best[1], 0)):
@@ -118,6 +138,7 @@ async def effective_plan(db, user: dict, now: Optional[datetime] = None) -> dict
     return {"plan": best[0], "source": best[1],
             "trial_ends_at": as_utc(trial_end).isoformat() if trial_end else None,
             "paid_until": max(c[2] for c in paid).isoformat() if paid else None,
+            "event_pass_until": event_end.isoformat() if event_end else None,
             "cancelling": bool(paid) and not renewing}     # cancelled: runs to paid_until, won't renew
 
 

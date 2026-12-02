@@ -1,7 +1,7 @@
 """Airdrop Finder (₹2,000 plan and up): the team's weekly list of live airdrops, each run through
 Coin X-Ray, with the steps to join and a per-user checklist.
 
-airdrops {_id, name, coin, chain, status live|ended, reward, deadline, link, description,
+airdrops {_id, name, coin, chain, status live|ended, reward, cost, deadline, link, description,
           steps: [{id, text}], xray: {label, score}, created_at, updated_at,
           source "admin"|"auto", link_verified (the link is the coin's official website per CoinGecko),
           hidden (pulled by the automatic checks; never shown to members), sources [urls], checked_at}
@@ -43,6 +43,8 @@ class AirdropIn(BaseModel):
     chain: Optional[str] = Field(None, max_length=30)
     status: str = Field("live", pattern="^(live|ended)$")
     reward: Optional[str] = Field(None, max_length=120)
+    # What taking part costs (workshop Day 2 slide 21: "tasks, cost and the last date"), e.g. "Only network fees, about $1"
+    cost: Optional[str] = Field(None, max_length=120)
     deadline: Optional[str] = Field(None, max_length=10)          # YYYY-MM-DD (or empty)
 
     @field_validator("deadline")
@@ -98,7 +100,7 @@ def reconcile_steps(incoming: list[StepDef], old: list[dict]) -> list[dict]:
 
 def public(a: dict, done: Optional[list] = None) -> dict:
     return {"id": a["_id"], "name": a["name"], "coin": a.get("coin"), "chain": a.get("chain"), "status": a.get("status", "live"),
-            "reward": a.get("reward"), "deadline": a.get("deadline"), "link": a.get("link"),
+            "reward": a.get("reward"), "cost": a.get("cost"), "deadline": a.get("deadline"), "link": a.get("link"),
             "description": a.get("description"), "steps": a.get("steps") or [],
             "xray": a.get("xray"), "link_verified": bool(a.get("link_verified")), "source": a.get("source") or "admin",
             **({"done_steps": [i for i in done if i in {st["id"] for st in a.get("steps") or []}]} if done is not None else {}),

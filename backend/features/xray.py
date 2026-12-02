@@ -99,11 +99,14 @@ EVM_RE = re.compile(r"^0x[a-fA-F0-9]{40}$")
 SOL_RE = re.compile(r"^[1-9A-HJ-NP-Za-km-z]{32,44}$")
 
 MSG_RULES: list[tuple[str, str, str, str]] = [   # (regex, severity, title, detail)
-    (r"guarantee|assured|fixed (daily |monthly |weekly )?(return|profit|income)|risk[- ]?free",
+    # Hinglish too (workshop 2 Dec): forwarded tips in India often read "10x pakka", "sirf aaj", "loss nahi hoga".
+    (r"guarantee|assured|fixed (daily |monthly |weekly )?(return|profit|income)|risk[- ]?free|\bpakka\b|sure[- ]?shot|"
+     r"\b100 ?% (sure|profit|return|safe)|\b(no|zero) loss\b|loss nahi|\bsurety\b",
      "high", "Promises guaranteed returns", "Nobody can guarantee crypto returns. This is the most common scam line."),
     (r"\b\d{1,3}\s?% (daily|per day|a day|weekly|per week|monthly|per month)",
      "high", "Promises a fixed % every day/week/month", "Fixed high returns are how Ponzi schemes pull people in."),
-    (r"double (your|it|them|the|my)|2x your|triple your|10x (in|within)|multiply your", "high", "Promises to multiply your money",
+    (r"double (your|it|them|the|my)|2x your|triple your|10x (in|within)|multiply your|paisa double|paise double|"
+     r"double (ho|kar|milega|hoga)|\b\d{1,4} ?x (return|profit|milega|hoga|sure)", "high", "Promises to multiply your money",
      "Real investments don't promise to double money on a timetable."),
     (r"(send|deposit|transfer|pay)\b.{0,30}\b(usdt|crypto|btc|eth|bitcoin|money|amount|fee)|wallet address",
      "high", "Asks you to send money or crypto first", "Scammers ask for a deposit or a 'fee' before you can withdraw."),
@@ -120,12 +123,16 @@ MSG_RULES: list[tuple[str, str, str, str]] = [   # (regex, severity, title, deta
      "high", "Looks like a 'task' job scam", "Task scams pay small amounts first, then ask you to 'invest' to unlock bigger tasks."),
     (r"(sebi|rbi).{0,20}(approved|registered|guarantee)", "high", "Claims SEBI/RBI approval for crypto",
      "Crypto schemes in India are not SEBI or RBI approved. This claim is false."),
-    (r"only today|last chance|limited (slots|seats|time|offer|period)|offer ends|hurry|within \d+ ?(hours|hrs|minutes)|ends tonight",
+    (r"only today|last chance|limited (slots|seats|time|offer|period)|offer ends|hurry|within \d+ ?(hours|hrs|minutes)|ends tonight|"
+     r"sirf aaj|aaj hi\b|aaj raat|jaldi (karo|kar|lo|le|se)|abhi (le|kharid|buy|join|lo)|last mauka|der mat|time kam hai",
      "medium", "Rushes you", "Pressure to act fast stops you from checking. Real chances don't vanish in hours."),
     (r"telegram|vip group|signal group|whatsapp group|join (our|my|the) group|premium group",
      "medium", "Pulls you into a private group", "Pump-and-dump and fake-signal groups run on Telegram and WhatsApp."),
     (r"\b(100|1000)x\b|next (bitcoin|shiba|pepe)|to the moon|moon ?shot|gem alert|\bpump(s|ing|ed)?\b", "medium",
      "Hype words", "Hype like '100x' or 'next Bitcoin' is used to sell tokens to late buyers."),
+    (r"inside (news|info|tip)|insider|andar ki (khabar|news|baat)|admin ne bola|sure call|confirmed call|"
+     r"pump (aa raha|hone wala|is coming)", "medium", "Claims inside information",
+     "Nobody has a sure tip. 'Inside news' is how people dumping a coin find buyers."),
     (r"(dm|message|contact) me|inbox me|call me", "low", "Asks you to contact them privately",
      "Moving the chat private keeps others from warning you."),
 ]
@@ -264,59 +271,130 @@ def message_flags(text: str) -> tuple[list[dict], list[str]]:
     return red, green
 
 
-async def goplus_flags(chain: Optional[str], contract: Optional[str]) -> list[dict]:
-    if not contract:
-        return []
-    mode = vendor_mode("goplus")
-    if mode == "off":
-        return []
-    if mode == "fake":
-        from market.fake import _rng
-        r = _rng("goplus", contract.lower())
-        out = []
-        if r.random() < 0.35:
-            out.append(_flag("Contract can block selling (honeypot risk)", "Security scan says you may be able to buy but not sell.", "high"))
-        if r.random() < 0.5:
-            out.append(_flag("Creator can mint more tokens", "New tokens can be printed, which dilutes holders.", "medium"))
-        top = r.randint(20, 90)
-        if top > 50:
-            out.append(_flag(f"Top 10 wallets hold {top}%", "A few holders can dump on everyone else.", "high"))
-        return out
-    chain_ids = {"ethereum": "1", "binance-smart-chain": "56", "bsc": "56", "base": "8453", "polygon-pos": "137",
+BURN_WALLETS = {"0x000000000000000000000000000000000000dead", "0x0000000000000000000000000000000000000000",
+                "0xdead000000000000000042069420694206942069", "1nc1nerator11111111111111111111111111111111"}
+EVM_CHAIN_IDS = {"ethereum": "1", "binance-smart-chain": "56", "bsc": "56", "base": "8453", "polygon-pos": "137",
                  "arbitrum-one": "42161"}
+# A token no price tracker knows: try the chains WhatsApp tips use most (BNB Chain first), not only Ethereum.
+PROBE_CHAINS = ("56", "1", "8453")
+
+
+def _short(addr: Optional[str]) -> Optional[str]:
+    return f"{addr[:6]}…{addr[-4:]}" if addr and len(addr) > 12 else addr
+
+
+def _pct(v) -> Optional[float]:
     try:
-        async with httpx.AsyncClient(timeout=10) as c:
-            if EVM_RE.match(contract):
-                cid = chain_ids.get(chain or "ethereum", "1")
+        return float(v) * 100
+    except (TypeError, ValueError):
+        return None
+
+
+async def _goplus_raw(chain: Optional[str], contract: str, unlisted: bool) -> tuple[dict, Optional[str]]:
+    """(token_security row, chain id) from GoPlus; ({}, None) when nothing is found."""
+    async with httpx.AsyncClient(timeout=10) as c:
+        if EVM_RE.match(contract):
+            known = EVM_CHAIN_IDS.get(chain or "")
+            tries = [known] if known and not unlisted else list(dict.fromkeys([known or "1", *PROBE_CHAINS]))
+            for cid in tries:
                 r = await c.get(f"https://api.gopluslabs.io/api/v1/token_security/{cid}",
                                 params={"contract_addresses": contract.lower()})
                 d = ((r.json() or {}).get("result") or {}).get(contract.lower()) or {}
-            else:
-                r = await c.get("https://api.gopluslabs.io/api/v1/solana/token_security",
-                                params={"contract_addresses": contract})
-                d = ((r.json() or {}).get("result") or {}).get(contract) or {}
-    except Exception:  # noqa: BLE001
-        return []
-    out = []
-    if str(d.get("is_honeypot")) == "1" or str(d.get("cannot_sell_all")) == "1":
-        out.append(_flag("Contract can block selling (honeypot)", "Security scan says you may not be able to sell.", "high"))
-    if str(d.get("is_mintable")) == "1" or (isinstance(d.get("mintable"), dict) and d["mintable"].get("status") == "1"):
-        out.append(_flag("Creator can mint more tokens", "New tokens can be printed, which dilutes holders.", "medium"))
-    if str(d.get("owner_change_balance")) == "1":
-        out.append(_flag("Owner can change balances", "The creator can edit wallets' balances.", "high"))
+                if d:
+                    return d, cid
+            return {}, None
+        r = await c.get("https://api.gopluslabs.io/api/v1/solana/token_security", params={"contract_addresses": contract})
+        d = ((r.json() or {}).get("result") or {}).get(contract) or {}
+        return d, ("solana" if d else None)
+
+
+def _fake_goplus(contract: str) -> dict:
+    from market.fake import _rng
+    r = _rng("goplus", contract.lower())
+    top = r.randint(20, 90)
+    return {"is_honeypot": "1" if r.random() < 0.35 else "0", "is_mintable": "1" if r.random() < 0.5 else "0",
+            "is_open_source": "1", "holder_count": str(r.randint(40, 5000)),
+            "creator_address": "0x" + "%040x" % r.getrandbits(160), "creator_percent": str(r.uniform(0, 0.3)),
+            "holders": [{"address": "0x" + "%040x" % r.getrandbits(160), "percent": str(top / 1000), "is_locked": 0}
+                        for _ in range(10)]}
+
+
+def read_goplus(d: dict) -> tuple[list[dict], list[str], dict]:
+    """Red flags, good signs and the three answers the scam check promises: who made it, who holds it, can you sell it."""
+    red, green = [], []
+    facts: dict = {"creator": _short(d.get("creator_address") or ((d.get("creators") or [{}])[0] or {}).get("address")),
+                   "holders": None, "top10_pct": None, "creator_pct": None, "can_sell": None}
+    solana = "freezable" in d or "mintable" in d and isinstance(d.get("mintable"), dict)
+    st = lambda k: (d.get(k) or {}).get("status") if isinstance(d.get(k), dict) else d.get(k)   # noqa: E731
+    blocked = str(d.get("is_honeypot")) == "1" or str(d.get("cannot_sell_all")) == "1" or str(d.get("non_transferable")) == "1"
+    if blocked:
+        red.append(_flag("Contract can block selling (honeypot)", "Security scan says you may be able to buy but not sell.", "high"))
+        facts["can_sell"] = False
+    elif solana and str(st("freezable")) == "1":
+        red.append(_flag("Creator can freeze your tokens", "The creator can lock your wallet's tokens so you can't sell them.", "high"))
+        facts["can_sell"] = False
+    elif str(d.get("is_honeypot")) == "0" or solana:
+        facts["can_sell"] = True
+        green.append("You can sell it: no sell block found")
+    if str(st("is_mintable") if not solana else st("mintable")) == "1":
+        red.append(_flag("Creator can mint more tokens", "New tokens can be printed, which dilutes holders.", "medium"))
+    if str(d.get("owner_change_balance")) == "1" or str(st("balance_mutable_authority")) == "1":
+        red.append(_flag("Owner can change balances", "The creator can edit wallets' balances.", "high"))
+    if str(d.get("is_open_source")) == "0":
+        red.append(_flag("Code is hidden", "The token's code isn't published, so nobody can check what it does.", "medium"))
     for k in ("buy_tax", "sell_tax"):
         try:
             if float(d.get(k) or 0) > 0.1:
-                out.append(_flag(f"High {k.replace('_', ' ')} ({float(d[k]) * 100:.0f}%)", "A big cut is taken on every trade.", "medium"))
+                red.append(_flag(f"High {k.replace('_', ' ')} ({float(d[k]) * 100:.0f}%)", "A big cut is taken on every trade.", "medium"))
         except (TypeError, ValueError):
             pass
+    cp = _pct(d.get("creator_percent"))
+    if cp is not None:
+        facts["creator_pct"] = round(cp, 1)
+        if cp > 5:
+            red.append(_flag(f"Creator still holds {cp:.0f}%", "The person who made it can sell a big pile on buyers.", "high"))
     try:
-        top = sum(float(h.get("percent") or 0) for h in (d.get("holders") or [])[:10]) * 100
-        if top > 50:
-            out.append(_flag(f"Top 10 wallets hold {top:.0f}%", "A few holders can dump on everyone else.", "high"))
+        facts["holders"] = int(float(d.get("holder_count"))) if d.get("holder_count") not in (None, "") else None
     except (TypeError, ValueError):
         pass
-    return out
+    if facts["holders"] is not None and facts["holders"] < 100:
+        red.append(_flag(f"Only {facts['holders']} wallets hold it", "Almost nobody owns this token yet.", "high"))
+    # Burned or locked tokens can't be sold, so they don't count as "a few wallets that can dump" (QA 2 Dec: CAKE showed 95%).
+    live = [h for h in (d.get("holders") or [])
+            if str(h.get("address") or h.get("account") or "").lower() not in BURN_WALLETS and not h.get("is_locked")]
+    try:
+        top = sum(float(h.get("percent") or 0) for h in live[:10]) * 100
+        if live:
+            facts["top10_pct"] = round(top, 1)
+            if top > 50:
+                red.append(_flag(f"Top 10 wallets hold {top:.0f}%", "A few holders can dump on everyone else.", "high"))
+            else:
+                green.append(f"Spread out: the top 10 wallets hold {top:.0f}%")
+    except (TypeError, ValueError):
+        pass
+    return red, green, facts
+
+
+async def goplus_scan(chain: Optional[str], contract: Optional[str], unlisted: bool = False) -> tuple[list[dict], list[str], Optional[dict]]:
+    if not contract:
+        return [], [], None
+    mode = vendor_mode("goplus")
+    if mode == "off":
+        return [], [], None
+    if mode == "fake":
+        d = _fake_goplus(contract)
+    else:
+        try:
+            d, _ = await _goplus_raw(chain, contract, unlisted)
+        except Exception:  # noqa: BLE001
+            return [], [], None
+    if not d:
+        return [], [], None
+    return read_goplus(d)
+
+
+async def goplus_flags(chain: Optional[str], contract: Optional[str]) -> list[dict]:
+    return (await goplus_scan(chain, contract))[0]
 
 
 def coin_query(q: str) -> str:
@@ -331,7 +409,11 @@ async def coin_flags(q: str) -> tuple[list[dict], list[str], Optional[dict]]:
     try:
         c = await market.search(coin_query(q))
     except Exception:  # noqa: BLE001
-        raise HTTPException(status_code=503, detail={"code": "data_unavailable", "msg": "Coin data isn't reachable right now. Try again."})
+        addr = q.strip()
+        if not (EVM_RE.match(addr) or (SOL_RE.match(addr) and not addr.isalpha())):
+            raise HTTPException(status_code=503, detail={"code": "data_unavailable", "msg": "Coin data isn't reachable right now. Try again."})
+        # Price sites busy: a contract can still get the security scan, which is what matters for an unknown token.
+        c = {"symbol": None, "name": None, "contract": addr, "chain": None, "unlisted": True}
     if not c:
         red.append(_flag("Not found on major price trackers", "It may be fake, a typo, or too new to be tracked. Be very careful.", "high"))
         return red, green, None
@@ -385,7 +467,11 @@ async def coin_flags(q: str) -> tuple[list[dict], list[str], Optional[dict]]:
                 green.append(f"Listed on {'Binance' if on_b else 'KuCoin'}")
         except Exception:  # noqa: BLE001
             pass
-    red.extend(await goplus_flags(c.get("chain"), c.get("contract")))
+    r2, g2, sec = await goplus_scan(c.get("chain"), c.get("contract"), bool(c.get("unlisted")))
+    red.extend(r2)
+    green.extend(g2)
+    if sec:
+        c["security"] = sec
     return red, green, c
 
 
@@ -423,8 +509,111 @@ def _fake_headline(kind: str, label: str, red: list[dict], coin: Optional[dict])
         head = {"safe": "No common scam lines here — still never send money to someone you met online.",
                 "risky": "This message has warning signs. Don't send money or click links in it.",
                 "likely_scam": "This reads like a scam. Don't reply, don't pay, don't share codes."}[label]
-    what = (coin or {}).get("description") or ("A small token with no clear product we could verify." if coin else None)
+    what = (coin or {}).get("description") or ("A small token with no clear product we could verify."
+                                                if coin and not coin.get("rank") else None)
     return {"headline": head, "what_it_does": what}
+
+
+def _count(n: Optional[float]) -> Optional[str]:
+    """21000000 → '21 million', 1.2e11 → '120 billion' (how the slides say it)."""
+    if n is None:
+        return None
+    n = float(n)
+    for size, word in ((1e12, "trillion"), (1e9, "billion"), (1e6, "million")):
+        if n >= size:
+            v = n / size
+            return f"{v:.0f} {word}" if v >= 100 or v.is_integer() else f"{v:.1f} {word}".replace(".0 ", " ")
+    return f"{n:,.0f}"
+
+
+def _usd(v: float) -> str:
+    """$86,620 · $1.57 · $0.0000020 (never 2.03e-06)."""
+    import math
+    if v >= 1000:
+        return f"${v:,.0f}"
+    if v >= 1:
+        return f"${v:,.2f}"
+    if v <= 0:
+        return "$0"
+    decimals = min(12, -math.floor(math.log10(v)) + 2)
+    return f"${v:.{decimals}f}"
+
+
+def supply_check(c: dict) -> Optional[dict]:
+    circ, mx, total = c.get("circulating_supply"), c.get("max_supply"), c.get("total_supply")
+    sec = c.get("security") or {}
+    sym = c.get("symbol") or "coins"
+    if mx:
+        pct = (circ / mx * 100) if circ else None
+        line = (f"Only {_count(mx)} {sym} can ever exist. About {_count(circ)} ({pct:.0f}%) are out today."
+                if pct is not None else f"Only {_count(mx)} {sym} can ever exist.")
+        return {"capped": True, "max": mx, "circulating": circ, "line": line + " No more can be made after that."}
+    if circ or total:
+        line = f"No fixed limit. About {_count(circ or total)} {sym} exist today, and more can be created."
+        return {"capped": False, "max": None, "circulating": circ or total, "line": line}
+    if sec:
+        return {"capped": None, "max": None, "circulating": None,
+                "line": "Price sites don't track this token's supply. The safety scan says whether its creator can print more."}
+    return None
+
+
+async def holders_check(c: dict, green: list[str]) -> Optional[dict]:
+    """Check 3 · Who is buying: listed companies (bitcoin, ethereum), else where it trades and how spread out it is."""
+    cid = c.get("id")
+    if cid not in ("bitcoin", "ethereum") and (c.get("rank") or 999) <= 3:     # an unranked "BTC" token is not Bitcoin
+        cid = {"BTC": "bitcoin", "ETH": "ethereum"}.get(c.get("symbol") or "", cid)
+    t = await market.public_treasury(cid) if cid else None
+    if t and t.get("total_holdings"):
+        names = ", ".join(x["name"] for x in t.get("companies") or [] if x.get("name"))
+        line = (f"{t['count']} listed companies hold about {_count(t['total_holdings'])} {c.get('symbol')} "
+                f"({t['pct_of_supply']:.1f}% of all of it).") + (f" The biggest: {names}." if names else "")
+        return {"kind": "companies", "line": line, "companies": t.get("companies") or []}
+    sec = c.get("security") or {}
+    if sec.get("holders") is not None:
+        line = f"{sec['holders']:,} wallets hold it." + (f" The top 10 hold {sec['top10_pct']:.0f}%." if sec.get("top10_pct") is not None else "")
+        return {"kind": "wallets", "line": line}
+    listed = next((g for g in green if g.startswith("Listed on")), None)
+    if listed:
+        untracked = "" if cid in ("bitcoin", "ethereum") else " Price sites don't track big holders for this coin."
+        return {"kind": "exchanges", "line": f"{listed}, so anyone there can buy it.{untracked}"}
+    return {"kind": "unknown", "line": "No record of big holders for this coin, and it isn't on Binance or KuCoin."}
+
+
+async def chart_check(c: dict) -> Optional[dict]:
+    """Check 4 · What is the chart saying: the 30-day trend and the 90-day high and low as levels to watch.
+    Prices come from Binance/KuCoin's own feeds (no CoinGecko calls), so only ranked coins: an unranked token's ticker
+    on an exchange may be a different coin."""
+    sym, rank = c.get("symbol"), c.get("rank")
+    if not sym or not rank or sym in market.STABLES:
+        return None
+    rows = await market.exchange_daily(sym, 90)
+    closes = [px for _, px in rows if px]
+    if len(closes) < 31:
+        return None
+    now, month_ago = closes[-1], closes[-31]
+    change = (now / month_ago - 1) * 100 if month_ago else 0.0
+    trend = "up" if change > 5 else "down" if change < -5 else "sideways"
+    hi, lo = max(closes), min(closes)
+    words = {"up": "Going up", "down": "Going down", "sideways": "Moving sideways"}[trend]
+    line = (f"{words} over the last 30 days ({change:+.0f}%). Levels to watch: the 90-day low near "
+            f"{_usd(lo)} and the 90-day high near {_usd(hi)}.")
+    return {"trend": trend, "change_30d": round(change, 1), "low_90d": smart_round(lo), "high_90d": smart_round(hi),
+            "line": line}
+
+
+# A forwarded tip usually names its token: a contract address, or a $TICKER.
+_CONTRACT_IN_TEXT = re.compile(r"(?<![A-Za-z0-9])(0x[a-fA-F0-9]{40}|[1-9A-HJ-NP-Za-km-z]{32,44})(?![A-Za-z0-9])")
+_CASHTAG = re.compile(r"(?<![A-Za-z0-9$])\$([A-Za-z][A-Za-z0-9]{1,9})\b")
+
+
+def token_in_message(text: str) -> Optional[str]:
+    urls = " ".join(URL_RE.findall(text))
+    for m in _CONTRACT_IN_TEXT.finditer(text):
+        tok = m.group(1)
+        if tok.startswith("0x") or (any(ch.isdigit() for ch in tok) and not tok.isalpha() and tok not in urls):
+            return tok
+    m = _CASHTAG.search(text)
+    return m.group(1).upper() if m else None
 
 
 async def run_xray(query: str) -> dict:
@@ -435,9 +624,20 @@ async def run_xray(query: str) -> dict:
         red, green = link_flags(q)
     elif kind == "message":
         red, green = message_flags(q)
+        token = token_in_message(q)
+        if token:                          # Day 2 demo: the tip's token gets the same scan as a coin X-Ray
+            try:
+                r2, g2, coin = await coin_flags(token)
+            except HTTPException:          # price data busy: still judge the message itself
+                r2, g2, coin = [], [], None
+            for f in r2:
+                f["about"] = "token"
+            red += r2
+            green = [g for g in green if g != "No common scam lines found"] + g2 if red else green + g2
     else:
         red, green, coin = await coin_flags(q)
-    score, label = score_of(red, green, (coin or {}).get("rank"))
+    # A message that names Bitcoin is still judged on the message: only a plain coin check gets the top-10 cap.
+    score, label = score_of(red, green, (coin or {}).get("rank") if kind == "coin" else None)
     if kind == "link" and red and all(f["title"] == UNKNOWN_SITE for f in red):
         label = "unknown"                  # nothing wrong found, but not a site we know: "Unknown site", not "Risky"
     red.sort(key=lambda f: {"high": 0, "medium": 1, "low": 2}[f["severity"]])
@@ -456,12 +656,16 @@ async def run_xray(query: str) -> dict:
     out = {"kind": kind, "query": q[:300], "label": label, "score": score, "headline": ai.get("headline"),
            "red_flags": red, "green_flags": green, "coin": None, "what_it_does": None, "verdict": None,
            "disclaimer": DISCLAIMER}
-    if kind == "coin" and coin:
+    if coin:
         out["coin"] = {"symbol": coin.get("symbol"), "name": coin.get("name"), "rank": coin.get("rank"),
                        "price_usd": smart_round(coin.get("price_usd")), "market_cap_usd": coin.get("market_cap_usd"),
                        "volume_24h_usd": coin.get("volume_24h_usd"), "change_24h": coin.get("change_24h"),
-                       "age_days": coin.get("age_days"), "chain": coin.get("chain"), "contract": coin.get("contract")}
+                       "age_days": coin.get("age_days"), "chain": coin.get("chain"), "contract": coin.get("contract"),
+                       "security": coin.get("security")}
         out["what_it_does"] = ai.get("what_it_does")
+        # The four checks from the workshop (Day 1 slide 54): what it does, supply, who is buying, the chart.
+        out["checks"] = {"what_it_does": ai.get("what_it_does"), "supply": supply_check(coin),
+                         "holders": await holders_check(coin, green), "chart": await chart_check(coin)}
         from features.verdicts import latest_verdict
         if coin.get("symbol"):
             out["verdict"] = await latest_verdict(db(), coin["symbol"], details=False)
@@ -534,3 +738,32 @@ async def history(user: dict = Depends(user_dep())):
     rows = db().xray_checks.find({"user_id": str(user["_id"])}).sort("at", -1).limit(30)
     return {"items": [{"query": r["query"], "kind": r["kind"], "label": r["label"], "score": r["score"], "at": iso(r["at"])}
                       async for r in rows]}
+
+
+# --- Warm-up before a live session ---------------------------------------------------------------------------------
+# The coins the workshop decks X-Ray on stage or name on a slide (Day 1: the big five, the meme list, the coins
+# "with higher potential"; Day 2: KCS). Run daily at 19:15 IST, before the 8 pm sessions: each coin's details land in
+# the shared Mongo cache, so the first hundred people to X-Ray "Bitcoin" don't all wait on CoinGecko.
+WARM_QUERIES = ["Bitcoin", "Ethereum", "Solana", "XRP", "BNB", "KCS", "TRX", "DOGE", "ADA", "LINK", "TON",
+                "BONK", "PENGU", "FLOKI", "BRETT", "WIF", "SPX6900", "FARTCOIN", "GRIFFAIN", "MOBY",
+                "ZK", "MANTA", "Scroll", "Linea", "LayerZero", "JUP", "PIXEL", "PEPE", "SHIB"]
+WARM_BUDGET_S = 150          # Admin › Jobs "Run now" waits for the answer, so keep it under a few minutes
+
+
+async def job_warm(ctx) -> dict:
+    import asyncio
+    import time as _t
+    t0, warmed, failed = _t.time(), [], []
+    for q in WARM_QUERIES:
+        if _t.time() - t0 > WARM_BUDGET_S:
+            failed.append(f"{q} (out of time)")
+            continue
+        t = _t.time()
+        try:
+            r = await cached_xray(q)
+            (warmed if r.get("coin") else failed).append(q)
+        except Exception:  # noqa: BLE001
+            failed.append(q)
+        if _t.time() - t > 0.5:            # it called CoinGecko: stay inside the free per-minute budget
+            await asyncio.sleep(4)
+    return {"warmed": len(warmed), "failed": failed, "seconds": round(_t.time() - t0)}

@@ -12,7 +12,7 @@ import { api } from "@/lib/api";
 import { loginRedirect, useAuth } from "@/context/AuthContext";
 import { ThemeToggle } from "@/context/ThemeContext";
 import { captureAttribution, track } from "@/lib/attribution";
-import { daysUntil } from "@/lib/format";
+import { daysUntil, hdate } from "@/lib/format";
 import brand from "@/brand";
 import Logo, { LogoMark } from "./Logo";
 import { PlanChip } from "./common";
@@ -21,9 +21,9 @@ import { Spinner } from "./ui";
 export const NAV_MAIN = [
   { to: "/app", key: "today", label: "Today", sub: "Your day at a glance", icon: Home, end: true },
   { to: "/app/xray", key: "xray", label: "Coin X-Ray", sub: "Is this coin or tip a scam?", icon: ScanSearch, feature: "xray" },
-  { to: "/app/verdicts", key: "verdicts", label: "Verdicts", sub: "Daily call on the top coins", icon: Scale, feature: "verdicts" },
-  { to: "/app/plan", key: "plan", label: "My Plan", sub: "Goal plan + paper money", icon: Target, feature: "plan" },
-  { to: "/app/airdrops", key: "airdrops", label: "Airdrops", sub: "Free tokens, checked for scams", icon: Gift, feature: "airdrops" },
+  { to: "/app/verdicts", key: "verdicts", label: "Crypto Verdicts", sub: "Daily call on the top coins", icon: Scale, feature: "verdicts" },
+  { to: "/app/plan", key: "plan", label: "My Crypto Plan", sub: "Goal plan + paper money", icon: Target, feature: "plan" },
+  { to: "/app/airdrops", key: "airdrops", label: "Airdrop Finder", sub: "Free tokens, checked for scams", icon: Gift, feature: "airdrops" },
   { to: "/app/autopilot", key: "autopilot", label: "SIP Autopilot", sub: "Auto-buy every week or month", icon: Repeat, feature: "autopilot" },
   { to: "/app/chart", key: "chart", label: "Chart Reader", sub: "Upload a chart, get a read", icon: CandlestickChart, feature: "chart" },
 ];
@@ -107,6 +107,7 @@ function MenuBody({ onGo, user, plan, unread, onLogout, density = "full" }) {
       <div className="mt-4 px-2 flex flex-wrap items-center gap-x-2 gap-y-1">
         <Link to="/app/plans" onClick={onGo} aria-label="Plans" title="See plans" className="rounded-full"><PlanChip plan={plan} /></Link>
         {trialDays != null && <span className="text-[12px] font-semibold text-bz-gold-deep" data-testid="trial-left">Trial ends in {trialDays} day{trialDays === 1 ? "" : "s"}</span>}
+        {plan?.source === "event" && plan?.event_pass_until && <span className="text-[12px] font-semibold text-bz-gold-deep" data-testid="event-pass">Every tool open until {hdate(new Date(new Date(plan.event_pass_until).getTime() - 1000).toISOString())}</span>}
       </div>
       <nav aria-label="Main" className="mt-3 flex flex-col gap-0.5 overflow-y-auto no-scrollbar -mx-1 px-1 pb-2 flex-1 min-h-0">
         {NAV_MAIN.map((i) => <NavItem key={i.to} item={i} onGo={onGo} locked={locked(i)} density={density} />)}
@@ -263,7 +264,7 @@ export default function AppShell() {
               <li key={to}>
                 <NavLink to={to} end={end} data-testid={`bar-${key}`}
                   className={({ isActive }) => `flex flex-col items-center gap-1 pt-2.5 pb-3 text-[11.5px] font-medium ${isActive ? "text-bz-ink" : "text-bz-muted hover:text-bz-ink"}`}>
-                  {({ isActive }) => (<><Icon className={`w-5 h-5 ${isActive ? "text-bz-gold" : ""}`} strokeWidth={1.75} aria-hidden />{key === "xray" ? "X-Ray" : key === "plan" ? "My Plan" : label}</>)}
+                  {({ isActive }) => (<><Icon className={`w-5 h-5 ${isActive ? "text-bz-gold" : ""}`} strokeWidth={1.75} aria-hidden />{{ xray: "X-Ray", plan: "My Plan", verdicts: "Verdicts" }[key] || label}</>)}
                 </NavLink>
               </li>
             ))}

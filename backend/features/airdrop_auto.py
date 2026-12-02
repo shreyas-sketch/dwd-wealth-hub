@@ -50,6 +50,8 @@ def _prompt(today: str) -> str:
     return (f"Today is {today}. List crypto airdrops whose claim or join window is open today.\n"
             "For each, give: name (project name), coin (ticker), chain, kind (\"claim\" = only people who already "
             "qualified can claim; \"open\" = anyone can still take part), reward (short, e.g. \"ASTER tokens\"), "
+            "cost (what taking part costs a person, short, e.g. \"Free to claim, only a network fee\" or \"Swaps of $5 "
+            "or more, plus fees\"), "
             "deadline (YYYY-MM-DD, the last day to claim or join, in UTC), deadline_note (time and zone if known), "
             "official_url (the exact https claim or join page on the project's own website), eligibility (one or two "
             "plain sentences), steps (3 to 6 short plain-English steps, no links other than the official site), and "
@@ -60,7 +62,7 @@ def _prompt(today: str) -> str:
 def _fake(today: str):
     d = (date.fromisoformat(today) + timedelta(days=20)).isoformat()
     return ({"airdrops": [{"name": "Demo Chain Season 1", "coin": "BTC", "chain": "Bitcoin", "kind": "claim",
-                           "reward": "Demo tokens", "deadline": d, "deadline_note": "12:00 UTC",
+                           "reward": "Demo tokens", "cost": "Free to claim, only a network fee", "deadline": d, "deadline_note": "12:00 UTC",
                            "official_url": "https://bitcoin.org/en/airdrop", "eligibility": "QA only.",
                            "steps": ["Connect the wallet you used.", "Check your allocation.", "Claim."],
                            "sources": ["https://news.example/a", "https://other.example/b"]}]},
@@ -139,7 +141,7 @@ async def check(c: dict, seen: list[str], today: date) -> tuple[Optional[dict], 
     steps = ([f"Type {host} into your browser yourself. Don't open links sent to you in messages or ads."]
              + middle + ["Never pay a fee or share your seed phrase or private key. Real airdrops never ask."])
     return {"name": name, "coin": coin, "chain": _clip(c.get("chain"), 30), "status": "live",
-            "reward": _clip(c.get("reward"), 120), "deadline": deadline.isoformat(), "link": url,
+            "reward": _clip(c.get("reward"), 120), "cost": _clip(c.get("cost"), 120), "deadline": deadline.isoformat(), "link": url,
             "description": desc, "steps": [{"text": t} for t in steps][:30], "sources": srcs[:10]}, ""
 
 
