@@ -259,7 +259,16 @@ async def search(query: str) -> Optional[dict]:
 # chain, age) are kept in Mongo for every worker to share, with the fresh price from that list laid on top.
 NAME_IDS = {"bitcoin": "bitcoin", "ethereum": "ethereum", "ether": "ethereum", "solana": "solana", "ripple": "ripple",
             "xrp": "ripple", "bnb": "binancecoin", "binance coin": "binancecoin", "kucoin": "kucoin-shares",
-            "kucoin token": "kucoin-shares", "kcs": "kucoin-shares", "tron": "tron", "layerzero": "layerzero"}
+            "kucoin token": "kucoin-shares", "kcs": "kucoin-shares", "tron": "tron", "layerzero": "layerzero",
+            # Day 1 test (3 Dec): "Binance coin" lost its " coin" and found the meme coin 币安人生; "Polygon" found a
+            # leveraged index token and "A16Z" (slide 71's AI meme coin, ai16z, now ElizaOS) found "a16z AI Dog". All
+            # three were labelled "likely scam" or a meme coin.
+            "binance": "binancecoin", "polygon": "polygon-ecosystem-token", "matic": "polygon-ecosystem-token",
+            "polygon matic": "polygon-ecosystem-token", "a16z": "elizaos",
+            # Names CoinGecko's search misses (Day 1 test): the full name of FLOKI, "Ripple XRP", and the deck's coins
+            # written in Hindi.
+            "floki inu": "floki", "ripple xrp": "ripple", "xrp ripple": "ripple", "बिटकॉइन": "bitcoin",
+            "बिटकोइन": "bitcoin", "इथेरियम": "ethereum", "सोलाना": "solana", "एक्सआरपी": "ripple", "बीएनबी": "binancecoin"}
 TOP_N = 250
 DETAIL_TTL = 6 * 3600          # description, supply, chain, age: safe to reuse for hours
 DETAIL_TTL_NO_PRICE = 900      # coins outside the top 250 have no fresh price to lay on top, so refetch sooner
@@ -316,6 +325,36 @@ def match_row(q: str, rows: list[dict]) -> Optional[dict]:
     return None
 
 
+def _edits(a: str, b: str, cap: int) -> int:
+    """Levenshtein distance, giving up past `cap`."""
+    if abs(len(a) - len(b)) > cap:
+        return cap + 1
+    prev = list(range(len(b) + 1))
+    for i, ca in enumerate(a, 1):
+        cur = [i]
+        for j, cb in enumerate(b, 1):
+            cur.append(min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (ca != cb)))
+        if min(cur) > cap:
+            return cap + 1
+        prev = cur
+    return prev[-1]
+
+
+def fuzzy_row(q: str, rows: list[dict]) -> Optional[dict]:
+    """A misspelt top-250 name: 'etherium', 'solona', 'bitcon' (Day 1 test: these said "not found" or found the meme
+    coin BitCone). Names only, five letters or more, one letter off (two from eight letters); the biggest coin wins."""
+    ql = " ".join(q.lower().split())
+    if len(ql) < 5 or not ql.replace(" ", "").isalpha():
+        return None
+    cap = 2 if len(ql) >= 8 else 1
+    for r in rows:                                   # largest first
+        for field in ("name", "id"):
+            v = (r.get(field) or "").lower()
+            if v and _edits(ql, v, cap) <= cap:
+                return r
+    return None
+
+
 async def coin_detail(cid: str, row: Optional[dict] = None) -> Optional[dict]:
     p = provider()
     key = f"detail:{cid}"
@@ -349,11 +388,13 @@ async def _search(q: str) -> Optional[dict]:
     p = provider()
     if not hasattr(p, "detail") or _CONTRACT.match(q) and not q.isalpha():
         return await p.search(q)                # fake market, or a contract address
-    row = match_row(q, await top_rows())
+    rows = await top_rows()
+    row = match_row(q, rows)
     cid = row.get("id") if row else None
     if not cid:
         ql = " ".join(q.lower().split())
-        cid = NAME_IDS.get(ql) or await _shared_get(f"id:{ql}", ID_TTL)
+        row = None if NAME_IDS.get(ql) else fuzzy_row(q, rows)
+        cid = NAME_IDS.get(ql) or (row or {}).get("id") or await _shared_get(f"id:{ql}", ID_TTL)
         if not cid:
             cid = await p.search_id(q)
             if cid:

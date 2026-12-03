@@ -387,3 +387,155 @@ def test_coin_flags_marks_ranked_listed_coin_established(monkeypatch):
     monkeypatch.setattr(market, "search", search_unranked)
     red, green, c = asyncio.run(xray.coin_flags("SAND"))
     assert c["established"] is False                     # a copycat "SAND" with no rank gets no benefit of the doubt
+
+
+# ---------------------------------------------------------------- Day 1 deck test (3 Dec) ----
+def test_supply_numbers_round_up_to_the_next_word():
+    from features.xray import _count
+    assert _count(999_600_000) == "1 billion" and _count(998_000_000) == "998 million"
+    assert _count(21_000_000) == "21 million" and _count(88e12) == "88 trillion"
+
+
+def test_top_ten_coin_with_admin_controls_still_looks_safe():
+    """USDT (rank 3) has a freeze/mint admin, like every big stablecoin; it's the coin members buy on P2P."""
+    from features.xray import TEAM_CONTROLS, score_of
+    red = [{"title": TEAM_CONTROLS, "severity": "medium"}, {"title": "Creator can mint more tokens", "severity": "medium"}]
+    assert score_of(red, ["Top 3 coin by market size", "Listed on both Binance and KuCoin"], 3, True)[1] == "safe"
+    assert score_of(red, ["Listed on both Binance and KuCoin"], 241, True)[1] == "risky"
+
+
+ROWS = [{"id": "bitcoin", "symbol": "btc", "name": "Bitcoin"}, {"id": "ethereum", "symbol": "eth", "name": "Ethereum"},
+        {"id": "solana", "symbol": "sol", "name": "Solana"}, {"id": "binancecoin", "symbol": "bnb", "name": "BNB"},
+        {"id": "polygon-ecosystem-token", "symbol": "pol", "name": "POL (ex-MATIC)"}]
+
+
+def test_misspelt_big_coins_are_found():
+    from market import fuzzy_row
+    assert fuzzy_row("etherium", ROWS)["id"] == "ethereum"
+    assert fuzzy_row("Solona", ROWS)["id"] == "solana"
+    assert fuzzy_row("bitcon", ROWS)["id"] == "bitcoin"
+    assert fuzzy_row("bitcone", ROWS) is None          # two letters off a 7-letter name: a different coin
+    assert fuzzy_row("sol", ROWS) is None and fuzzy_row("pepe", ROWS) is None   # short names and tickers: exact only
+    assert fuzzy_row("0x1234", ROWS) is None
+
+
+def test_deck_names_map_to_the_right_coin(monkeypatch):
+    """'Binance coin' → BNB (not 币安人生), 'Polygon'/'MATIC' → POL, 'A16Z' → ElizaOS (ex-ai16z), no /search call."""
+    import asyncio
+
+    import market
+
+    class P:
+        async def top_coins(self, n):
+            return ROWS
+
+        async def detail(self, cid):
+            return {"id": cid, "symbol": cid[:3].upper(), "name": cid}
+
+        async def search_id(self, q):
+            raise AssertionError(f"/search called for {q}")
+    monkeypatch.setattr(market, "provider", lambda: P())
+    market._cache.clear() if hasattr(market, "_cache") else None
+    from features.xray import coin_query
+    for q, want in [("Binance coin", "binancecoin"), ("Polygon", "polygon-ecosystem-token"),
+                    ("MATIC", "polygon-ecosystem-token"), ("A16Z", "elizaos"), ("etherium", "ethereum")]:
+        got = asyncio.run(market._search(coin_query(q)))
+        assert got and got["id"] == want, (q, got)
+
+
+def test_ask_answer_cache_follows_the_notes(monkeypatch):
+    """An answer cached before the notes were uploaded is not served after (Day 1 test, 3 Dec)."""
+    import asyncio
+
+    from mongomock_motor import AsyncMongoMockClient
+
+    import state
+    from features import ask
+    d = AsyncMongoMockClient()["t"]
+    monkeypatch.setattr(ask, "db", lambda: d)
+    ask.reset_kb_cache()
+    q = "What is staking for this test?"
+    before = asyncio.run(ask.answer(q, []))
+    assert before["sources"] == []
+    asyncio.run(ask.ingest(d, "Day 2 notes", "Staking means locking a coin on KuCoin Earn to get a yearly rate. " * 20))
+    ask.reset_kb_cache()
+    after = asyncio.run(ask.answer(q, []))
+    assert after["sources"], after
+
+
+def test_ask_follow_up_searches_with_the_previous_question(monkeypatch):
+    import asyncio
+
+    from mongomock_motor import AsyncMongoMockClient
+
+    from features import ask
+    d = AsyncMongoMockClient()["t"]
+    monkeypatch.setattr(ask, "db", lambda: d)
+    asyncio.run(ask.ingest(d, "Notes", ("Staking means locking a coin to get a yearly rate. " * 30)
+                           + ("Fill in the survey before you leave tonight. " * 30)))
+    ask.reset_kb_cache()
+    hist = [{"role": "user", "text": "What is staking?"}, {"role": "assistant", "text": "Staking is ..."}]
+    out = asyncio.run(ask.answer("Tell me more", hist))
+    assert out["sources"] and "Staking" in out["sources"][0]["snippet"], out["sources"]
+
+
+def test_short_questions_about_one_coin_find_the_coin(monkeypatch):
+    import asyncio
+
+    import market
+    from features.xray import coin_in_question
+
+    async def rows():
+        return ROWS + [{"id": "ripple", "symbol": "xrp", "name": "XRP"}]
+    monkeypatch.setattr(market, "top_rows", rows)
+    ask = lambda q: asyncio.run(coin_in_question(q))   # noqa: E731
+    assert ask("Is Bitcoin safe?") == "Bitcoin"
+    assert ask("Should I buy Solana now") == "Solana"
+    assert ask("XRP kaisa hai") == "XRP"
+    assert ask("bitcoin le lu kya") == "bitcoin"
+    assert ask("Is etherium a scam?") == "etherium"          # near spelling, found later by fuzzy_row
+    assert ask("What about $BTC") == "BTC"
+    assert ask("Bitcoin") is None                            # a plain name needs no help
+    assert ask("ETH or SOL") is None                         # two coins: left as it is
+    assert ask("Is ZorbaCoin safe?") is None                 # not a coin people know: the normal search runs
+    assert ask("Join my group to earn daily, send USDT now please bhai") is None
+
+
+def test_scammy_message_naming_a_coin_is_still_a_message(monkeypatch):
+    import asyncio
+
+    import market
+    from features import xray
+
+    async def rows():
+        return ROWS
+    monkeypatch.setattr(market, "top_rows", rows)
+
+    async def flags(q):
+        return [], ["Top 1 coin by market size"], {"name": "Bitcoin", "symbol": "BTC", "rank": 1}
+    monkeypatch.setattr(xray, "coin_flags", flags)
+    monkeypatch.setattr(xray, "latest_verdict", None, raising=False)
+    out = asyncio.run(xray.run_xray("Bitcoin double pakka, send 1000 USDT now"))
+    assert out["kind"] == "message" and out["label"] != "safe"
+
+
+def test_chat_spellings_reach_the_right_coin(monkeypatch):
+    import asyncio
+
+    import market
+    from features.xray import coin_query
+    assert coin_query("Bitcoin?") == "Bitcoin" and coin_query("$PEPE!") == "PEPE" and coin_query("Shiba Inu token") == "Shiba Inu"
+
+    class P:
+        async def top_coins(self, n):
+            return ROWS
+
+        async def detail(self, cid):
+            return {"id": cid, "symbol": cid[:3].upper(), "name": cid}
+
+        async def search_id(self, q):
+            raise AssertionError(f"/search called for {q}")
+    monkeypatch.setattr(market, "provider", lambda: P())
+    for q, want in [("Floki Inu", "floki"), ("Ripple XRP", "ripple"), ("बिटकॉइन", "bitcoin"), ("Bitcoin?", "bitcoin")]:
+        got = asyncio.run(market._search(coin_query(q)))
+        assert got and got["id"] == want, (q, got)
