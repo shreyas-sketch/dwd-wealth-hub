@@ -188,7 +188,10 @@ def fake_answer(question: str, hits: list[dict], refused: bool) -> dict:
 
 async def _answer(question: str, history: list[dict], strict: bool) -> dict:
     refused = bool(ADVICE.search(question))
-    hits = await search(db(), question, 5)
+    # A follow-up ("tell me more", "and on KuCoin?") is searched together with the question before it (Day 1 test:
+    # "Tell me more" after "What is staking?" found the survey slide, not staking).
+    last = next((m["text"] for m in reversed(history) if m.get("role") == "user"), "")
+    hits = await search(db(), f"{last} {question}" if last else question, 5)
     notes = "\n\n".join(f"[{h['title']}] {h['text']}" for h in hits)
     convo = "\n".join(f"{m['role']}: {m['text'][:400]}" for m in history[-6:])
     prompt = (f"Earlier in this chat:\n{convo or '(none)'}\n\nApp facts:\n{APP_FACTS}\n\n"
@@ -216,7 +219,11 @@ async def answer(question: str, history: list[dict]) -> dict:
     import os
 
     import market
-    key = "ask:" + " ".join(tokens(question))[:300] + ("" if not ADVICE.search(question) else ":advice")
+    # The notes are part of the key: an answer given before the workshop notes were uploaded ("our sessions don't
+    # cover that") must not be served for an hour after they are (Day 1 test, 3 Dec).
+    kb = await _kb_index(db())
+    key = ("ask:" + " ".join(tokens(question))[:300] + ("" if not ADVICE.search(question) else ":advice")
+           + ":kb" + str(hash(kb["sig"])))
     try:
         return copy.deepcopy(await market._cached(key, int(os.environ.get("ASK_CACHE_SECONDS", "3600") or 3600),
                                                   lambda: _answer(question, [], strict=True)))

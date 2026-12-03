@@ -440,7 +440,7 @@ async def goplus_flags(chain: Optional[str], contract: Optional[str]) -> list[di
 
 def coin_query(q: str) -> str:
     """'$PEPE' → 'PEPE', 'pepe coin' → 'pepe', 'Shiba Inu token' → 'Shiba Inu'."""
-    q = q.strip().lstrip("$#").strip()
+    q = q.strip().lstrip("$#").rstrip("?!.,;:").strip()          # "Bitcoin?" (Day 1 test: not found)
     q2 = re.sub(r"\s+(coin|token|crypto)$", "", q, flags=re.I).strip()
     return q2 or q
 
@@ -533,8 +533,8 @@ def score_of(red: list[dict], green: list[str], rank: Optional[int] = None,
         s = max(s, 35)                     # a meme coin is never "Looks safe", even in the top 10 (QA 10 Nov: Pepe)
     if any(f["title"] == UNKNOWN_SITE for f in red):
         s = max(s, 30)                     # a site we don't know is never "Looks safe" (QA 10 Nov)
-    if any(f["title"] == TEAM_CONTROLS for f in red):
-        s = max(s, 30)                     # admin powers over holders' tokens: never "Looks safe"
+    if any(f["title"] == TEAM_CONTROLS for f in red) and not (rank and rank <= 10):
+        s = max(s, 30)                     # admin powers over holders' tokens: never "Looks safe" (top 10, e.g. USDT, exempt)
     if established:
         s = min(s, 59)                     # ranked and on a big exchange: "risky" at worst, never "likely scam" (3 Dec: SAND)
     if any(f.get("decisive") for f in red):
@@ -570,9 +570,12 @@ def _count(n: Optional[float]) -> Optional[str]:
     if n is None:
         return None
     n = float(n)
-    for size, word in ((1e12, "trillion"), (1e9, "billion"), (1e6, "million")):
+    units = ((1e12, "trillion"), (1e9, "billion"), (1e6, "million"))
+    for k, (size, word) in enumerate(units):
         if n >= size:
             v = n / size
+            if k and round(v) >= 1000:                            # 999.6 million is "1 billion", not "1000 million"
+                return f"1 {units[k - 1][1]}"
             return f"{v:.0f} {word}" if v >= 100 or v.is_integer() else f"{v:.1f} {word}".replace(".0 ", " ")
     return f"{n:,.0f}"
 
@@ -667,10 +670,41 @@ def token_in_message(text: str) -> Optional[str]:
     return m.group(1).upper() if m else None
 
 
+# Words around a coin in a beginner's question: "Is Bitcoin safe?", "XRP kaisa hai", "bitcoin le lu kya",
+# "Should I buy Solana now" (Day 1 test, 3 Dec: these searched for the whole sentence or were read as a WhatsApp tip).
+QUESTION_WORDS = set("""is it its this safe scam real fake a an the should i we buy sell invest investing in into now today
+what whats about how kaisa kaisi kaise hai hain kya le lu lun lena leni chahiye karu karna abhi ke ka ki bare baare mein me
+my tell check xray x-ray please pls bro bhai sir future good bad investment price prediction will go up down coin coins
+token crypto to for or worth legit right time hold""".split())
+
+
+async def coin_in_question(q: str) -> Optional[str]:
+    """The coin a short question is about, when everything else in it is question words and what is left is a coin
+    people know (top 250 by name or ticker, a known name, or a near spelling). None otherwise."""
+    words = re.findall(r"[A-Za-z0-9$.]+", q)
+    if not words or len(words) > 8:
+        return None
+    left = [w.lstrip("$") for w in words if w.lower().strip(".") not in QUESTION_WORDS]
+    if not left or len(left) > 2 or len(left) == len(words):
+        return None
+    cand = " ".join(left).strip(".")
+    try:
+        rows = await market.top_rows()
+    except Exception:  # noqa: BLE001
+        return None
+    if market.match_row(cand, rows) or market.NAME_IDS.get(cand.lower()) or market.fuzzy_row(cand, rows):
+        return cand
+    return None
+
+
 async def run_xray(query: str) -> dict:
     q = query.strip()
     kind = classify(q)
     coin = None
+    if kind != "link" and not (kind == "message" and message_flags(q)[0]) and not token_in_message(q):
+        about = await coin_in_question(q)
+        if about:                          # a question about one coin gets that coin's X-Ray
+            kind, q = "coin", about
     if kind == "link":
         red, green = link_flags(q)
     elif kind == "message":
