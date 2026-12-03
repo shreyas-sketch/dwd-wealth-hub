@@ -60,7 +60,10 @@ function FourChecks({ checks, verdict, user }) {
 
 // Day 2 scam check: who made it, who holds it, whether you can sell it (from the token security scan).
 function SafetyScan({ s }) {
-  const sell = s.can_sell === true ? "Yes, no sell block found" : s.can_sell === false ? "No, selling can be blocked" : "Couldn't tell";
+  const venues = s.traded_on || [];
+  const where = venues.length > 1 ? `${venues.slice(0, -1).join(", ")} and ${venues[venues.length - 1]}` : venues[0];
+  const sell = s.can_sell === true ? (where ? `Yes, it trades on ${where}` : "Yes, no sell block found")
+    : s.can_sell === false ? "No, selling can be blocked" : "Couldn't tell";
   const holds = [s.holders != null && `${Number(s.holders).toLocaleString("en-IN")} wallets`,
                  s.top10_pct != null && `top 10 hold ${Math.round(s.top10_pct)}%`].filter(Boolean).join(", ");
   const made = [s.creator && `Wallet ${s.creator}`, s.creator_pct != null && `still holds ${s.creator_pct}%`].filter(Boolean).join(", ");
