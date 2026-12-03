@@ -298,3 +298,92 @@ def test_airdrop_cost_is_saved_and_shown(client):
     items = client.get("/api/airdrops").json()
     rows = items.get("items", items) if isinstance(items, dict) else items
     assert any(a.get("cost") == "Only network fees, about $1" for a in rows)
+
+
+# ---------------------------------------------------------------- game tokens (3 Dec) ----
+# GoPlus's real answer for The Sandbox (SAND, Ethereum) on 3 Dec: honeypot + owner can change balances, because the
+# game's contract lets an operator move tokens. 205k holders, on Binance and Coinbase. X-Ray said "likely scam 97".
+SAND_GOPLUS = {"is_honeypot": "1", "cannot_sell_all": "0", "owner_change_balance": "1", "hidden_owner": "1",
+               "is_mintable": "0", "is_open_source": "1", "holder_count": "205732", "creator_percent": "0.000000",
+               "is_in_cex": {"listed": "1", "cex_list": ["Binance", "Coinbase"]},
+               "holders": [{"address": "0xca97e500d1720ee788856fb20fa6a6063648c00c", "percent": "0.371", "is_locked": 0},
+                           {"address": "0x50260de69a417e8e5400ac186c19d7d69be8f705", "percent": "0.064", "is_locked": 0},
+                           {"address": "0xf977814e90da44bfa03b6295a0616a897441acec", "percent": "0.064", "is_locked": 0},
+                           {"address": "0x40ec5b33f54e0e8a33a975908c5ba1c14e5bbbdf", "percent": "0.040", "is_locked": 0},
+                           {"address": "0x8ffa64fb50559c3ff09a1022b84b2c5233ed8068", "percent": "0.021", "is_locked": 0},
+                           {"address": "0x5a52e96bacdabb82fd05763e25335261b270efcb", "percent": "0.017", "is_locked": 0},
+                           {"address": "0x76ec5a0d3632b2133d9f1980903305b62678fbd3", "percent": "0.012", "is_locked": 0},
+                           {"address": "0x690c3eebf6ee237f00fc96f9766282f096c191cc", "percent": "0.011", "is_locked": 0},
+                           {"address": "0x611f7bf868a6212f871e89f7e44684045ddfb09d", "percent": "0.010", "is_locked": 0},
+                           {"address": "0x37a23c5916379647d6597a0bd81cbf951f51c79b", "percent": "0.010", "is_locked": 0}]}
+
+
+def test_game_token_on_big_exchanges_is_not_called_a_honeypot():
+    from features.xray import read_goplus, score_of
+    red, green, facts = read_goplus(SAND_GOPLUS, ["Binance", "KuCoin"])
+    titles = {f["title"] for f in red}
+    assert "Contract can block selling (honeypot)" not in titles and "Owner can change balances" not in titles
+    assert "The team controls the token's code" in titles
+    assert facts["can_sell"] is True and facts["traded_on"] == ["Binance", "KuCoin", "Coinbase"]
+    assert {f["title"] for f in red if f["severity"] == "high"} == {"Top 10 wallets hold 62%"}, red
+    green = ["Listed on both Binance and KuCoin"] + green
+    assert score_of(red, green, 241, established=True)[1] == "risky"          # risky, not scam and not safe
+
+
+def test_goplus_exchange_list_alone_counts_for_the_contract():
+    """Price sites busy (no listings passed): GoPlus's own exchange list for this contract is enough."""
+    from features.xray import read_goplus
+    red, _, facts = read_goplus(SAND_GOPLUS)
+    assert facts["can_sell"] is True and facts["traded_on"] == ["Binance", "Coinbase"]
+    assert not any(f["severity"] == "high" for f in red if not f["title"].startswith("Top 10"))
+
+
+def test_unlisted_honeypot_is_still_a_honeypot():
+    """A token on no big exchange keeps the full warnings: this is the WhatsApp-tip case the scan is for."""
+    from features.xray import read_goplus, score_of
+    d = {**SAND_GOPLUS, "is_in_cex": {"listed": "1", "cex_list": ["SomeSmallDex"]}}
+    red, green, facts = read_goplus(d)
+    titles = {f["title"] for f in red}
+    assert {"Contract can block selling (honeypot)", "Owner can change balances"} <= titles
+    assert facts["can_sell"] is False and facts["traded_on"] == []
+    assert any(f["title"].startswith("Top 10") and f["severity"] == "high" for f in red)
+    assert score_of(red, green)[1] == "likely_scam"
+
+
+def test_established_coin_is_risky_at_worst_but_messages_are_not_capped():
+    from features.xray import score_of
+    bad = [{"title": t, "severity": "high"} for t in ("Down 45% in a day", "Top 10 wallets hold 90%", "x")]
+    assert score_of(bad, [], 300)[1] == "likely_scam"
+    assert score_of(bad, [], 300, established=True)[1] == "risky"
+    lookalike = bad + [{"title": "Fake site", "severity": "high", "decisive": True}]
+    assert score_of(lookalike, [], 300, established=True)[1] == "likely_scam"
+
+
+def test_coin_flags_marks_ranked_listed_coin_established(monkeypatch):
+    import market
+    from features import xray
+
+    async def search(q):
+        return {"symbol": "SAND", "name": "The Sandbox", "rank": 241, "market_cap_usd": 3e8, "volume_24h_usd": 3e7,
+                "change_24h": -2.0, "chain": "ethereum", "contract": "0x3845badade8e6dff049820680d1f14bd3903a5d0",
+                "categories": ["Gaming (GameFi)"]}
+
+    async def listings(ex):
+        return {"SAND", "BTC"}
+
+    async def scan(chain, contract, unlisted=False, listed_on=None):
+        return xray.read_goplus(SAND_GOPLUS, listed_on)
+
+    monkeypatch.setattr(market, "search", search)
+    monkeypatch.setattr(market, "listings", listings)
+    monkeypatch.setattr(xray, "goplus_scan", scan)
+    import asyncio
+    red, green, c = asyncio.run(xray.coin_flags("SAND"))
+    assert c["established"] is True
+    assert xray.score_of(red, green, c["rank"], c["established"])[1] == "risky"
+
+    async def search_unranked(q):
+        return {**(await search(q)), "rank": None}
+    monkeypatch.setattr(market, "search", search_unranked)
+    red, green, c = asyncio.run(xray.coin_flags("SAND"))
+    assert c["established"] is False                     # a copycat "SAND" with no rank gets no benefit of the doubt

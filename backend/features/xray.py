@@ -92,7 +92,7 @@ LINK_WORDS = ("airdrop", "claim", "giveaway", "double", "bonus", "reward", "conn
               "verify", "validate", "support", "recover", "unlock", "kyc", "free-crypto", "doubler", "profit",
               "earn", "mining", "payout", "withdraw", "wallet-sync", "presale", "restore", "seed-phrase", "rectify")
 # Bump when the X-Ray rules change, so saved results (the radar) are checked again under the new rules.
-XRAY_RULES_VERSION = 5
+XRAY_RULES_VERSION = 6
 
 URL_RE = re.compile(r"(https?://[^\s]+|(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)+(?:/[^\s]*)?)", re.I)
 EVM_RE = re.compile(r"^0x[a-fA-F0-9]{40}$")
@@ -173,6 +173,7 @@ def is_meme(c: dict) -> bool:
 
 
 UNKNOWN_SITE = "Not a crypto site we know"
+TEAM_CONTROLS = "The team controls the token's code"
 
 
 def copied_brand(host: str) -> Optional[str]:
@@ -277,6 +278,8 @@ EVM_CHAIN_IDS = {"ethereum": "1", "binance-smart-chain": "56", "bsc": "56", "bas
                  "arbitrum-one": "42161"}
 # A token no price tracker knows: try the chains WhatsApp tips use most (BNB Chain first), not only Ethereum.
 PROBE_CHAINS = ("56", "1", "8453")
+# Exchanges big enough that "it trades there" means you can sell it (GoPlus `is_in_cex.cex_list` names, lower case).
+MAJOR_CEX = {"binance", "kucoin", "coinbase", "okx", "bybit", "kraken", "upbit", "bithumb"}
 
 
 def _short(addr: Optional[str]) -> Optional[str]:
@@ -319,15 +322,48 @@ def _fake_goplus(contract: str) -> dict:
                         for _ in range(10)]}
 
 
-def read_goplus(d: dict) -> tuple[list[dict], list[str], dict]:
-    """Red flags, good signs and the three answers the scam check promises: who made it, who holds it, can you sell it."""
+def traded_on(d: dict, listed_on: Optional[list[str]] = None) -> list[str]:
+    """Big exchanges where this exact token trades: our Binance/KuCoin lists (passed in, only for coins a price tracker
+    ranks, so a copycat with the same ticker doesn't count) plus the exchanges GoPlus lists for this contract."""
+    out = list(listed_on or [])
+    cex = d.get("is_in_cex") or {}
+    if isinstance(cex, dict) and str(cex.get("listed")) == "1":
+        for x in cex.get("cex_list") or []:
+            if str(x).lower() in MAJOR_CEX and str(x).lower() not in {o.lower() for o in out}:
+                out.append(str(x))
+    return out
+
+
+def _exchanges(names: list[str]) -> str:
+    return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
+
+
+def read_goplus(d: dict, listed_on: Optional[list[str]] = None) -> tuple[list[dict], list[str], dict]:
+    """Red flags, good signs and the three answers the scam check promises: who made it, who holds it, can you sell it.
+
+    The scan is built for new tokens on decentralised exchanges. Established project tokens, game tokens most of all
+    (SAND, AXS, ILV, PIXEL …), keep admin roles in their code to run their apps, and their treasuries, staking
+    contracts and exchange wallets hold most of the supply. GoPlus reads SAND as a honeypot that the owner can edit,
+    so X-Ray called The Sandbox "likely scam" (3 Dec). When the token trades on a big exchange, those readings are
+    shown as a medium "team controls" warning instead of a scam sign: you can sell it there."""
     red, green = [], []
     facts: dict = {"creator": _short(d.get("creator_address") or ((d.get("creators") or [{}])[0] or {}).get("address")),
                    "holders": None, "top10_pct": None, "creator_pct": None, "can_sell": None}
     solana = "freezable" in d or "mintable" in d and isinstance(d.get("mintable"), dict)
     st = lambda k: (d.get(k) or {}).get("status") if isinstance(d.get(k), dict) else d.get(k)   # noqa: E731
     blocked = str(d.get("is_honeypot")) == "1" or str(d.get("cannot_sell_all")) == "1" or str(d.get("non_transferable")) == "1"
-    if blocked:
+    edits = str(d.get("owner_change_balance")) == "1" or str(st("balance_mutable_authority")) == "1"
+    venues = traded_on(d, listed_on)
+    facts["traded_on"] = venues
+    if venues and (blocked or edits):
+        where = _exchanges(venues)
+        red.append(_flag(TEAM_CONTROLS,
+                         "The safety scan found admin powers: the project can move or block tokens. Game and app tokens "
+                         f"often have these to run their platform. It trades on {where}, so you can sell it there, but "
+                         "you are trusting the team more than with Bitcoin.", "medium"))
+        facts["can_sell"] = True
+        green.append(f"You can sell it on {where}")
+    elif blocked:
         red.append(_flag("Contract can block selling (honeypot)", "Security scan says you may be able to buy but not sell.", "high"))
         facts["can_sell"] = False
     elif solana and str(st("freezable")) == "1":
@@ -338,7 +374,7 @@ def read_goplus(d: dict) -> tuple[list[dict], list[str], dict]:
         green.append("You can sell it: no sell block found")
     if str(st("is_mintable") if not solana else st("mintable")) == "1":
         red.append(_flag("Creator can mint more tokens", "New tokens can be printed, which dilutes holders.", "medium"))
-    if str(d.get("owner_change_balance")) == "1" or str(st("balance_mutable_authority")) == "1":
+    if edits and not venues:
         red.append(_flag("Owner can change balances", "The creator can edit wallets' balances.", "high"))
     if str(d.get("is_open_source")) == "0":
         red.append(_flag("Code is hidden", "The token's code isn't published, so nobody can check what it does.", "medium"))
@@ -366,7 +402,11 @@ def read_goplus(d: dict) -> tuple[list[dict], list[str], dict]:
         top = sum(float(h.get("percent") or 0) for h in live[:10]) * 100
         if live:
             facts["top10_pct"] = round(top, 1)
-            if top > 50:
+            if top > 50 and venues:
+                red.append(_flag(f"Top 10 wallets hold {top:.0f}%",
+                                 "Much of it sits with the project's treasury, staking contracts or exchange wallets. When "
+                                 "they sell or release tokens, the price can fall.", "high"))
+            elif top > 50:
                 red.append(_flag(f"Top 10 wallets hold {top:.0f}%", "A few holders can dump on everyone else.", "high"))
             else:
                 green.append(f"Spread out: the top 10 wallets hold {top:.0f}%")
@@ -375,7 +415,8 @@ def read_goplus(d: dict) -> tuple[list[dict], list[str], dict]:
     return red, green, facts
 
 
-async def goplus_scan(chain: Optional[str], contract: Optional[str], unlisted: bool = False) -> tuple[list[dict], list[str], Optional[dict]]:
+async def goplus_scan(chain: Optional[str], contract: Optional[str], unlisted: bool = False,
+                      listed_on: Optional[list[str]] = None) -> tuple[list[dict], list[str], Optional[dict]]:
     if not contract:
         return [], [], None
     mode = vendor_mode("goplus")
@@ -390,7 +431,7 @@ async def goplus_scan(chain: Optional[str], contract: Optional[str], unlisted: b
             return [], [], None
     if not d:
         return [], [], None
-    return read_goplus(d)
+    return read_goplus(d, listed_on)
 
 
 async def goplus_flags(chain: Optional[str], contract: Optional[str]) -> list[dict]:
@@ -457,6 +498,7 @@ async def coin_flags(q: str) -> tuple[list[dict], list[str], Optional[dict]]:
         except ValueError:
             pass
     sym = c.get("symbol")
+    listed_on: list[str] = []
     if sym:
         try:
             on_b = sym in await market.listings("binance")
@@ -465,17 +507,22 @@ async def coin_flags(q: str) -> tuple[list[dict], list[str], Optional[dict]]:
                 green.append("Listed on both Binance and KuCoin")
             elif on_b or on_k:
                 green.append(f"Listed on {'Binance' if on_b else 'KuCoin'}")
+            # Only a coin a price tracker ranks: an unranked token can share a ticker with a real one.
+            listed_on = [n for n, on in (("Binance", on_b), ("KuCoin", on_k)) if on] if rank else []
         except Exception:  # noqa: BLE001
             pass
-    r2, g2, sec = await goplus_scan(c.get("chain"), c.get("contract"), bool(c.get("unlisted")))
+    r2, g2, sec = await goplus_scan(c.get("chain"), c.get("contract"), bool(c.get("unlisted")), listed_on)
     red.extend(r2)
     green.extend(g2)
     if sec:
         c["security"] = sec
+    # Ranked and trading on a big exchange: may be risky, but not a scam (score_of caps it at "risky").
+    c["established"] = bool(rank) and bool(listed_on or (sec or {}).get("traded_on"))
     return red, green, c
 
 
-def score_of(red: list[dict], green: list[str], rank: Optional[int] = None) -> tuple[int, str]:
+def score_of(red: list[dict], green: list[str], rank: Optional[int] = None,
+             established: bool = False) -> tuple[int, str]:
     w = {"high": 30, "medium": 15, "low": 5}
     s = 15 + sum(w[f["severity"]] for f in red) - 8 * len(green)
     if rank and rank <= 10:
@@ -486,6 +533,10 @@ def score_of(red: list[dict], green: list[str], rank: Optional[int] = None) -> t
         s = max(s, 35)                     # a meme coin is never "Looks safe", even in the top 10 (QA 10 Nov: Pepe)
     if any(f["title"] == UNKNOWN_SITE for f in red):
         s = max(s, 30)                     # a site we don't know is never "Looks safe" (QA 10 Nov)
+    if any(f["title"] == TEAM_CONTROLS for f in red):
+        s = max(s, 30)                     # admin powers over holders' tokens: never "Looks safe"
+    if established:
+        s = min(s, 59)                     # ranked and on a big exchange: "risky" at worst, never "likely scam" (3 Dec: SAND)
     if any(f.get("decisive") for f in red):
         s = max(s, 75)                     # a site posing as a real exchange is a likely scam (QA: blnance.com)
     s = max(0, min(100, s))
@@ -637,7 +688,9 @@ async def run_xray(query: str) -> dict:
     else:
         red, green, coin = await coin_flags(q)
     # A message that names Bitcoin is still judged on the message: only a plain coin check gets the top-10 cap.
-    score, label = score_of(red, green, (coin or {}).get("rank") if kind == "coin" else None)
+    # (an established coin named in a scammy message is still judged on the message)
+    score, label = score_of(red, green, (coin or {}).get("rank") if kind == "coin" else None,
+                            bool((coin or {}).get("established")) and kind == "coin")
     if kind == "link" and red and all(f["title"] == UNKNOWN_SITE for f in red):
         label = "unknown"                  # nothing wrong found, but not a site we know: "Unknown site", not "Risky"
     red.sort(key=lambda f: {"high": 0, "medium": 1, "low": 2}[f["severity"]])
