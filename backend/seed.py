@@ -87,7 +87,7 @@ async def seed_demo(db) -> dict:
         for i, v in enumerate([412.5, -138.2, 266.0, 95.4, -54.1]):
             d = (today - timedelta(days=i + 1)).isoformat()
             await db.etf_flows.insert_one({"_id": d, "date": d, "net_usd_m": v, "note": "Sample figure (QA)"})
-    if not await db.verdicts.count_documents({}):
+    async def verdicts():
         from features.verdicts import job_daily
         # yesterday first, so today's run can show a changed verdict
         out["verdicts_prev"] = await job_daily(Ctx(db, now - timedelta(days=1)))
@@ -98,12 +98,14 @@ async def seed_demo(db) -> dict:
         if v:
             await db.verdicts.update_one({"_id": v["_id"]}, {"$set": {
                 "changed_from": "Bearish" if v["verdict"] != "Bearish" else "Neutral"}})
-    if not await db.verdict_outcomes.count_documents({}):
+
+    async def backtest():
         # 60 days of rule-made verdicts (each from the history that day could see), scored, for Admin › Verdict accuracy
         from features.accuracy import job_score, seed_backtest
         out["verdicts_backtest"] = await seed_backtest(db)
         out["verdict_scoring"] = await job_score(Ctx(db, now))
-    if not await db.picks.count_documents({}):
+
+    async def picks_step():
         from features.verdicts import suggest_picks, week_of
         import market
         picks = await suggest_picks(db)
@@ -111,6 +113,13 @@ async def seed_demo(db) -> dict:
         for p in picks:
             p["price_at_pick_usd"] = (px.get(p["symbol"]) or {}).get("price_usd", 0) * 0.97
         await db.picks.insert_one({"_id": week_of(), "published": True, "picks": picks, "updated_at": now})
+
+    if not await db.verdicts.count_documents({}):
+        await _step(out, "verdicts", verdicts)
+    if not await db.verdict_outcomes.count_documents({}):
+        await _step(out, "verdict_outcomes", backtest)
+    if not await db.picks.count_documents({}):
+        await _step(out, "picks", picks_step)
     if not await db.airdrops.count_documents({}):
         rows = [
             {"name": "Sample L2 testnet campaign", "coin": None, "chain": "Ethereum", "reward": "Possible future token",
@@ -164,7 +173,7 @@ async def seed_demo(db) -> dict:
         ]:
             await save_ev(EventIn(date=(today + timedelta(days=off)).isoformat(), title=title, kind=kind, coins=coins,
                                   impact=impact, note=note))
-    if not await db.radar_items.count_documents({}):
+    async def radar():
         import market
         from features.radar import job_scan
         for venue in ("binance", "kucoin"):           # pretend yesterday's lists lacked the newest coins
@@ -174,8 +183,25 @@ async def seed_demo(db) -> dict:
             await db.listing_snapshots.replace_one({"_id": venue}, {"_id": venue, "symbols": [s for s in syms if s not in newest],
                                                                     "at": now - timedelta(days=1)}, upsert=True)
         out["radar"] = await job_scan(Ctx(db, now))
-    if not await db.news.count_documents({}):
+
+    async def news():
         from features.news import job_fetch
         out["news"] = await job_fetch(Ctx(db, now))
+
+    if not await db.radar_items.count_documents({}):
+        await _step(out, "radar", radar)
+    if not await db.news.count_documents({}):
+        await _step(out, "news", news)
     log.info("QA seed: %s", out)
     return out
+
+
+async def _step(out: dict, name: str, fn) -> None:
+    """Run one seed step that needs market data or AI. With MARKET_MODE=live the free CoinGecko tier often answers
+    429 during the seed's burst of history calls; that used to stop the whole app starting (Day 1 test, 4 Dec).
+    Now the step is skipped and logged, and the rest of the sample content still loads."""
+    try:
+        await fn()
+    except Exception as e:  # noqa: BLE001
+        log.warning("QA seed: skipped %s (%s: %s)", name, type(e).__name__, str(e)[:200])
+        out[name] = f"skipped: {type(e).__name__}"

@@ -174,6 +174,12 @@ def is_meme(c: dict) -> bool:
 
 UNKNOWN_SITE = "Not a crypto site we know"
 TEAM_CONTROLS = "The team controls the token's code"
+NOT_FOUND = "Not found on major price trackers"
+NOT_RANKED = "Not ranked by market size"
+LOOKUP_FAILED = "Couldn't confirm which coin this is"
+# A token we can't tie to a ranked coin is never "Looks safe", however clean its contract scan (Day 1 test, 4 Dec:
+# the PEPE address from the box's own example scored 29, "safe", while the coin lookup was rate-limited).
+UNIDENTIFIED = {NOT_FOUND, NOT_RANKED, LOOKUP_FAILED}
 
 
 def copied_brand(host: str) -> Optional[str]:
@@ -454,12 +460,16 @@ async def coin_flags(q: str) -> tuple[list[dict], list[str], Optional[dict]]:
         if not (EVM_RE.match(addr) or (SOL_RE.match(addr) and not addr.isalpha())):
             raise HTTPException(status_code=503, detail={"code": "data_unavailable", "msg": "Coin data isn't reachable right now. Try again."})
         # Price sites busy: a contract can still get the security scan, which is what matters for an unknown token.
-        c = {"symbol": None, "name": None, "contract": addr, "chain": None, "unlisted": True}
+        # We don't know whether it is listed, so say that (not "unranked") and don't cache the answer (run_xray).
+        c = {"symbol": None, "name": None, "contract": addr, "chain": None, "unlisted": True, "lookup_failed": True}
     if not c:
-        red.append(_flag("Not found on major price trackers", "It may be fake, a typo, or too new to be tracked. Be very careful.", "high"))
+        red.append(_flag(NOT_FOUND, "It may be fake, a typo, or too new to be tracked. Be very careful.", "high"))
         return red, green, None
-    if c.get("unlisted") or not c.get("rank"):
-        red.append(_flag("Not ranked by market size", "Unranked tokens are tiny or unverified — easy to manipulate.", "high"))
+    if c.get("lookup_failed"):
+        red.append(_flag(LOOKUP_FAILED, "Price sites were busy, so we couldn't check whether this is a listed coin. "
+                         "The safety scan below still ran. Check again in a minute.", "medium"))
+    elif c.get("unlisted") or not c.get("rank"):
+        red.append(_flag(NOT_RANKED, "Unranked tokens are tiny or unverified — easy to manipulate.", "high"))
     rank = c.get("rank")
     if is_meme(c):
         red.append(_flag("Meme coin", "Its price runs on hype and social media, not on use. Meme coins often fall 80–90% "
@@ -533,6 +543,8 @@ def score_of(red: list[dict], green: list[str], rank: Optional[int] = None,
         s = max(s, 35)                     # a meme coin is never "Looks safe", even in the top 10 (QA 10 Nov: Pepe)
     if any(f["title"] == UNKNOWN_SITE for f in red):
         s = max(s, 30)                     # a site we don't know is never "Looks safe" (QA 10 Nov)
+    if any(f["title"] in UNIDENTIFIED for f in red):
+        s = max(s, 30)                     # a token we can't tie to a ranked coin is never "Looks safe" (4 Dec)
     if any(f["title"] == TEAM_CONTROLS for f in red) and not (rank and rank <= 10):
         s = max(s, 30)                     # admin powers over holders' tokens: never "Looks safe" (top 10, e.g. USDT, exempt)
     if established:
@@ -742,7 +754,7 @@ async def run_xray(query: str) -> dict:
         ai = _fake_headline(kind, label, red, coin)
     out = {"kind": kind, "query": q[:300], "label": label, "score": score, "headline": ai.get("headline"),
            "red_flags": red, "green_flags": green, "coin": None, "what_it_does": None, "verdict": None,
-           "disclaimer": DISCLAIMER}
+           "disclaimer": DISCLAIMER, "partial": bool(coin and coin.get("lookup_failed"))}
     if coin:
         out["coin"] = {"symbol": coin.get("symbol"), "name": coin.get("name"), "rank": coin.get("rank"),
                        "price_usd": smart_round(coin.get("price_usd")), "market_cap_usd": coin.get("market_cap_usd"),
@@ -766,8 +778,12 @@ async def cached_xray(query: str) -> dict:
 
     import market
     key = "xray:" + " ".join(query.strip().lower().split())[:300]
-    return copy.deepcopy(await market._cached(key, int(os.environ.get("XRAY_CACHE_SECONDS", "600") or 600),
-                                              lambda: run_xray(query)))
+    out = await market._cached(key, int(os.environ.get("XRAY_CACHE_SECONDS", "600") or 600), lambda: run_xray(query))
+    if out.get("partial"):
+        # Made while price sites were busy: answer the people waiting on it, but let the next check try again
+        # instead of serving the half-checked answer for 10 minutes.
+        market._cache.pop(key, None)
+    return copy.deepcopy(out)
 
 
 def anon_visitors_per_ip_day() -> int:
@@ -789,27 +805,42 @@ async def xray(body: XRayIn, request: Request, response: Response):
         raise HTTPException(status_code=400, detail={"code": "empty", "msg": "Type a coin name, link or message to check."})
     user = await optional_user(request)
     anon = events.ensure_anon_cookie(request, response)
+    taken: list[str] = []                  # anonymous buckets this request used, given back if the check fails
     if user:
         usage = await plans.consume(db(), user, "xray")
     else:
         per_day = (await appsettings.get(db()))["anon_xray_per_day"]
         from accounts.routes import client_ip
         ip = client_ip(request)
-        if per_day > 0 and not await plans.anon_used(db(), f"a:{anon}", "xray"):
-            # A visitor's first check of the day also counts against their network. Visitor cookies cost nothing to
-            # get (any page view, POST /api/events, or this endpoint hands one out), so a per-cookie allowance alone
-            # let a script take a fresh cookie before every check (review 1 Dec; the 10 Nov fix only covered
-            # requests with no cookie). This caps how many logged-out visitors on one network can check per day.
-            await plans.anon_consume(db(), f"visitors:{ip}", "xray", anon_visitors_per_ip_day())
-        usage = await plans.anon_consume(db(), f"a:{anon}", "xray", per_day)
-        # Per-IP backstop only (CGNAT: many visitors share one carrier IP — see OTP_MAX_PER_IP_HOUR).
-        ip_cap = int(os.environ.get("ANON_XRAY_PER_IP_DAY", "1000") or 1000)
-        await plans.anon_consume(db(), f"ip:{ip}", "xray", ip_cap)
+        try:
+            if per_day > 0 and not await plans.anon_used(db(), f"a:{anon}", "xray"):
+                # A visitor's first check of the day also counts against their network. Visitor cookies cost nothing
+                # to get (any page view, POST /api/events, or this endpoint hands one out), so a per-cookie allowance
+                # alone let a script take a fresh cookie before every check (review 1 Dec; the 10 Nov fix only
+                # covered requests with no cookie). This caps how many logged-out visitors on one network can check
+                # per day.
+                await plans.anon_consume(db(), f"visitors:{ip}", "xray", anon_visitors_per_ip_day())
+                taken.append(f"visitors:{ip}")
+            usage = await plans.anon_consume(db(), f"a:{anon}", "xray", per_day)
+            taken.append(f"a:{anon}")
+            # Per-IP backstop only (CGNAT: many visitors share one carrier IP — see OTP_MAX_PER_IP_HOUR).
+            ip_cap = int(os.environ.get("ANON_XRAY_PER_IP_DAY", "1000") or 1000)
+            await plans.anon_consume(db(), f"ip:{ip}", "xray", ip_cap)
+            taken.append(f"ip:{ip}")
+        except HTTPException:
+            for k in taken:                # a later cap said no: don't keep the earlier buckets' uses either
+                await plans.anon_refund(db(), k, "xray")
+            raise
     try:
         out = await cached_xray(body.query)
     except HTTPException:
+        # "Coin data isn't reachable, try again": the member or visitor got no answer, so the check isn't used up.
+        # (Day 1 test, 4 Dec: a visitor's one free check went on a busy-CoinGecko error, and "try again" then said
+        # the free check was used.)
         if user:
             await plans.refund(db(), user, "xray")
+        for k in taken:
+            await plans.anon_refund(db(), k, "xray")
         raise
     out["usage"] = usage
     await events.track(db(), "xray_run", user_id=str(user["_id"]) if user else None, anon_id=anon,

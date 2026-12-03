@@ -261,6 +261,11 @@ async def anon_used(db, anon_key: str, feature: str) -> int:
     return int((await db.anon_usage.find_one({"_id": _anon_key(anon_key, feature)}) or {}).get("n", 0))
 
 
+async def anon_refund(db, anon_key: str, feature: str) -> None:
+    """Give back one of today's anonymous uses (the check failed before an answer was shown)."""
+    await db.anon_usage.update_one({"_id": _anon_key(anon_key, feature), "n": {"$gt": 0}}, {"$inc": {"n": -1}})
+
+
 async def anon_consume(db, anon_key: str, feature: str, per_day: int) -> dict:
     key = _anon_key(anon_key, feature)
     got = await _take(db.anon_usage, key, "n", per_day, {"at": utcnow()})
