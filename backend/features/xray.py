@@ -41,6 +41,12 @@ LEGIT_DOMAINS = {"kucoin.com", "binance.com", "coindcx.com", "wazirx.com", "mudr
                  "etherscan.io", "solscan.io", "bscscan.com", "jup.ag", "raydium.io", "uniswap.org",
                  "zebpay.com", "giottus.com", "bitbns.com", "okx.com", "bybit.com", "tradingview.com",
                  "opensea.io", "pancakeswap.finance", "trustwallet.com"}
+# Price and explorer sites that list every coin, scams included: a link to one isn't "a crypto site we don't know",
+# but it doesn't vouch for the coin either, so it gets no green flag (Day 2 QA, 4 Dec: a dexscreener link in a tip
+# was called "Not a crypto site we know").
+DATA_SITES = {"dexscreener.com", "dextools.io", "birdeye.so", "geckoterminal.com", "defined.fi", "pump.fun",
+              "basescan.org", "arbiscan.io", "polygonscan.com", "tronscan.org", "solana.fm", "explorer.solana.com",
+              "coinglass.com", "debank.com"}
 BRANDS = {"kucoin", "binance", "coindcx", "wazirx", "mudrex", "coinbase", "phantom", "metamask", "trustwallet",
           "zebpay", "okx", "bybit", "uniswap", "pancakeswap", "opensea"}
 BRAND_NAMES = {"kucoin": "KuCoin", "binance": "Binance", "coindcx": "CoinDCX", "wazirx": "WazirX", "mudrex": "Mudrex",
@@ -92,7 +98,7 @@ LINK_WORDS = ("airdrop", "claim", "giveaway", "double", "bonus", "reward", "conn
               "verify", "validate", "support", "recover", "unlock", "kyc", "free-crypto", "doubler", "profit",
               "earn", "mining", "payout", "withdraw", "wallet-sync", "presale", "restore", "seed-phrase", "rectify")
 # Bump when the X-Ray rules change, so saved results (the radar) are checked again under the new rules.
-XRAY_RULES_VERSION = 6
+XRAY_RULES_VERSION = 7
 
 URL_RE = re.compile(r"(https?://[^\s]+|(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)+(?:/[^\s]*)?)", re.I)
 EVM_RE = re.compile(r"^0x[a-fA-F0-9]{40}$")
@@ -177,6 +183,7 @@ TEAM_CONTROLS = "The team controls the token's code"
 NOT_FOUND = "Not found on major price trackers"
 NOT_RANKED = "Not ranked by market size"
 LOOKUP_FAILED = "Couldn't confirm which coin this is"
+NOT_ON_EXCHANGES = "Not on Binance or KuCoin"
 # A token we can't tie to a ranked coin is never "Looks safe", however clean its contract scan (Day 1 test, 4 Dec:
 # the PEPE address from the box's own example scored 29, "safe", while the coin lookup was rate-limited).
 UNIDENTIFIED = {NOT_FOUND, NOT_RANKED, LOOKUP_FAILED}
@@ -218,8 +225,11 @@ def link_flags(url: str) -> tuple[list[dict], list[str]]:
         red.append(_flag("Disguised letters in the address", "This uses look-alike characters to copy a real site's name.", "high", decisive=True))
     root = ".".join(host.split(".")[-2:]) if host.count(".") >= 1 else host
     legit = any(host == d or host.endswith("." + d) for d in LEGIT_DOMAINS)
+    data_site = any(host == d or host.endswith("." + d) for d in DATA_SITES)
     if legit:
         green.append(f"Official domain ({root})")
+    elif data_site:
+        pass
     else:
         copied = copied_brand(host)
         if copied:
@@ -513,6 +523,11 @@ async def coin_flags(q: str) -> tuple[list[dict], list[str], Optional[dict]]:
         try:
             on_b = sym in await market.listings("binance")
             on_k = sym in await market.listings("kucoin")
+            # Only when both lists loaded (a failed lookup raises), and never for the top 20, whose tickers can differ
+            # between price sites and exchanges (4 Dec QA: Pi Network, #90 and on neither, was "Looks safe").
+            if not (on_b or on_k) and rank and rank > 20:
+                red.append(_flag(NOT_ON_EXCHANGES, "The exchanges you'll use don't list it, so it is harder to buy, "
+                                 "sell or check.", "low"))
             if on_b and on_k:
                 green.append("Listed on both Binance and KuCoin")
             elif on_b or on_k:
@@ -545,6 +560,8 @@ def score_of(red: list[dict], green: list[str], rank: Optional[int] = None,
         s = max(s, 30)                     # a site we don't know is never "Looks safe" (QA 10 Nov)
     if any(f["title"] in UNIDENTIFIED for f in red):
         s = max(s, 30)                     # a token we can't tie to a ranked coin is never "Looks safe" (4 Dec)
+    if any(f["title"] == NOT_ON_EXCHANGES or f["title"].startswith(("Small coin", "Very small")) for f in red):
+        s = max(s, 30)                     # small, or on neither exchange: never "Looks safe" (4 Dec: Pi, Hamster Kombat)
     if any(f["title"] == TEAM_CONTROLS for f in red) and not (rank and rank <= 10):
         s = max(s, 30)                     # admin powers over holders' tokens: never "Looks safe" (top 10, e.g. USDT, exempt)
     if established:
@@ -672,8 +689,17 @@ _CONTRACT_IN_TEXT = re.compile(r"(?<![A-Za-z0-9])(0x[a-fA-F0-9]{40}|[1-9A-HJ-NP-
 _CASHTAG = re.compile(r"(?<![A-Za-z0-9$])\$([A-Za-z][A-Za-z0-9]{1,9})\b")
 
 
+# Token pages whose address is the token itself (not a trading pair, as on dexscreener).
+_TOKEN_PAGE = re.compile(r"(?:pump\.fun/(?:coin/)?|solscan\.io/token/|birdeye\.so/token/|solana\.fm/address/|"
+                         r"explorer\.solana\.com/address/|jup\.ag/swap/[A-Za-z0-9]+-)([1-9A-HJ-NP-Za-km-z]{32,44})(?![A-Za-z0-9])",
+                         re.I)
+
+
 def token_in_message(text: str) -> Optional[str]:
     urls = " ".join(URL_RE.findall(text))
+    page = _TOKEN_PAGE.search(urls)
+    if page and not re.search(r"0x[a-fA-F0-9]{40}", text):
+        return page.group(1)
     for m in _CONTRACT_IN_TEXT.finditer(text):
         tok = m.group(1)
         if tok.startswith("0x") or (any(ch.isdigit() for ch in tok) and not tok.isalpha() and tok not in urls):
@@ -687,7 +713,8 @@ def token_in_message(text: str) -> Optional[str]:
 QUESTION_WORDS = set("""is it its this safe scam real fake a an the should i we buy sell invest investing in into now today
 what whats about how kaisa kaisi kaise hai hain kya le lu lun lena leni chahiye karu karna abhi ke ka ki bare baare mein me
 my tell check xray x-ray please pls bro bhai sir future good bad investment price prediction will go up down coin coins
-token crypto to for or worth legit right time hold""".split())
+token crypto to for or worth legit right time hold kharid kharidu kharidun kharidoon kharide kharidein kharidna
+kharidni kharido lelu lena sahi thik theek accha acha kare karen karein karo hoga lagau lagaun lagana paisa""".split())
 
 
 async def coin_in_question(q: str) -> Optional[str]:

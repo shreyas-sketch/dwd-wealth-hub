@@ -178,3 +178,43 @@ def test_seed_skips_a_failing_market_step_instead_of_stopping_startup(mdb, monke
     out = run(seed.seed_demo(mdb))
     assert out["verdicts"].startswith("skipped")
     assert run(mdb.airdrops.count_documents({})) > 0      # the rest of the sample content still loaded
+
+
+# ---- Day 1 + Day 2 QA, 4 Dec ----
+def test_hinglish_buy_questions_find_the_coin(monkeypatch):
+    import asyncio
+
+    from features import xray
+    for q, coin in [("dogecoin kharidu?", "dogecoin"), ("bitcoin kharidna chahiye?", "bitcoin"),
+                    ("solana mein paisa lagau kya", "solana")]:
+        words = [w for w in q.replace("?", "").split() if w.lower() not in xray.QUESTION_WORDS]
+        assert words == [coin], (q, words)
+
+
+def test_price_sites_are_not_unknown_sites():
+    from features import xray
+    for url in ("https://dexscreener.com/solana/7GCihgDB8fe6KNjn2MYtkzZcRjQy3t9GHdC8uHYmW2hr", "https://pump.fun/coin/abc",
+                "birdeye.so/token/xyz"):
+        red, green = xray.link_flags(url)
+        assert not any(f["title"] == xray.UNKNOWN_SITE for f in red), url
+        assert not any("Official domain" in g for g in green), url
+    red, _ = xray.link_flags("https://dexscreener-airdrop-claim.com/x")
+    assert red, "a copy of a data site with bait words still gets flagged"
+
+
+def test_token_page_link_in_a_tip_is_the_tips_token():
+    from features import xray
+    mint = "9BB6NFEcjBCtnNLFko2FqVQBq8HHM13kCyYcdQbgpump"
+    assert xray.token_in_message(f"100x pakka 🚀 https://pump.fun/coin/{mint} jaldi lo") == mint
+    assert xray.token_in_message(f"check https://solscan.io/token/{mint}") == mint
+    # a dexscreener pair address is not the token: left alone
+    assert xray.token_in_message("50x https://dexscreener.com/solana/7GCihgDB8fe6KNjn2MYtkzZcRjQy3t9GHdC8uHYmW2hr") is None
+
+
+def test_small_or_unlisted_coins_are_never_looks_safe():
+    from features import xray
+    small = [xray._flag("Small coin (under $50 million)", "x", "medium")]
+    assert xray.score_of(small, ["Listed on Binance", "Ranked #90 by market size", "You can sell it"], rank=1321)[1] == "risky"
+    unlisted = [xray._flag(xray.NOT_ON_EXCHANGES, "x", "medium")]
+    assert xray.score_of(unlisted, ["Ranked #90 by market size", "a", "b"], rank=90)[1] == "risky"
+    assert xray.score_of([], ["Top 1 coin by market size", "Listed on both Binance and KuCoin"], rank=1)[1] == "safe"
