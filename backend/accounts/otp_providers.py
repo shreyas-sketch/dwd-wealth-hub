@@ -71,6 +71,39 @@ class AiSensyWhatsApp:
             return SendResult(False, self.name, self.channel, error=f"{type(e).__name__}: {e}")
 
 
+class AiSensyPool:
+    """Two or more AiSensy accounts (each its own WhatsApp number and approved OTP template).
+
+    - Split: a phone number always starts on the same account, so the load is shared.
+    - Resend: each new code for the same number within 15 minutes moves to the next account, so a code stuck on one
+      WhatsApp number is sent again from a different one.
+    - Failover: if an account refuses the send (bad key, out of balance, blocked), the next one is tried at once.
+    The provider is recorded as aisensy1, aisensy2 … so Admin and the logs show which account sent each code."""
+    channel, name = "whatsapp", "aisensy"
+    rotates = True
+
+    def __init__(self, accounts: list[AiSensyWhatsApp]):
+        self.accounts = accounts
+
+    def first_index(self, phone_e164: str, attempt: int = 0) -> int:
+        import zlib
+        return (zlib.crc32(phone_e164.encode()) + attempt) % len(self.accounts)
+
+    async def send(self, phone_e164: str, code: str, ttl_min: int, attempt: int = 0) -> SendResult:
+        start = self.first_index(phone_e164, attempt)
+        first: Optional[SendResult] = None
+        for k in range(len(self.accounts)):
+            i = (start + k) % len(self.accounts)
+            res = await self.accounts[i].send(phone_e164, code, ttl_min)
+            res = SendResult(res.ok, f"aisensy{i + 1}", res.channel, res.ref,
+                             None if res.ok else f"account {i + 1}: {res.error}")
+            if res.ok:
+                return res
+            log.warning("AiSensy account %d failed, trying the next: %s", i + 1, (res.error or "")[:200])
+            first = first or res
+        return first
+
+
 class Msg91Sms:
     channel, name = "sms", "msg91"
 
@@ -134,7 +167,14 @@ def build_senders() -> Senders:
     # The WhatsApp OTP switch chooses WhatsApp over SMS. When SMS isn't set up at all, WhatsApp is the only way in,
     # so it is used whatever the switch says (turning the switch off must never lock everyone out).
     if os.environ.get("AISENSY_API_KEY") and (is_on("WHATSAPP_OTP") or sms is None):
-        wa = AiSensyWhatsApp(clean_secret("AISENSY_API_KEY"), clean_secret("AISENSY_OTP_CAMPAIGN") or "otp")
+        main_campaign = clean_secret("AISENSY_OTP_CAMPAIGN") or "otp"
+        accounts = [AiSensyWhatsApp(clean_secret("AISENSY_API_KEY"), main_campaign)]
+        # More accounts: AISENSY_API_KEY_2 (+ AISENSY_OTP_CAMPAIGN_2 if its campaign has another name), _3 …
+        for n in range(2, 6):
+            if clean_secret(f"AISENSY_API_KEY_{n}"):
+                accounts.append(AiSensyWhatsApp(clean_secret(f"AISENSY_API_KEY_{n}"),
+                                                clean_secret(f"AISENSY_OTP_CAMPAIGN_{n}") or main_campaign))
+        wa = accounts[0] if len(accounts) == 1 else AiSensyPool(accounts)
     if wa is None and sms is None:
         log.error("No OTP provider configured (MSG91_* / AISENSY_*). Logins will fail.")
     return Senders(whatsapp=wa, sms=sms)
