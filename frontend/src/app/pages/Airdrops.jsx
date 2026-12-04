@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckSquare, ExternalLink, Gift, Square } from "lucide-react";
 import { useFeature } from "@/context/AuthContext";
 import { api } from "@/lib/api";
-import { daysUntil, hdate } from "@/lib/format";
+import { daysUntil, hdate, istToday } from "@/lib/format";
 import { Card, Chip, Empty, Label, Loadable, Meter, PageHeader } from "../components/ui";
 import { Gate, XrayChip } from "../components/common";
 
@@ -12,6 +12,7 @@ function AirdropCard({ a }) {
   const done = new Set(a.done_steps || []);
   const steps = a.steps || [];
   const left = daysUntil(a.deadline);
+  const ended = a.status === "ended" || (a.deadline && String(a.deadline).slice(0, 10) < istToday());
   const tick = async (stepId, on) => {
     // optimistic tick, then take the server's item
     qc.setQueryData(["airdrops"], (d) => d && ({ ...d, items: (d.items || []).map((x) => x.id === a.id
@@ -34,7 +35,9 @@ function AirdropCard({ a }) {
       <div className="flex flex-wrap gap-2 mt-3">
         {a.link_verified && <Chip tone="bull">Verified official link</Chip>}
         {a.xray && <XrayChip label={a.xray.label} score={a.xray.score} />}
-        {a.deadline && <Chip tone={left != null && left <= 3 ? "bear" : "gold"}>Ends {hdate(a.deadline)}{left != null ? ` · ${left} day${left === 1 ? "" : "s"} left` : ""}</Chip>}
+        {a.deadline && (ended
+          ? <Chip tone="bear">Ended {hdate(a.deadline)}</Chip>
+          : <Chip tone={left != null && left <= 3 ? "bear" : "gold"}>Ends {hdate(a.deadline)}{left != null ? (left === 0 ? " · last day" : ` · ${left} day${left === 1 ? "" : "s"} left`) : ""}</Chip>)}
       </div>
       {a.reward && <p className="text-[15px] mt-3"><b>Reward:</b> {a.reward}</p>}
       <p className={`text-[15px] ${a.reward ? "mt-1" : "mt-3"}`} data-testid="airdrop-cost"><b>Cost:</b> {a.cost || "See the steps below."} <span className="text-bz-muted">Never pay to receive an airdrop.</span></p>

@@ -11,10 +11,10 @@ import RichText from "../components/RichText";
 import { Gate, LockCard, UsageLine } from "../components/common";
 
 const STARTERS = [
+  "What is staking?",
   "What is a Bitcoin halving and why does it matter?",
   "How much of my savings should be in crypto?",
   "How do I keep my coins safe on an exchange?",
-  "What should I do when the market crashes?",
 ];
 
 function CoachCard() {
@@ -158,7 +158,7 @@ function Chat() {
       <aside className="hidden lg:block rounded-bzcard border border-bz-line bg-bz-panel p-3 sticky top-4 max-h-[70vh] overflow-y-auto">
         <ThreadList threads={items} active={tid} onPick={open} onNew={fresh} />
       </aside>
-      <div className="rounded-bzcard border border-bz-line bg-bz-panel flex flex-col min-h-[60vh]">
+      <div className="rounded-bzcard border border-bz-line bg-bz-panel flex flex-col lg:min-h-[60vh]">
         <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-bz-line">
           <span className="text-[14px] font-semibold truncate">{tid ? items.find((t) => t.id === tid)?.title || "Chat" : "New chat"}</span>
           <div className="flex gap-2 lg:hidden">
@@ -169,13 +169,14 @@ function Chat() {
         <div className="flex-1 px-3 sm:px-4 py-4 space-y-4 overflow-y-auto" aria-live="polite">
           {loadingThread && <Spinner label="Opening chat" />}
           {!loadingThread && msgs.length === 0 && (
-            <div className="py-4">
-              <MessageCircle className="w-8 h-8 text-bz-gold" strokeWidth={1.6} aria-hidden />
-              <p className="font-bzserif text-[22px] font-semibold mt-2">Ask anything about crypto.</p>
-              <p className="text-[14.5px] text-bz-muted mt-1">Ask in your own words and get a plain answer. It won't tell you what to buy or sell; it will help you understand.</p>
-              <div className="mt-4 grid gap-2 sm:grid-cols-2">
-                {STARTERS.map((s) => (
-                  <button key={s} type="button" onClick={() => send(s)} className="text-left rounded-bzbtn border border-bz-line bg-bz-card px-3.5 py-3 text-[14px] hover:border-bz-line-strong min-h-[48px]">{s}</button>
+            <div className="sm:py-4">
+              <MessageCircle className="hidden sm:block w-8 h-8 text-bz-gold" strokeWidth={1.6} aria-hidden />
+              <p className="hidden sm:block font-bzserif text-[22px] font-semibold mt-2">Ask anything about crypto.</p>
+              <p className="sm:hidden text-[14px] font-semibold text-bz-muted">Tap a question or type your own below.</p>
+              <p className="hidden sm:block text-[14.5px] text-bz-muted mt-1">Ask in your own words and get a plain answer. It won't tell you what to buy or sell; it will help you understand.</p>
+              <div className="mt-2 sm:mt-4 grid gap-2 sm:grid-cols-2">
+                {STARTERS.map((s, i) => (
+                  <button key={s} type="button" onClick={() => send(s)} className={`${i > 1 ? "hidden sm:block " : ""}text-left rounded-bzbtn border border-bz-line bg-bz-card px-3.5 py-3 text-[14px] hover:border-bz-line-strong min-h-[48px]`}>{s}</button>
                 ))}
               </div>
             </div>
@@ -207,8 +208,8 @@ export default function Ask() {
     <Gate feature="ask" header={header}>
       <div className="space-y-4">
         {header}
-        <CoachCard />
         <Chat />
+        <CoachCard />
         <p className="text-[12px] text-bz-muted">AI answers can be wrong. This is education, not investment advice.</p>
       </div>
     </Gate>

@@ -89,6 +89,9 @@ export default function Landing() {
             <p className="mt-4 text-[17px] sm:text-[19px] leading-relaxed text-bz-hero-muted max-w-[46ch]">
               Paste a coin name, a link or the WhatsApp message you got. In a few seconds you'll know if it looks safe, risky or like a scam. Free, no login.
             </p>
+            {!user && (
+              <LinkButton to={cta} variant="gold" className="mt-6 w-full sm:w-auto sm:px-8" data-testid="hero-cta">{ctaLabel}</LinkButton>
+            )}
             <ul className="mt-6 space-y-2 text-[16px] text-bz-hero-muted">
               <li><a href="#whatif" className="text-bz-hero-ink font-semibold underline decoration-bz-gold decoration-2 underline-offset-4">What would ₹1,000 a month have become?</a></li>
               <li><a href="#market" className="text-bz-hero-ink font-semibold underline decoration-bz-gold decoration-2 underline-offset-4">Where is Bitcoin in its 4-year cycle?</a></li>

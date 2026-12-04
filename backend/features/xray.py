@@ -41,6 +41,12 @@ LEGIT_DOMAINS = {"kucoin.com", "binance.com", "coindcx.com", "wazirx.com", "mudr
                  "etherscan.io", "solscan.io", "bscscan.com", "jup.ag", "raydium.io", "uniswap.org",
                  "zebpay.com", "giottus.com", "bitbns.com", "okx.com", "bybit.com", "tradingview.com",
                  "opensea.io", "pancakeswap.finance", "trustwallet.com"}
+# Price and explorer sites that list every coin, scams included: a link to one isn't "a crypto site we don't know",
+# but it doesn't vouch for the coin either, so it gets no green flag (Day 2 QA, 4 Dec: a dexscreener link in a tip
+# was called "Not a crypto site we know").
+DATA_SITES = {"dexscreener.com", "dextools.io", "birdeye.so", "geckoterminal.com", "defined.fi", "pump.fun",
+              "basescan.org", "arbiscan.io", "polygonscan.com", "tronscan.org", "solana.fm", "explorer.solana.com",
+              "coinglass.com", "debank.com"}
 BRANDS = {"kucoin", "binance", "coindcx", "wazirx", "mudrex", "coinbase", "phantom", "metamask", "trustwallet",
           "zebpay", "okx", "bybit", "uniswap", "pancakeswap", "opensea"}
 BRAND_NAMES = {"kucoin": "KuCoin", "binance": "Binance", "coindcx": "CoinDCX", "wazirx": "WazirX", "mudrex": "Mudrex",
@@ -218,8 +224,11 @@ def link_flags(url: str) -> tuple[list[dict], list[str]]:
         red.append(_flag("Disguised letters in the address", "This uses look-alike characters to copy a real site's name.", "high", decisive=True))
     root = ".".join(host.split(".")[-2:]) if host.count(".") >= 1 else host
     legit = any(host == d or host.endswith("." + d) for d in LEGIT_DOMAINS)
+    data_site = any(host == d or host.endswith("." + d) for d in DATA_SITES)
     if legit:
         green.append(f"Official domain ({root})")
+    elif data_site:
+        pass
     else:
         copied = copied_brand(host)
         if copied:
@@ -672,8 +681,17 @@ _CONTRACT_IN_TEXT = re.compile(r"(?<![A-Za-z0-9])(0x[a-fA-F0-9]{40}|[1-9A-HJ-NP-
 _CASHTAG = re.compile(r"(?<![A-Za-z0-9$])\$([A-Za-z][A-Za-z0-9]{1,9})\b")
 
 
+# Token pages whose address is the token itself (not a trading pair, as on dexscreener).
+_TOKEN_PAGE = re.compile(r"(?:pump\.fun/(?:coin/)?|solscan\.io/token/|birdeye\.so/token/|solana\.fm/address/|"
+                         r"explorer\.solana\.com/address/|jup\.ag/swap/[A-Za-z0-9]+-)([1-9A-HJ-NP-Za-km-z]{32,44})(?![A-Za-z0-9])",
+                         re.I)
+
+
 def token_in_message(text: str) -> Optional[str]:
     urls = " ".join(URL_RE.findall(text))
+    page = _TOKEN_PAGE.search(urls)
+    if page and not re.search(r"0x[a-fA-F0-9]{40}", text):
+        return page.group(1)
     for m in _CONTRACT_IN_TEXT.finditer(text):
         tok = m.group(1)
         if tok.startswith("0x") or (any(ch.isdigit() for ch in tok) and not tok.isalpha() and tok not in urls):
@@ -687,7 +705,8 @@ def token_in_message(text: str) -> Optional[str]:
 QUESTION_WORDS = set("""is it its this safe scam real fake a an the should i we buy sell invest investing in into now today
 what whats about how kaisa kaisi kaise hai hain kya le lu lun lena leni chahiye karu karna abhi ke ka ki bare baare mein me
 my tell check xray x-ray please pls bro bhai sir future good bad investment price prediction will go up down coin coins
-token crypto to for or worth legit right time hold""".split())
+token crypto to for or worth legit right time hold kharid kharidu kharidun kharidoon kharide kharidein kharidna
+kharidni kharido lelu lena sahi thik theek accha acha kare karen karein karo hoga lagau lagaun lagana paisa""".split())
 
 
 async def coin_in_question(q: str) -> Optional[str]:
