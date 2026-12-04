@@ -64,7 +64,7 @@ AUTOPILOT = {
     "lite": {"coins": ["BTC"], "frequencies": ["monthly"]},
     "pro": {"coins": ["BTC", "ETH", "SOL", "XRP"], "frequencies": ["weekly", "monthly"]},
 }
-PLANS_MAX = {"free": 1, "lite": 1, "pro": 3}
+PLANS_MAX = {"free": 5, "lite": 5, "pro": 5}      # 4 Dec: 5 crypto plans for every member
 
 CATALOG = [
     {"id": "free", "name": "Free", "price_inr": 0, "gst_pct": 0, "gst_inr": 0, "total_inr": 0, "period": "month", "features": [
@@ -73,10 +73,10 @@ CATALOG = [
     {"id": "lite", "name": "₹2,000 plan", "price_inr": 2000, "gst_pct": 18, "gst_inr": 360, "total_inr": 2360, "period": "month", "features": [
         "Coin X-Ray with Scam Check: 30 checks a month",
         "Crypto Verdicts: Market Pulse, Bitcoin Cycle Meter, watchlist alerts, Monday Picks; 10 Forecasts + 10 Debates a month",
-        "My Crypto Plan + ₹1 lakh Paper Money, with your KuCoin/Binance holdings",
+        "My Crypto Plan (up to 5 plans) + ₹1 lakh Paper Money, with your KuCoin/Binance holdings",
         "Airdrop Finder", "SIP Autopilot: BTC, monthly", "Chart Reader: 10 charts a month"]},
     {"id": "pro", "name": "₹5,000 plan", "price_inr": 5000, "gst_pct": 18, "gst_inr": 900, "total_inr": 5900, "period": "month", "features": [
-        "Everything in ₹2,000, without limits", "Up to 3 crypto plans",
+        "Everything in ₹2,000, without limits",
         "SIP Autopilot: BTC, ETH, SOL, XRP — weekly or monthly", "Ask Deepak AI", "Crypto Baskets",
         "Early Coin Radar", "Crypto Events Calendar", "P2P Rate Finder", "News Decoder"]},
 ]

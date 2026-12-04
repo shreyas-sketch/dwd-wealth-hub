@@ -212,12 +212,12 @@ async def create(body: PlanIn, user: dict = Depends(user_dep())):
     info = await plans.effective_plan(db(), user)
     mx = plans.PLANS_MAX[info["plan"]]
     if await db().crypto_plans.count_documents({"user_id": uid}) >= mx:
-        if info["plan"] == "pro":       # already on the top plan: nothing to upgrade to
+        if mx >= plans.PLANS_MAX["pro"]:   # a higher plan wouldn't hold more: nothing to upgrade to
             raise HTTPException(status_code=400, detail={
                 "code": "plans_full", "msg": f"You can keep up to {mx} crypto plans. Delete one to make a new one."})
         raise HTTPException(status_code=403, detail={
             "code": "locked", "feature": "plan", "plan_needed": "pro",
-            "msg": f"Your plan holds {mx} crypto plan{'s' if mx > 1 else ''}. The ₹5,000 plan holds 3."})
+            "msg": f"Your plan holds {mx} crypto plan{'s' if mx > 1 else ''}. The ₹5,000 plan holds {plans.PLANS_MAX['pro']}."})
     if body.lump_sum_inr <= 0 and body.monthly_inr <= 0:
         raise HTTPException(status_code=400, detail={"code": "no_amount", "msg": "Add a one-time amount or a monthly amount."})
     now = utcnow()
