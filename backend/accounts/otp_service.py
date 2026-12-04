@@ -128,7 +128,7 @@ BREAKERS: dict[str, CircuitBreaker] = {
 }
 
 
-async def _deliver(senders: Senders, phone: str, code: str, channel: Channel) -> tuple[SendResult, bool]:
+async def _deliver(senders: Senders, phone: str, code: str, channel: Channel, attempt: int = 0) -> tuple[SendResult, bool]:
     """Returns (result, fell_back)."""
     if channel == "whatsapp" and senders.whatsapp is None:
         channel = "sms"
@@ -142,14 +142,18 @@ async def _deliver(senders: Senders, phone: str, code: str, channel: Channel) ->
         # skip channels whose breaker is open, but never skip all of them
         healthy = [s for s in order if not BREAKERS.get(s.channel, CircuitBreaker()).open]
         if healthy and healthy != order:
-            return await _try(healthy, phone, code, fell_back_from_start=True)
-    return await _try(order, phone, code)
+            return await _try(healthy, phone, code, fell_back_from_start=True, attempt=attempt)
+    return await _try(order, phone, code, attempt=attempt)
 
 
-async def _try(order: list, phone: str, code: str, fell_back_from_start: bool = False) -> tuple[SendResult, bool]:
+async def _try(order: list, phone: str, code: str, fell_back_from_start: bool = False,
+               attempt: int = 0) -> tuple[SendResult, bool]:
     first: Optional[SendResult] = None
     for i, sender in enumerate(order):
-        res = await sender.send(phone, code, TTL_MIN)
+        if getattr(sender, "rotates", False):          # several AiSensy accounts: a resend moves to the next one
+            res = await sender.send(phone, code, TTL_MIN, attempt=attempt)
+        else:
+            res = await sender.send(phone, code, TTL_MIN)
         br = BREAKERS.get(sender.channel)
         if br and getattr(sender, "name", "") != "console":
             br.success() if res.ok else br.failure()
@@ -171,7 +175,8 @@ async def request_otp(
     if test_code:
         res, fell_back = SendResult(True, "test_number", "sms", ref="test"), False
     else:
-        res, fell_back = await _deliver(senders, phone, code, channel)
+        recent = await db.otp_challenges.count_documents({"phone": phone, "created_at": {"$gte": now - timedelta(minutes=15)}})
+        res, fell_back = await _deliver(senders, phone, code, channel, attempt=recent)
     await db.otp_challenges.update_many(
         {"phone": phone, "consumed": False, "superseded": {"$ne": True}},
         {"$set": {"superseded": True}})
