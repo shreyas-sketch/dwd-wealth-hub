@@ -61,7 +61,7 @@ export default function OtpLogin({ onDone, onStep }) {
           <div className="relative">
             <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[19px] font-semibold text-bz-muted">+91</span>
             <input id="phone" type="tel" inputMode="numeric" autoComplete="tel-national" placeholder="98765 43210" autoFocus
-              value={phone} onChange={(e) => setPhone(e.target.value)} maxLength={14} data-testid="login-phone"
+              value={phone} onChange={(e) => setPhone(e.target.value)} maxLength={20} data-testid="login-phone"
               className={`${inputCls} h-14 pl-14 text-[20px] font-semibold tracking-wide tabular`} />
           </div>
         </label>

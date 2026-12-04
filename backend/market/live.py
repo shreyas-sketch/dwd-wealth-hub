@@ -202,6 +202,21 @@ class LiveMarket:
         except (httpx.HTTPError, ValueError, TypeError, IndexError):
             return []
 
+    async def exchange_monthly(self, symbol: str, months: int) -> list[tuple[str, float]]:
+        """Monthly closes from Binance's market-data host (What If when CoinGecko can't serve years of history).
+        [] when Binance doesn't list the coin against USDT or doesn't answer."""
+        from datetime import datetime, timezone
+        c = self._client or shared_client()
+        try:
+            r = await c.get("https://data-api.binance.vision/api/v3/klines",
+                            params={"symbol": f"{symbol.upper()}USDT", "interval": "1M", "limit": min(months, 1000)},
+                            timeout=10)
+            if r.status_code != 200:
+                return []
+            return [(datetime.fromtimestamp(k[0] / 1000, tz=timezone.utc).strftime("%Y-%m"), float(k[4])) for k in r.json()]
+        except (httpx.HTTPError, ValueError, TypeError, IndexError):
+            return []
+
     async def detail(self, cid: str) -> Optional[dict]:
         return await self._detail(cid)
 

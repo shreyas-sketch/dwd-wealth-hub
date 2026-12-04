@@ -240,12 +240,37 @@ async def ath_usd(symbol: str) -> Optional[float]:
 
 
 async def monthly_closes(symbol: str, years: int) -> list[tuple[str, float]]:
-    """[(YYYY-MM, close of the month's last day)] for the last `years` years + the current month."""
-    daily = await history(symbol, years * 366 + 31)
+    """[(YYYY-MM, close of the month's last day)] for the last `years` years + the current month.
+
+    Daily history from the price source first. CoinGecko's free and demo keys serve only the last 365 days (it answers
+    401 for What If's 3 and 5 years — Day 1 test, 4 Dec), so when that fails or comes back short, the months come
+    from Binance's public monthly candles instead (no key, no CoinGecko budget)."""
+    n = years * 12 + 1
+    try:
+        daily = await history(symbol, years * 366 + 31)
+    except Exception as e:  # noqa: BLE001
+        log.info("history %s for %d years failed (%s); trying exchange monthly closes", symbol, years, e)
+        daily = []
     months: dict[str, float] = {}
     for d, px in daily:
         months[d[:7]] = px
-    return list(months.items())[-(years * 12 + 1):]
+    rows = list(months.items())[-n:]
+    if len(rows) >= n:
+        return rows
+    ex = await exchange_monthly(symbol, n)
+    return ex if len(ex) > len(rows) else rows
+
+
+async def exchange_monthly(symbol: str, months: int) -> list[tuple[str, float]]:
+    """[(YYYY-MM, close)] from the exchanges' public monthly candles, oldest first, cached 6 hours; [] if unavailable.
+    The current month's candle is still open, so its close is the latest price (same as the daily-history path)."""
+    p = provider()
+    if not hasattr(p, "exchange_monthly"):
+        return []
+    try:
+        return await _cached(f"xm:{symbol.upper()}:{months}", 6 * 3600, lambda: p.exchange_monthly(symbol, months))
+    except Exception:  # noqa: BLE001
+        return []
 
 
 async def search(query: str) -> Optional[dict]:
