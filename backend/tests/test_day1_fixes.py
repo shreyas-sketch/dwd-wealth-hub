@@ -209,3 +209,12 @@ def test_token_page_link_in_a_tip_is_the_tips_token():
     assert xray.token_in_message(f"check https://solscan.io/token/{mint}") == mint
     # a dexscreener pair address is not the token: left alone
     assert xray.token_in_message("50x https://dexscreener.com/solana/7GCihgDB8fe6KNjn2MYtkzZcRjQy3t9GHdC8uHYmW2hr") is None
+
+
+def test_small_or_unlisted_coins_are_never_looks_safe():
+    from features import xray
+    small = [xray._flag("Small coin (under $50 million)", "x", "medium")]
+    assert xray.score_of(small, ["Listed on Binance", "Ranked #90 by market size", "You can sell it"], rank=1321)[1] == "risky"
+    unlisted = [xray._flag(xray.NOT_ON_EXCHANGES, "x", "medium")]
+    assert xray.score_of(unlisted, ["Ranked #90 by market size", "a", "b"], rank=90)[1] == "risky"
+    assert xray.score_of([], ["Top 1 coin by market size", "Listed on both Binance and KuCoin"], rank=1)[1] == "safe"

@@ -98,7 +98,7 @@ LINK_WORDS = ("airdrop", "claim", "giveaway", "double", "bonus", "reward", "conn
               "verify", "validate", "support", "recover", "unlock", "kyc", "free-crypto", "doubler", "profit",
               "earn", "mining", "payout", "withdraw", "wallet-sync", "presale", "restore", "seed-phrase", "rectify")
 # Bump when the X-Ray rules change, so saved results (the radar) are checked again under the new rules.
-XRAY_RULES_VERSION = 6
+XRAY_RULES_VERSION = 7
 
 URL_RE = re.compile(r"(https?://[^\s]+|(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)+(?:/[^\s]*)?)", re.I)
 EVM_RE = re.compile(r"^0x[a-fA-F0-9]{40}$")
@@ -183,6 +183,7 @@ TEAM_CONTROLS = "The team controls the token's code"
 NOT_FOUND = "Not found on major price trackers"
 NOT_RANKED = "Not ranked by market size"
 LOOKUP_FAILED = "Couldn't confirm which coin this is"
+NOT_ON_EXCHANGES = "Not on Binance or KuCoin"
 # A token we can't tie to a ranked coin is never "Looks safe", however clean its contract scan (Day 1 test, 4 Dec:
 # the PEPE address from the box's own example scored 29, "safe", while the coin lookup was rate-limited).
 UNIDENTIFIED = {NOT_FOUND, NOT_RANKED, LOOKUP_FAILED}
@@ -522,6 +523,11 @@ async def coin_flags(q: str) -> tuple[list[dict], list[str], Optional[dict]]:
         try:
             on_b = sym in await market.listings("binance")
             on_k = sym in await market.listings("kucoin")
+            # Only when both lists loaded (a failed lookup raises), and never for the top 20, whose tickers can differ
+            # between price sites and exchanges (4 Dec QA: Pi Network, #90 and on neither, was "Looks safe").
+            if not (on_b or on_k) and rank and rank > 20:
+                red.append(_flag(NOT_ON_EXCHANGES, "The exchanges you'll use don't list it, so it is harder to buy, "
+                                 "sell or check.", "low"))
             if on_b and on_k:
                 green.append("Listed on both Binance and KuCoin")
             elif on_b or on_k:
@@ -554,6 +560,8 @@ def score_of(red: list[dict], green: list[str], rank: Optional[int] = None,
         s = max(s, 30)                     # a site we don't know is never "Looks safe" (QA 10 Nov)
     if any(f["title"] in UNIDENTIFIED for f in red):
         s = max(s, 30)                     # a token we can't tie to a ranked coin is never "Looks safe" (4 Dec)
+    if any(f["title"] == NOT_ON_EXCHANGES or f["title"].startswith(("Small coin", "Very small")) for f in red):
+        s = max(s, 30)                     # small, or on neither exchange: never "Looks safe" (4 Dec: Pi, Hamster Kombat)
     if any(f["title"] == TEAM_CONTROLS for f in red) and not (rank and rank <= 10):
         s = max(s, 30)                     # admin powers over holders' tokens: never "Looks safe" (top 10, e.g. USDT, exempt)
     if established:
