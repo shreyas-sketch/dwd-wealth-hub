@@ -443,7 +443,7 @@ def test_deck_names_map_to_the_right_coin(monkeypatch):
         assert got and got["id"] == want, (q, got)
 
 
-def test_ask_answer_cache_follows_the_notes(monkeypatch):
+def test_ask_ignores_uploaded_notes(monkeypatch):
     """An answer cached before the notes were uploaded is not served after (Day 1 test, 3 Dec)."""
     import asyncio
 
@@ -455,28 +455,28 @@ def test_ask_answer_cache_follows_the_notes(monkeypatch):
     monkeypatch.setattr(ask, "db", lambda: d)
     ask.reset_kb_cache()
     q = "What is staking for this test?"
-    before = asyncio.run(ask.answer(q, []))
-    assert before["sources"] == []
     asyncio.run(ask.ingest(d, "Day 2 notes", "Staking means locking a coin on KuCoin Earn to get a yearly rate. " * 20))
     ask.reset_kb_cache()
-    after = asyncio.run(ask.answer(q, []))
-    assert after["sources"], after
+    out = asyncio.run(ask.answer(q, []))
+    # 4 Dec: Ask answers from Claude's own knowledge; uploaded notes are not searched or shown as sources.
+    assert out["answer"] and out["sources"] == [], out
 
 
-def test_ask_follow_up_searches_with_the_previous_question(monkeypatch):
+def test_ask_follow_up_sends_the_previous_chat(monkeypatch):
     import asyncio
 
-    from mongomock_motor import AsyncMongoMockClient
-
     from features import ask
-    d = AsyncMongoMockClient()["t"]
-    monkeypatch.setattr(ask, "db", lambda: d)
-    asyncio.run(ask.ingest(d, "Notes", ("Staking means locking a coin to get a yearly rate. " * 30)
-                           + ("Fill in the survey before you leave tonight. " * 30)))
-    ask.reset_kb_cache()
+    seen = {}
+
+    async def fake_complete(**kw):
+        seen.update(kw)
+        return {"answer": "More on staking.", "refused": False}
+    monkeypatch.setattr(ask.llm, "complete_json", fake_complete)
     hist = [{"role": "user", "text": "What is staking?"}, {"role": "assistant", "text": "Staking is ..."}]
     out = asyncio.run(ask.answer("Tell me more", hist))
-    assert out["sources"] and "Staking" in out["sources"][0]["snippet"], out["sources"]
+    assert out["answer"] == "More on staking." and out["sources"] == []
+    assert "What is staking?" in seen["prompt"] and "Session notes" not in seen["prompt"]
+    assert "own knowledge" in seen["system"]
 
 
 def test_short_questions_about_one_coin_find_the_coin(monkeypatch):

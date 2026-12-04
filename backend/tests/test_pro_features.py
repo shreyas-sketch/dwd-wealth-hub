@@ -8,11 +8,11 @@ from jobs.registry import Ctx
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 200
 
 
-def test_ask_answers_from_kb_and_refuses_picks(seeded_client):
+def test_ask_answers_without_notes_and_refuses_picks(seeded_client):
     c = seeded_client
     qa_login(c)
     r = c.post("/api/ask", json={"question": "Why should I do a SIP in crypto?"}).json()
-    assert r["answer"] and r["sources"] and not r["refused"] and r["thread_id"]
+    assert r["answer"] and r["sources"] == [] and not r["refused"] and r["thread_id"]
     r2 = c.post("/api/ask", json={"question": "Should I buy SOL now?", "thread_id": r["thread_id"]}).json()
     assert r2["refused"] and r2["thread_id"] == r["thread_id"]
     th = c.get(f"/api/ask/threads/{r['thread_id']}").json()
