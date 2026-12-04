@@ -31,7 +31,28 @@ export default function PlanCard({ p, actions = null }) {
           <Chip tone="gold">{RISK_LABEL[p.risk] || p.risk}</Chip>
         </div>
         {p.invested_total_inr != null && <p className="text-[14px] mt-3">You will put in <b className="tabular">{inr(p.invested_total_inr)}</b> in total.</p>}
-        {(p.allocation || []).length > 0 && (
+        {(p.parts || []).length > 0 ? (
+          <div className="mt-4" data-testid="plan-parts">
+            <Label className="mb-2">How the money is split</Label>
+            <WeightBar items={p.parts.map((x) => ({ symbol: x.label, pct: x.pct }))} />
+            <ul className="mt-3 divide-y divide-bz-line">
+              {p.parts.map((x) => (
+                <li key={x.key} className="py-2.5" data-testid={`plan-part-${x.key}`}>
+                  <div className="flex items-baseline justify-between gap-3">
+                    <span className="text-[15px]"><b className="tabular">{x.pct}%</b> · <b>{x.label}</b></span>
+                    <span className="text-[15px] font-semibold tabular whitespace-nowrap">{inr(x.monthly_inr)}<span className="text-bz-muted font-normal text-[13px]"> /month</span></span>
+                  </div>
+                  <p className="text-[13px] text-bz-muted mt-0.5">{x.engine} · {x.note}{x.lump_inr ? ` One-time: ${inr(x.lump_inr)}.` : ""}</p>
+                  {(x.coins || []).length > 0 && (
+                    <div className="mt-1.5 flex flex-wrap gap-1.5">
+                      {x.coins.map((c) => <Chip key={c.symbol}>{c.symbol} {c.pct}% · {inr(c.monthly_inr)}</Chip>)}
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : (p.allocation || []).length > 0 && (
           <div className="mt-4">
             <Label className="mb-2">How the money is split</Label>
             <WeightBar items={p.allocation} />
@@ -71,7 +92,7 @@ export default function PlanCard({ p, actions = null }) {
               );
             })}
           </div>
-          <p className="text-[12px] text-bz-muted mt-2">These growth rates are assumptions to help you plan, not predictions. Crypto can also fall.</p>
+          <p className="text-[12px] text-bz-muted mt-2">{p.parts ? "Only the 50% coin part grows at these rates; the other parts are counted at the money put in. Assumptions, not predictions. Crypto can also fall." : "These growth rates are assumptions to help you plan, not predictions. Crypto can also fall."}</p>
         </div>
       )}
 

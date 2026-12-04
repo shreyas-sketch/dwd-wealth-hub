@@ -179,7 +179,7 @@ export default function PaperSection({ selectedPlan }) {
   if (!started) {
     return (
       <Empty icon={Wallet} title="Practise your plan with ₹1,00,000 of paper money"
-        sub="₹90,000 of pretend money goes in by your plan, and ₹10,000 stays as cash for practice trades. We track it at live prices, so you see how it feels before using real money."
+        sub="₹45,000 of pretend money goes into the Bitcoin, Ethereum and Solana part of your plan. The rest stays as cash: the DeFi, trading and meme parts, plus ₹10,000 for practice trades. We track it at live prices, so you see how it feels before using real money."
         action={selectedPlan ? <Button onClick={() => act("start")} loading={busy === "start"} data-testid="paper-start">Start Paper Money on this plan</Button> : <span className="text-sm text-bz-muted">Make a plan first.</span>} />
     );
   }
