@@ -1,5 +1,5 @@
 """Second AiSensy account (4 Dec): split by number, resend from the other account, failover."""
-import asyncio
+from conftest import run
 
 from accounts.otp_providers import AiSensyPool, SendResult
 
@@ -20,11 +20,11 @@ def test_numbers_are_split_and_a_resend_uses_the_other_account():
     pool = AiSensyPool([a, b])
     phones = [f"+9198200{n:05d}" for n in range(200)]
     for p in phones:
-        asyncio.run(pool.send(p, "123456", 10))
+        run(pool.send(p, "123456", 10))
     assert 70 <= len(a.sent) <= 130 and len(a.sent) + len(b.sent) == 200     # roughly half each
     p = phones[0]
-    first = asyncio.run(pool.send(p, "1", 10, attempt=0)).provider
-    again = asyncio.run(pool.send(p, "2", 10, attempt=1)).provider
+    first = run(pool.send(p, "1", 10, attempt=0)).provider
+    again = run(pool.send(p, "2", 10, attempt=1)).provider
     assert {first, again} == {"aisensy1", "aisensy2"}
 
 
@@ -32,10 +32,10 @@ def test_a_refused_send_tries_the_other_account():
     bad, good = FakeAccount(ok=False), FakeAccount()
     pool = AiSensyPool([bad, good])
     for n in range(20):
-        res = asyncio.run(pool.send(f"+91900000{n:04d}", "1", 10))
+        res = run(pool.send(f"+91900000{n:04d}", "1", 10))
         assert res.ok and res.provider == "aisensy2"
     all_bad = AiSensyPool([FakeAccount(ok=False), FakeAccount(ok=False)])
-    res = asyncio.run(all_bad.send("+919000000001", "1", 10))
+    res = run(all_bad.send("+919000000001", "1", 10))
     assert not res.ok and "account" in res.error
 
 
@@ -64,6 +64,6 @@ def test_resend_moves_to_the_next_account_end_to_end(monkeypatch):
 
     from growth.clock import utcnow
     t = utcnow()
-    asyncio.run(otp_service.request_otp(d, senders, "+919820011223", now=t))
-    asyncio.run(otp_service.request_otp(d, senders, "+919820011223", now=t + timedelta(seconds=40)))
+    run(otp_service.request_otp(d, senders, "+919820011223", now=t))
+    run(otp_service.request_otp(d, senders, "+919820011223", now=t + timedelta(seconds=40)))
     assert len(a.sent) == 1 and len(b.sent) == 1                       # first code and the resend: different accounts
