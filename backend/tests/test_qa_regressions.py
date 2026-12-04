@@ -53,21 +53,24 @@ def test_admin_settings_bad_number_is_400_not_500(client):
 
 # ---- My Crypto Plan ---------------------------------------------------------------------------------------
 def test_pro_at_plan_cap_is_not_told_to_upgrade(client):
-    qa_login(client)                                      # pro trial: 3 plans
+    qa_login(client)                                      # pro trial: 5 plans (4 Dec)
     body = {"goal_name": "G", "target_inr": 100000, "lump_sum_inr": 0, "monthly_inr": 1000, "years": 3, "risk": "safe"}
-    for _ in range(3):
+    for _ in range(5):
         assert client.post("/api/plan", json=body).status_code == 200
     r = client.post("/api/plan", json=body)
     assert r.status_code == 400 and r.json()["detail"]["code"] == "plans_full"
     assert "₹5,000 plan holds" not in r.json()["detail"]["msg"]
 
 
-def test_lite_plan_cap_still_offers_upgrade(client):
+def test_lite_plan_cap_is_5_and_not_told_to_upgrade(client):
+    # 4 Dec: every member keeps 5 plans, so a full Lite member is not sent to a plan that holds no more.
     qa_login(client, plan="lite")
     body = {"goal_name": "G", "target_inr": 100000, "lump_sum_inr": 0, "monthly_inr": 1000, "years": 3, "risk": "safe"}
-    client.post("/api/plan", json=body)
+    for _ in range(5):
+        assert client.post("/api/plan", json=body).status_code == 200
     r = client.post("/api/plan", json=body)
-    assert r.status_code == 403 and r.json()["detail"]["plan_needed"] == "pro"
+    assert r.status_code == 400 and r.json()["detail"]["code"] == "plans_full"
+    assert "₹5,000 plan holds" not in r.json()["detail"]["msg"]
 
 
 # ---- Autopilot ----------------------------------------------------------------------------------------------

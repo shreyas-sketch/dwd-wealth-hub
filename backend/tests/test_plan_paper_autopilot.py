@@ -20,9 +20,11 @@ def test_plan_scenarios_and_limits(client):
     assert sc["bad"]["annual_pct"] == -17.4 and sc["bad"]["end_value_inr"] < 350000
     assert sc["good"]["end_value_inr"] > sc["average"]["end_value_inr"] > 350000
     assert len(p["yearly"]) == 5
+    for _ in range(4):                                   # 5 crypto plans for every member (4 Dec)
+        assert client.post("/api/plan", json=PLAN).status_code == 200
     r = client.post("/api/plan", json=PLAN)
-    assert r.status_code == 403 and r.json()["detail"]["plan_needed"] == "pro"
-    assert client.get("/api/plan").json()["max"] == 1
+    assert r.status_code == 400 and r.json()["detail"]["code"] == "plans_full" and "5" in r.json()["detail"]["msg"]
+    assert client.get("/api/plan").json()["max"] == 5
 
 
 def test_paper_start_trade_and_free_lock(client):
