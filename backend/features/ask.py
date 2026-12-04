@@ -1,4 +1,4 @@
-"""Ask Deepak AI (₹5,000 plan): answers from the team's own recorded sessions, plus the Goal Tracker
+"""Ask Deepak AI (₹5,000 plan): Claude answers crypto questions from its own knowledge, plus the Goal Tracker
 and Crash Coach.
 
 kb_docs   {_id, title, words, chunks, uploaded_at}
@@ -7,8 +7,9 @@ ask_threads {_id, user_id, title, messages: [{role, text, sources?, at}], update
 crash_notes {_id: "notes", notes: [{level, note}]}
 crash_state {_id: "btc", active, level, drawdown_pct, at, note}
 
-Retrieval is a plain BM25 over chunk tokens (no embeddings vendor). The model answers only from the
-retrieved chunks, in a mentor's plain voice, and refuses personal "should I buy X" calls.
+Answers no longer depend on the uploaded session notes (decision 4 Dec 2026, before the 2X Alpha workshop): Claude
+answers in a mentor's plain voice from what it knows, sees the recent chat for follow-ups, and refuses personal
+"should I buy X" calls. The KB upload and BM25 search below are kept for Admin but are not used for answers.
 """
 from __future__ import annotations
 
@@ -146,8 +147,9 @@ class AskIn(BaseModel):
 
 SYSTEM = ("You are Ask Deepak, the study assistant for a crypto education program for Indian learners. "
           "Answer like a patient mentor: plain English, short paragraphs, concrete steps, numbers in rupees where it helps. "
-          "Use ONLY the session notes and the app facts given; if they don't cover the question, say so and give the safe "
-          "general principle. "
+          "Answer from your own knowledge of crypto, blockchain and personal finance. Give a real, complete answer; "
+          "don't say you lack notes or sources. Where the app facts given cover a topic, stay consistent with them. "
+          "If something changes fast (a price, a listing, a new rule), say it may have changed and how to check. "
           "Never tell this person which coin to buy or sell, never give price predictions or targets, never promise returns. "
           "For 'should I buy X' questions, explain how to judge it themselves (Coin X-Ray, Verdicts, position size, their plan). "
           "Remind about safety where relevant: never share a seed phrase, use trade-only API keys. "
@@ -155,7 +157,7 @@ SYSTEM = ("You are Ask Deepak, the study assistant for a crypto education progra
           "term in **bold**. No headings, tables, links or emoji.")
 
 
-# Facts the rest of the app already states, so Ask never contradicts them when the session notes don't cover a topic
+# Facts the rest of the app already states, so Ask never contradicts them
 # (QA 10 Nov: it said its notes "don't cover tax rules" while every page says 30% tax and 1% TDS).
 APP_FACTS = (
     "Tax in India (as the app states it): profit on selling or swapping crypto is taxed at a flat 30% plus cess, "
@@ -170,47 +172,39 @@ def _snippet(t: str, n: int = 220) -> str:
     return t[:n].rsplit(" ", 1)[0] + "…" if len(t) > n else t
 
 
-def fake_answer(question: str, hits: list[dict], refused: bool) -> dict:
+def fake_answer(question: str, refused: bool) -> dict:
+    """QA/test answer, and the backup when the AI is unreachable."""
     if refused:
         return {"answer": ("I won't tell you which coin to buy — that has to be your call. Here's how to judge it: run it "
                            "through Coin X-Ray for red flags, check today's Verdict, and only put in an amount that fits "
                            "your plan's allocation. If a 50% fall would hurt, the amount is too big."), "refused": True}
     if TAX_WORDS.search(question):
         return {"answer": APP_FACTS, "refused": False}
-    if not hits:
-        return {"answer": ("Our sessions don't cover that exactly. The safe principle: start small, buy regularly instead "
-                           "of all at once, keep coins on trusted exchanges or your own wallet, and never share your seed phrase."),
-                "refused": False}
-    first = hits[0]["text"]
-    return {"answer": f"From the session \"{hits[0]['title']}\": {_snippet(first, 420)}\n\nIn short: take it step by step, "
-                      "and keep the amount small until you're confident.", "refused": False}
+    return {"answer": ("I couldn't reach the AI just now, so here is the short version: start small, buy a fixed amount "
+                       "every month instead of all at once, check any coin in Coin X-Ray first, keep coins on trusted "
+                       "exchanges or your own wallet, and never share your seed phrase. Ask again in a minute for a full answer."),
+            "refused": False}
 
 
 async def _answer(question: str, history: list[dict], strict: bool) -> dict:
     refused = bool(ADVICE.search(question))
-    # A follow-up ("tell me more", "and on KuCoin?") is searched together with the question before it (Day 1 test:
-    # "Tell me more" after "What is staking?" found the survey slide, not staking).
-    last = next((m["text"] for m in reversed(history) if m.get("role") == "user"), "")
-    hits = await search(db(), f"{last} {question}" if last else question, 5)
-    notes = "\n\n".join(f"[{h['title']}] {h['text']}" for h in hits)
+    # The recent chat goes in so a follow-up ("tell me more", "and on KuCoin?") is answered about the same topic.
     convo = "\n".join(f"{m['role']}: {m['text'][:400]}" for m in history[-6:])
     prompt = (f"Earlier in this chat:\n{convo or '(none)'}\n\nApp facts:\n{APP_FACTS}\n\n"
-              f"Session notes:\n{notes or '(no matching notes)'}\n\n"
               f"Question: {question}\n\nReturn {{\"answer\": str, \"refused\": bool}} — refused=true only if you declined "
               "to name a coin to buy/sell or predict a price.")
     try:
         out = await llm.complete_json(task="ask", system=SYSTEM, prompt=prompt, model="strong", max_tokens=4000,
-                                      fake=lambda: fake_answer(question, hits, refused))
+                                      fake=lambda: fake_answer(question, refused))
     except llm.LLMError:
         if strict:
             raise
-        out = fake_answer(question, hits, refused)
-    return {"answer": out.get("answer") or "", "refused": bool(out.get("refused")) or refused,
-            "sources": [{"title": h["title"], "snippet": _snippet(h["text"])} for h in hits[:3]]}
+        out = fake_answer(question, refused)
+    return {"answer": out.get("answer") or "", "refused": bool(out.get("refused")) or refused, "sources": []}
 
 
 async def answer(question: str, history: list[dict]) -> dict:
-    """A first question in a new chat depends only on the question and the KB, so identical questions share one
+    """A first question in a new chat depends only on the question, so identical questions share one
     AI answer for ASK_CACHE_SECONDS (default 1 h). In a webinar, hundreds type the same question Deepak just
     showed on screen; this turns hundreds of AI calls into one. Fallback answers (AI busy) are never cached."""
     if history:
@@ -219,11 +213,8 @@ async def answer(question: str, history: list[dict]) -> dict:
     import os
 
     import market
-    # The notes are part of the key: an answer given before the workshop notes were uploaded ("our sessions don't
-    # cover that") must not be served for an hour after they are (Day 1 test, 3 Dec).
-    kb = await _kb_index(db())
-    key = ("ask:" + " ".join(tokens(question))[:300] + ("" if not ADVICE.search(question) else ":advice")
-           + ":kb" + str(hash(kb["sig"])))
+    # "v2": answers cached while Ask still read the session notes are not served after this change.
+    key = "ask:v2:" + " ".join(tokens(question))[:300] + ("" if not ADVICE.search(question) else ":advice")
     try:
         return copy.deepcopy(await market._cached(key, int(os.environ.get("ASK_CACHE_SECONDS", "3600") or 3600),
                                                   lambda: _answer(question, [], strict=True)))

@@ -41,5 +41,5 @@ def test_manual_trade_outside_plan_is_not_plan_drift(client, mdb):
 
 async def test_ask_knows_tax_facts():
     from features.ask import APP_FACTS, fake_answer
-    out = fake_answer("How much tax do I pay on crypto profit? And TDS?", [], False)
+    out = fake_answer("How much tax do I pay on crypto profit? And TDS?", False)
     assert "30%" in out["answer"] and "1% TDS" in out["answer"] and out["answer"] == APP_FACTS

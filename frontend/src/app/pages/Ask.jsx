@@ -172,7 +172,7 @@ function Chat() {
             <div className="py-4">
               <MessageCircle className="w-8 h-8 text-bz-gold" strokeWidth={1.6} aria-hidden />
               <p className="font-bzserif text-[22px] font-semibold mt-2">Ask anything about crypto.</p>
-              <p className="text-[14.5px] text-bz-muted mt-1">Answers come from {brand.coach}'s own sessions. It won't tell you what to buy or sell; it will help you understand.</p>
+              <p className="text-[14.5px] text-bz-muted mt-1">Ask in your own words and get a plain answer. It won't tell you what to buy or sell; it will help you understand.</p>
               <div className="mt-4 grid gap-2 sm:grid-cols-2">
                 {STARTERS.map((s) => (
                   <button key={s} type="button" onClick={() => send(s)} className="text-left rounded-bzbtn border border-bz-line bg-bz-card px-3.5 py-3 text-[14px] hover:border-bz-line-strong min-h-[48px]">{s}</button>
@@ -202,7 +202,7 @@ function Chat() {
 }
 
 export default function Ask() {
-  const header = <PageHeader eyebrow={["Ask", `_${brand.coach} AI`]} title="Your crypto teacher," accent="any time." sub={`Ask in your own words. Answers are in ${brand.coach}'s teaching style, from his sessions, with the sources shown.`} right={<Chip tone="gold">₹5,000 plan</Chip>} />;
+  const header = <PageHeader eyebrow={["Ask", `_${brand.coach} AI`]} title="Your crypto teacher," accent="any time." sub={`Ask in your own words. Plain answers in ${brand.coach}'s teaching style, at any hour.`} right={<Chip tone="gold">₹5,000 plan</Chip>} />;
   return (
     <Gate feature="ask" header={header}>
       <div className="space-y-4">
