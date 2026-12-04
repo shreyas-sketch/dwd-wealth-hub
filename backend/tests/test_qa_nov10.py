@@ -212,18 +212,26 @@ def test_risk_level_changes_the_projection(client):
     for risk in ("safe", "moderate", "aggressive"):
         p = client.post("/api/plan", json={**PLAN_BODY, "risk": risk}).json()
         got[risk] = {s["key"]: s for s in p["scenarios"]}
-    # safe = 70% BTC, 20% ETH, 10% USDT → 0.94 × the Bitcoin rates; USDT doesn't grow
-    assert got["safe"]["good"]["annual_pct"] == round(35 * 0.94, 1)
+    # safe base = 30% BTC, 15% ETH, 5% SOL of the plan → 1.11 × the Bitcoin rates (4 Dec: four-part split)
+    from features.plan import ALLOCATIONS, mix_factor
+    f = mix_factor([{"symbol": s, "pct": p} for s, p in ALLOCATIONS["safe"]])
+    assert abs(got["safe"]["good"]["annual_pct"] - 35 * f) <= 0.1
     for k in ("good", "average"):
         assert got["safe"][k]["end_value_inr"] < got["moderate"][k]["end_value_inr"] < got["aggressive"][k]["end_value_inr"]
     assert got["safe"]["bad"]["end_value_inr"] > got["moderate"]["bad"]["end_value_inr"] > got["aggressive"]["bad"]["end_value_inr"]
 
 
-def test_plan_note_mentions_usdt_only_when_the_split_has_it(client):
+def test_plan_shows_the_four_parts_and_grows_only_the_coin_part(client):
     qa_login(client)
-    safe = client.post("/api/plan", json={**PLAN_BODY, "risk": "safe"}).json()
-    moderate = client.post("/api/plan", json={**PLAN_BODY, "risk": "moderate"}).json()
-    assert "USDT" in safe["note"] and "USDT" not in moderate["note"]
+    p = client.post("/api/plan", json={**PLAN_BODY, "monthly_inr": 10_000, "risk": "moderate"}).json()
+    parts = {x["key"]: x for x in p["parts"]}
+    assert [parts[k]["monthly_inr"] for k in ("base", "income", "trading", "meme")] == [5000, 3500, 1000, 500]
+    assert [c["monthly_inr"] for c in parts["base"]["coins"]] == [2500, 1500, 1000]
+    assert "50% coin part" in p["note"]
+    # The non-coin half is counted at the money put in: even the bad market keeps at least that half.
+    half_in = p["invested_total_inr"] / 2
+    bad = next(s for s in p["scenarios"] if s["key"] == "bad")
+    assert half_in < bad["end_value_inr"] < p["invested_total_inr"]
 
 
 def test_bad_case_default_is_a_loss():
@@ -236,15 +244,15 @@ def test_paper_offers_and_does_rebalance_after_plan_change(client):
     qa_login(client)
     p = client.post("/api/plan", json={**PLAN_BODY, "risk": "moderate"}).json()
     paper = client.post("/api/paper/start", json={"plan_id": p["id"]}).json()
-    assert paper["plan_drift"] is None and {x["symbol"] for x in paper["positions"]} == {"BTC", "ETH", "SOL", "XRP"}
+    assert paper["plan_drift"] is None and {x["symbol"] for x in paper["positions"]} == {"BTC", "ETH", "SOL"}
     client.put(f"/api/plan/{p['id']}", json={**PLAN_BODY, "risk": "safe"})
     drift = client.get("/api/paper").json()["plan_drift"]
-    assert drift["not_in_plan"] == ["SOL", "XRP"] and drift["missing"] == []
+    assert drift and drift["not_in_plan"] == [] and drift["missing"] == []      # same coins, new split
     value_before = client.get("/api/paper").json()["value_inr"]
     after = client.post("/api/paper/rebalance").json()
-    assert {x["symbol"] for x in after["positions"]} == {"BTC", "ETH"} and after["plan_drift"] is None
-    assert abs(after["value_inr"] - value_before) < 1                 # same money, new split (USDT part stays cash)
-    assert abs(after["cash_inr"] - value_before * 0.1 - value_before * 0.9 * 0.10) < 1
+    assert {x["symbol"] for x in after["positions"]} == {"BTC", "ETH", "SOL"} and after["plan_drift"] is None
+    assert abs(after["value_inr"] - value_before) < 1                 # same money, new split
+    assert abs(after["cash_inr"] - value_before * 0.1 - value_before * 0.9 * 0.5) < 1   # non-coin half stays cash
 
 
 # ---------------------------------------------------------------- after-deploy data fixes ----

@@ -29,11 +29,30 @@ from util import iso, smart_round
 
 router = APIRouter(tags=["plan"])
 
+# The four parts Deepak teaches (2X Alpha deck, Day 1 slide 91 / Day 2 slide 8). Decided 4 Dec: every plan uses
+# them; only the 50% coin part is projected with the market scenarios, the rest is shown at the money put in.
+PARTS = [
+    {"key": "base", "pct": 50, "label": "Bitcoin, Ethereum, Solana", "engine": "Coin + Portfolio engines",
+     "note": "Your base. Bought every month, by DCA."},
+    {"key": "income", "pct": 35, "label": "DeFi and income", "engine": "Income engine",
+     "note": "Staking, Shark Fin, airdrops and more. Set up on Day 2."},
+    {"key": "trading", "pct": 10, "label": "Trading, on automation", "engine": "Trading engine",
+     "note": "A strategy that buys and sells by rules. Day 2 and Day 3."},
+    {"key": "meme", "pct": 5, "label": "Meme coins", "engine": "Last and least",
+     "note": "Not more than this. Only coins you have put through Coin X-Ray."},
+]
+BASE_PCT = 50
+# The coins inside the 50% base, as % of the whole plan (sums to 50). Risk only changes this split.
 ALLOCATIONS = {
-    "safe": [("BTC", 70), ("ETH", 20), ("USDT", 10)],
-    "moderate": [("BTC", 50), ("ETH", 30), ("SOL", 10), ("XRP", 10)],
-    "aggressive": [("BTC", 40), ("ETH", 25), ("SOL", 20), ("XRP", 15)],
+    "safe": [("BTC", 30), ("ETH", 15), ("SOL", 5)],
+    "moderate": [("BTC", 25), ("ETH", 15), ("SOL", 10)],
+    "aggressive": [("BTC", 20), ("ETH", 15), ("SOL", 15)],
 }
+SPLIT_VERSION = 2
+
+
+def allocation_for(risk: str) -> list[dict]:
+    return [{"symbol": s, "pct": pct} for s, pct in ALLOCATIONS.get(risk, ALLOCATIONS["moderate"])]
 LABELS = {"bad": "Bad market", "average": "Average market", "good": "Good market"}
 # How far each coin tends to move relative to Bitcoin, up and down (an assumption for planning, not a measurement).
 COIN_FACTOR = {"BTC": 1.0, "ETH": 1.2, "SOL": 1.5, "XRP": 1.4, "USDT": 0.0}
@@ -52,13 +71,22 @@ def plan_rates(base: dict, allocation: list) -> dict:
 
 
 def note_for(allocation: list) -> str:
-    syms = {a["symbol"] for a in allocation}
-    text = ("These are assumed yearly growth rates to help you plan, not a promise. They are based on Bitcoin; "
-            "Ethereum, Solana and XRP are assumed to move further than Bitcoin in both directions. Crypto has fallen "
-            "70–80% from its peak in past cycles and can stay down for years.")
-    if "USDT" in syms:
-        text += " USDT is a dollar-linked stable coin kept as a cushion; it is assumed not to grow."
-    return text
+    return ("Only the 50% coin part (Bitcoin, Ethereum, Solana) is grown at these assumed yearly rates; they are based "
+            "on Bitcoin, and Ethereum and Solana are assumed to move further than Bitcoin both ways. The DeFi and income, "
+            "trading and meme parts are counted at the money you put in, with no growth assumed. None of this is a "
+            "promise: crypto has fallen 70–80% from its peak in past cycles and can stay down for years.")
+
+
+def parts_for(p: dict) -> list[dict]:
+    out = []
+    for part in PARTS:
+        row = {**part, "monthly_inr": round(p["monthly_inr"] * part["pct"] / 100),
+               "lump_inr": round(p["lump_sum_inr"] * part["pct"] / 100)}
+        if part["key"] == "base":
+            row["coins"] = [{"symbol": a["symbol"], "pct": a["pct"], "monthly_inr": round(p["monthly_inr"] * a["pct"] / 100)}
+                            for a in p["allocation"]]
+        out.append(row)
+    return out
 
 
 class PlanIn(BaseModel):
@@ -122,7 +150,11 @@ async def portfolio_for(user: dict) -> dict:
 async def shape(user: dict, p: dict, rates: dict, portfolio: Optional[dict] = None, paper: Optional[dict] = None) -> dict:
     years = p["years"]
     rates = plan_rates(rates, p["allocation"])
-    proj = {k: project(p["lump_sum_inr"], p["monthly_inr"], years, rates[k]) for k in ("bad", "average", "good")}
+    # Only the coin part grows with the scenarios; the other parts are counted at the money put in (4 Dec).
+    share = BASE_PCT / 100
+    base = {k: project(p["lump_sum_inr"] * share, p["monthly_inr"] * share, years, rates[k]) for k in ("bad", "average", "good")}
+    flat = [(p["lump_sum_inr"] + p["monthly_inr"] * 12 * (y + 1)) * (1 - share) for y in range(years)]
+    proj = {k: [base[k][y] + flat[y] for y in range(years)] for k in base}
     yearly = [{"year": y + 1, "invested_inr": round(p["lump_sum_inr"] + p["monthly_inr"] * 12 * (y + 1)),
                "bad_inr": round(proj["bad"][y]), "average_inr": round(proj["average"][y]), "good_inr": round(proj["good"][y])}
               for y in range(years)]
@@ -136,6 +168,7 @@ async def shape(user: dict, p: dict, rates: dict, portfolio: Optional[dict] = No
     return {"id": p["_id"], "goal_name": p["goal_name"], "target_inr": p["target_inr"], "lump_sum_inr": p["lump_sum_inr"],
             "monthly_inr": p["monthly_inr"], "years": years, "risk": p["risk"],
             "allocation": [{"symbol": s, "pct": pct} for s, pct in ((a["symbol"], a["pct"]) for a in p["allocation"])],
+            "parts": parts_for(p),
             "invested_total_inr": round(p["lump_sum_inr"] + p["monthly_inr"] * 12 * years), "scenarios": scen,
             "yearly": yearly,
             "goal_progress": {"value_inr": round(value, 2), "pct": round(min(100.0, value / p["target_inr"] * 100), 1) if value else 0.0,
@@ -159,13 +192,18 @@ async def list_plans(user: dict = Depends(user_dep())):
     info = await plans.effective_plan(db(), user)
     rates, portfolio, paper = await _context(user)
     rows = [p async for p in db().crypto_plans.find({"user_id": str(user["_id"])}).sort("created_at", 1)]
+    for p in rows:                       # plans saved before the four-part split get the new coin split (4 Dec)
+        if p.get("split_v") != SPLIT_VERSION:
+            p["allocation"], p["split_v"] = allocation_for(p.get("risk", "moderate")), SPLIT_VERSION
+            await db().crypto_plans.update_one({"_id": p["_id"]}, {"$set": {"allocation": p["allocation"],
+                                                                           "split_v": SPLIT_VERSION}})
     return {"plans": [await shape(user, p, rates, portfolio, paper) for p in rows], "max": plans.PLANS_MAX[info["plan"]]}
 
 
 def _doc(body: PlanIn) -> dict:
     return {"goal_name": body.goal_name.strip(), "target_inr": body.target_inr, "lump_sum_inr": body.lump_sum_inr,
             "monthly_inr": body.monthly_inr, "years": body.years, "risk": body.risk,
-            "allocation": [{"symbol": s, "pct": pct} for s, pct in ALLOCATIONS[body.risk]]}
+            "allocation": allocation_for(body.risk), "split_v": SPLIT_VERSION}
 
 
 @router.post("/plan")

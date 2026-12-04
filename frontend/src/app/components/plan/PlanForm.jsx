@@ -8,9 +8,9 @@ export const RISKS = [
   { value: "aggressive", label: "Aggressive" },
 ];
 const RISK_NOTE = {
-  safe: "Mostly Bitcoin, some Ethereum and a cash buffer.",
-  moderate: "Bitcoin and Ethereum, with a little Solana and XRP.",
-  aggressive: "More Solana and XRP. Bigger swings both ways.",
+  safe: "Every plan is 50% coins, 35% DeFi and income, 10% trading, 5% meme. Safe: the coin half is mostly Bitcoin.",
+  moderate: "Every plan is 50% coins, 35% DeFi and income, 10% trading, 5% meme. Moderate: the coin half is Bitcoin, Ethereum and some Solana.",
+  aggressive: "Every plan is 50% coins, 35% DeFi and income, 10% trading, 5% meme. Aggressive: more Solana in the coin half. Bigger swings.",
 };
 const EMPTY = { goal_name: "", target_inr: 1000000, lump_sum_inr: 0, monthly_inr: 5000, years: 5, risk: "moderate" };
 

@@ -12,11 +12,12 @@ PLAN = {"goal_name": "Kids' education", "target_inr": 2_500_000, "lump_sum_inr":
 def test_plan_scenarios_and_limits(client):
     qa_login(client, plan="lite")
     p = client.post("/api/plan", json=PLAN).json()
-    assert [a["symbol"] for a in p["allocation"]] == ["BTC", "ETH", "SOL", "XRP"]
+    assert [a["symbol"] for a in p["allocation"]] == ["BTC", "ETH", "SOL"]          # the 50% base (4 Dec)
+    assert [(x["key"], x["pct"]) for x in p["parts"]] == [("base", 50), ("income", 35), ("trading", 10), ("meme", 5)]
     assert p["invested_total_inr"] == 50000 + 5000 * 60
     sc = {s["key"]: s for s in p["scenarios"]}
-    # bad case loses money (default −15% a year for Bitcoin, scaled by the moderate mix 1.15×)
-    assert sc["bad"]["annual_pct"] == -17.2 and sc["bad"]["end_value_inr"] < 350000
+    # bad case loses money (default −15% a year for Bitcoin, scaled by the moderate base mix 1.16×)
+    assert sc["bad"]["annual_pct"] == -17.4 and sc["bad"]["end_value_inr"] < 350000
     assert sc["good"]["end_value_inr"] > sc["average"]["end_value_inr"] > 350000
     assert len(p["yearly"]) == 5
     r = client.post("/api/plan", json=PLAN)
@@ -28,7 +29,7 @@ def test_paper_start_trade_and_free_lock(client):
     qa_login(client, plan="free")
     p = client.post("/api/plan", json=PLAN).json()
     paper = client.post("/api/paper/start", json={"plan_id": p["id"]}).json()
-    assert round(paper["value_inr"]) in range(99_000, 101_000) and len(paper["positions"]) == 4 and not paper["can_trade"]
+    assert round(paper["value_inr"]) in range(99_000, 101_000) and len(paper["positions"]) == 3 and not paper["can_trade"]
     r = client.post("/api/paper/trade", json={"symbol": "BTC", "side": "sell", "amount_inr": 1000})
     assert r.status_code == 403
     plans_ = client.get("/api/plan").json()["plans"]
@@ -40,9 +41,9 @@ def test_paper_trades_lite(client, mdb):
     p = client.post("/api/plan", json={**PLAN, "risk": "safe"}).json()
     client.post("/api/paper/start", json={"plan_id": p["id"]})
     before = client.get("/api/paper").json()
-    assert before["cash_inr"] == 19000.0                 # ₹10,000 kept back + the USDT share of ₹90,000
+    assert before["cash_inr"] == 55000.0                 # ₹10,000 kept back + the non-coin half of ₹90,000 (4 Dec)
     after = client.post("/api/paper/trade", json={"symbol": "SOL", "side": "buy", "amount_inr": 5000}).json()
-    assert any(x["symbol"] == "SOL" for x in after["positions"]) and after["cash_inr"] == 14000.0
+    assert any(x["symbol"] == "SOL" for x in after["positions"]) and after["cash_inr"] == 50000.0
     sold = client.post("/api/paper/trade", json={"symbol": "SOL", "side": "sell", "amount_inr": 100000}).json()
     assert not any(x["symbol"] == "SOL" for x in sold["positions"])
     assert client.post("/api/paper/trade", json={"symbol": "FAKECOIN", "side": "buy", "amount_inr": 10}).status_code == 400
@@ -98,3 +99,15 @@ def test_reverify_job(client, mdb):
     client.post("/api/autopilot/link", json={"venue": "binance", "api_key": "goodkey1234", "api_secret": "secret12345"})
     from features.autopilot import job_reverify
     assert run(job_reverify(Ctx(mdb, utcnow())))["verified"] == 1
+
+
+def test_old_plans_get_the_four_part_split_when_opened(client, mdb):
+    from conftest import run
+    qa_login(client)
+    p = client.post("/api/plan", json={"goal_name": "Old", "target_inr": 500_000, "lump_sum_inr": 0, "monthly_inr": 10_000,
+                                       "years": 5, "risk": "moderate"}).json()
+    run(mdb.crypto_plans.update_one({"_id": p["id"]}, {"$set": {"allocation": [{"symbol": "BTC", "pct": 50}, {"symbol": "ETH", "pct": 30},
+        {"symbol": "SOL", "pct": 10}, {"symbol": "XRP", "pct": 10}]}, "$unset": {"split_v": ""}}))
+    got = client.get("/api/plan").json()["plans"][0]
+    assert [a["symbol"] for a in got["allocation"]] == ["BTC", "ETH", "SOL"] and len(got["parts"]) == 4
+    assert run(mdb.crypto_plans.find_one({"_id": p["id"]}))["split_v"] == 2
