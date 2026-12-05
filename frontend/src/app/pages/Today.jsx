@@ -58,7 +58,7 @@ function CrashNotice({ crash }) {
 function GoalGroup({ goal, plan }) {
   const g = goal || (plan ? {
     name: plan.goal_name, target_inr: plan.target_inr, value_inr: plan.goal_progress?.value_inr,
-    pct: plan.goal_progress?.pct, source: plan.goal_progress?.source,
+    pct: plan.goal_progress?.pct, source: plan.goal_progress?.source, practice: plan.practice,
   } : null);
   if (!g) {
     return (
@@ -69,6 +69,23 @@ function GoalGroup({ goal, plan }) {
     );
   }
   const p = Math.max(0, Math.min(100, Number(g.pct) || 0));
+  // Only a linked exchange counts towards the goal; practice money is shown on its own line (5 Dec).
+  if (g.source !== "portfolio") {
+    const pr = g.practice;
+    return (
+      <Group title="Your goal" className="lg:col-span-7" testid="goal-card" action={<Link to="/app/plan" className={linkCls}>Open plan</Link>}>
+        <p className="text-[16px] text-bz-muted mt-1">{g.name || "My goal"}</p>
+        <p className="mt-3 font-bzdisplay text-[39px] font-bold leading-none tabular">{inr(g.target_inr)}</p>
+        {pr ? (
+          <p className="text-[15px] mt-4" data-testid="goal-practice">Practice money: <b className="tabular">{inr(pr.value_inr)}</b>
+            {pr.pnl_pct != null && <span className={`tabular ${pr.pnl_pct < 0 ? "text-bz-miss" : "text-bz-accent"}`}> ({pr.pnl_pct > 0 ? "+" : pr.pnl_pct < 0 ? "−" : ""}{Math.abs(Number(pr.pnl_pct)).toFixed(1)}% since you started)</span>}</p>
+        ) : null}
+        <p className="text-[13px] text-bz-muted mt-auto pt-3 max-w-[60ch]">
+          {pr ? "Practice money doesn't count towards your goal. Link an exchange to track real progress." : "Start Paper Money to practise, or link an exchange to track real progress."}
+        </p>
+      </Group>
+    );
+  }
   return (
     <Group title="Your goal" className="lg:col-span-7" testid="goal-card" action={<Link to="/app/plan" className={linkCls}>Open plan</Link>}>
       <p className="text-[16px] text-bz-muted mt-1">{g.name || "My goal"}</p>
@@ -81,7 +98,7 @@ function GoalGroup({ goal, plan }) {
       </div>
       <p className="text-[14px] mt-2"><b className="tabular">{p.toFixed(0)}%</b> <span className="text-bz-muted">of the way there.</span></p>
       <p className="text-[13px] text-bz-muted mt-auto pt-3 max-w-[60ch]">
-        {g.source === "portfolio" ? "Counted from your linked exchange." : g.source === "paper" ? "Practice only: this is your Paper Money, not real money. Link an exchange to track the real thing." : "Start Paper Money or link an exchange to track it."}
+        Counted from your linked exchange.
       </p>
     </Group>
   );

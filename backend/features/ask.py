@@ -272,7 +272,7 @@ async def goal_for(user: dict) -> Optional[dict]:
     s = await shape(user, p, rates, portfolio, paper)
     gp = s["goal_progress"]
     return {"name": p["goal_name"], "target_inr": p["target_inr"], "value_inr": gp["value_inr"], "pct": gp["pct"],
-            "source": gp["source"]}
+            "source": gp["source"], "practice": s.get("practice")}
 
 
 @router.get("/coach")

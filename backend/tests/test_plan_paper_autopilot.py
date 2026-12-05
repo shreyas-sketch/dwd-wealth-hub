@@ -38,7 +38,9 @@ def test_paper_start_trade_and_free_lock(client):
     r = client.post("/api/paper/trade", json={"symbol": "BTC", "side": "sell", "amount_inr": 1000})
     assert r.status_code == 403
     plans_ = client.get("/api/plan").json()["plans"]
-    assert plans_[0]["goal_progress"]["source"] == "paper" and plans_[0]["paper_started"]
+    # Practice money is shown on its own and never counts towards the goal (5 Dec: a ₹1 lakh goal showed 99% on day one)
+    assert plans_[0]["goal_progress"] == {"value_inr": 0.0, "pct": 0.0, "source": "none"} and plans_[0]["paper_started"]
+    assert round(plans_[0]["practice"]["value_inr"]) in range(99_000, 100_000) and plans_[0]["practice"]["start_inr"] == 100_000
 
 
 def test_paper_trades_lite(client, mdb):
