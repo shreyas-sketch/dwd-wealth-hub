@@ -113,6 +113,17 @@ _MEDIUM = re.compile(r"\b(wallet|testnet|devnet|network fees?|gas|bridge|swap|fa
 _NOT = re.compile(r"\b(no|without|never|not|don'?t|doesn'?t)\s+(\w+\s+){0,3}?(deposit\w*|stak\w*|buy\w*|purchas\w*|wallet)\b", re.I)
 
 
+# Costs that mean real money, even if small: Safe plans never see these.
+_PAID = re.compile(r"\b(fees?|gas|deposit\w*|buy\w*|purchas\w*|stak\w*|trad(e|es|ing)|volume|usdt|usdc|inr|rs)\b|[$₹]", re.I)
+
+
+def no_money(a: dict) -> bool:
+    """A wallet airdrop that never costs money (a testnet with free test tokens): the cost line starts "Free" and names
+    no fee, gas, deposit, purchase, stake or trade. Safe plans see these after the no-wallet ones (user, 5 Dec)."""
+    cost = (a.get("cost") or "").strip()
+    return risk_of(a) == "medium" and cost.lower().startswith("free") and not _PAID.search(cost)
+
+
 def risk_of(a: dict) -> str:
     """The team's setting, or read from what taking part needs: money in → high, a wallet → medium, else low."""
     if a.get("risk") in ("low", "medium", "high"):
@@ -144,7 +155,7 @@ async def member_risk(uid: str) -> Optional[dict]:
 def public(a: dict, done: Optional[list] = None) -> dict:
     return {"id": a["_id"], "name": a["name"], "coin": a.get("coin"), "chain": a.get("chain"), "status": a.get("status", "live"),
             "reward": a.get("reward"), "cost": a.get("cost"), "deadline": a.get("deadline"), "link": a.get("link"),
-            "risk": risk_of(a), "risk_set": a.get("risk") if a.get("risk") in ("low", "medium", "high") else None,
+            "risk": risk_of(a), "no_money": no_money(a), "risk_set": a.get("risk") if a.get("risk") in ("low", "medium", "high") else None,
             "description": a.get("description"), "steps": a.get("steps") or [],
             "xray": a.get("xray"), "link_verified": bool(a.get("link_verified")), "source": a.get("source") or "admin",
             **({"done_steps": [i for i in done if i in {st["id"] for st in a.get("steps") or []}]} if done is not None else {}),
@@ -166,7 +177,8 @@ async def listing(user: dict = Depends(user_dep())):
     me = await member_risk(uid)
     fits = set(me["levels"]) if me else {"low", "medium", "high"}
     rank = {"low": 0, "medium": 1, "high": 2}
-    items = [{**public(a, prog.get(a["_id"], [])), "fits": risk_of(a) in fits} for a in rows]
+    safe = bool(me and me["risk"] == "safe")
+    items = [{**public(a, prog.get(a["_id"], [])), "fits": risk_of(a) in fits or (safe and no_money(a))} for a in rows]
     # Live and matched first; within that, an Aggressive plan sees the bigger opportunities first, a Safe one the
     # free ones; then the soonest last day.
     flip = -1 if me and me["risk"] == "aggressive" else 1
