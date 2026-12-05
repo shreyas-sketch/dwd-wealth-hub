@@ -40,7 +40,7 @@ LEGIT_DOMAINS = {"kucoin.com", "binance.com", "coindcx.com", "wazirx.com", "mudr
                  "phantom.app", "metamask.io", "coingecko.com", "coinmarketcap.com", "delta.exchange",
                  "etherscan.io", "solscan.io", "bscscan.com", "jup.ag", "raydium.io", "uniswap.org",
                  "zebpay.com", "giottus.com", "bitbns.com", "okx.com", "bybit.com", "tradingview.com",
-                 "opensea.io", "pancakeswap.finance", "trustwallet.com"}
+                 "opensea.io", "pancakeswap.finance", "trustwallet.com", "magiceden.io"}
 # Price and explorer sites that list every coin, scams included: a link to one isn't "a crypto site we don't know",
 # but it doesn't vouch for the coin either, so it gets no green flag (Day 2 QA, 4 Dec: a dexscreener link in a tip
 # was called "Not a crypto site we know").
@@ -48,11 +48,14 @@ DATA_SITES = {"dexscreener.com", "dextools.io", "birdeye.so", "geckoterminal.com
               "basescan.org", "arbiscan.io", "polygonscan.com", "tronscan.org", "solana.fm", "explorer.solana.com",
               "coinglass.com", "debank.com"}
 BRANDS = {"kucoin", "binance", "coindcx", "wazirx", "mudrex", "coinbase", "phantom", "metamask", "trustwallet",
-          "zebpay", "okx", "bybit", "uniswap", "pancakeswap", "opensea"}
+          "zebpay", "okx", "bybit", "uniswap", "pancakeswap", "opensea", "jupiter", "magiceden"}
 BRAND_NAMES = {"kucoin": "KuCoin", "binance": "Binance", "coindcx": "CoinDCX", "wazirx": "WazirX", "mudrex": "Mudrex",
                "coinbase": "Coinbase", "phantom": "Phantom", "metamask": "MetaMask", "trustwallet": "Trust Wallet",
                "zebpay": "ZebPay", "okx": "OKX", "bybit": "Bybit", "uniswap": "Uniswap", "pancakeswap": "PancakeSwap",
-               "opensea": "OpenSea"}
+               "opensea": "OpenSea", "jupiter": "Jupiter (jup.ag)", "magiceden": "Magic Eden"}
+# Short names a fake site uses as a whole part of its address ("jup-airdrop-claim.com"). Whole parts only: too short
+# to search inside words. Day 2 (5 Dec) shows Deepak's own Jupiter airdrop, so fake Jupiter claim sites will follow.
+BRAND_ALIASES = {"jup": "jupiter"}
 _LOOK = str.maketrans({"0": "o", "1": "l", "3": "e", "5": "s", "7": "t", "!": "i", "|": "l"})
 
 
@@ -90,7 +93,8 @@ def lookalike_brand(host: str) -> Optional[str]:
 
 
 COMMON_WORDS = {"finance", "balance", "advance", "romance", "nuance", "insurance", "binary", "kitchen", "okay",
-                "metal", "meta", "trust", "coins", "phantom", "ledger", "bitcoin", "crypto", "exchange", "market"}
+                "metal", "meta", "trust", "coins", "phantom", "ledger", "bitcoin", "crypto", "exchange", "market",
+                "jupyter"}
 ODD_TLDS = {"xyz", "top", "click", "live", "site", "online", "shop", "icu", "buzz", "cc", "vip", "club", "work",
             "loan", "win", "bid", "rest", "gq", "tk", "ml", "cf"}
 SHORTENERS = {"bit.ly", "tinyurl.com", "t.co", "goo.gl", "cutt.ly", "rb.gy", "is.gd", "t.me", "wa.me", "chat.whatsapp.com"}
@@ -98,7 +102,7 @@ LINK_WORDS = ("airdrop", "claim", "giveaway", "double", "bonus", "reward", "conn
               "verify", "validate", "support", "recover", "unlock", "kyc", "free-crypto", "doubler", "profit",
               "earn", "mining", "payout", "withdraw", "wallet-sync", "presale", "restore", "seed-phrase", "rectify")
 # Bump when the X-Ray rules change, so saved results (the radar) are checked again under the new rules.
-XRAY_RULES_VERSION = 7
+XRAY_RULES_VERSION = 8
 
 URL_RE = re.compile(r"(https?://[^\s]+|(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)+(?:/[^\s]*)?)", re.I)
 EVM_RE = re.compile(r"^0x[a-fA-F0-9]{40}$")
@@ -179,6 +183,9 @@ def is_meme(c: dict) -> bool:
 
 
 UNKNOWN_SITE = "Not a crypto site we know"
+DATA_SITE = "This site lists every coin, scams included"
+DATA_SITE_DETAIL = ("Anyone can launch a token and it shows up here within minutes. Being on this site says nothing "
+                    "about the coin. Paste the coin's contract address, or a link to its own page, to check the coin.")
 TEAM_CONTROLS = "The team controls the token's code"
 NOT_FOUND = "Not found on major price trackers"
 NOT_RANKED = "Not ranked by market size"
@@ -199,6 +206,9 @@ def copied_brand(host: str) -> Optional[str]:
     for label in host.lower().split("."):
         tokens.append(label.replace("-", ""))
         tokens.extend(p for p in label.split("-") if p)
+    for t in tokens:
+        if t in BRAND_ALIASES:
+            return BRAND_ALIASES[t]
     for b in sorted(BRANDS, key=lambda x: (-len(x), x)):     # longest first, same answer every run
         for t in tokens:
             if t == b or t.startswith(b) or t.endswith(b):
@@ -229,7 +239,9 @@ def link_flags(url: str) -> tuple[list[dict], list[str]]:
     if legit:
         green.append(f"Official domain ({root})")
     elif data_site:
-        pass
+        # A coin-list page with a token in it gets the token's scan in run_xray instead (Day 2 QA, 5 Dec: a pump.fun
+        # or dexscreener link on its own was "Looks safe 15, this looks like an official site").
+        red.append(_flag(DATA_SITE, DATA_SITE_DETAIL, "low"))
     else:
         copied = copied_brand(host)
         if copied:
@@ -258,6 +270,32 @@ def link_flags(url: str) -> tuple[list[dict], list[str]]:
 
 
 SEND_FIRST = "Asks you to send money or crypto first"
+PAY_TO_RECEIVE = "Asks you to pay to get your tokens"
+# Day 2 slide 22, rule 1: "If someone asks for money to release your free tokens, it is a scam." Fake airdrop
+# messages ask for "0.05 SOL gas to release tokens" or "a fee to unlock your reward" (Day 2 QA, 5 Dec: risky 50).
+_PAY_TO_RECEIVE = re.compile(
+    # a fee or gas to release / unlock / activate (one sentence)
+    r"\b(fee|fees|gas|tax|charge|charges)\b[^.!?\n]{0,40}\b(release|unlock|activate)"
+    # paying or sending to release / unlock / activate (either order, one sentence)
+    r"|\b(pay|send|deposit|transfer)\b[^.!?\n]{0,60}\b(to|for|and)\s+(release|unlock|activate)\b"
+    r"|\b(release|unlock|activate)\b[^.!?\n]{0,40}\b(pay|send|deposit|transfer)\b"
+    # a fee or gas to receive or claim the airdrop, tokens or reward
+    r"|\b(fee|fees|gas)\b[^.!?\n]{0,40}\b(receive|claim|get)\s+(your |the |free )?(tokens?|rewards?|airdrops?|coins?)\b"
+    # Hinglish: "fee pay karo aur tokens receive karo"
+    r"|\b(fee|gas|charge)\b[^.!?\n]{0,25}\b(pay|bhejo|jama)\b[^.!?\n]{0,40}\b(receive|milenge|milega|release|unlock|claim)")
+_CONNECT_WALLET = re.compile(r"connect (your |ur |the )?wallet|wallet ?connect|(sync|validate|verify|link) (your |ur )?wallet")
+CONNECT_ON_CLAIM = "Asks you to connect your wallet on a claim site"
+CLAIM_WORDS = ("airdrop", "claim", "giveaway", "reward", "bonus", "free-crypto", "unlock", "validate", "verify",
+               "wallet-sync", "restore", "rectify", "connect-wallet", "walletconnect", "drop")
+
+
+def _claim_link(url: str) -> bool:
+    """A link to a claim-style page ("jup-airdrop-claim.com", "x.io/claim") on a site that isn't an official one."""
+    p = urlparse(url if "://" in url else "https://" + url)
+    host = (p.hostname or "").lower().rstrip(".")
+    if not host or any(host == d or host.endswith("." + d) for d in LEGIT_DOMAINS):
+        return False
+    return any(w in (host + (p.path or "")).lower() for w in CLAIM_WORDS)
 RETURN_PROMISES = {"Promises guaranteed returns", "Promises a fixed % every day/week/month", "Promises to multiply your money"}
 
 
@@ -278,6 +316,13 @@ def message_flags(text: str) -> tuple[list[dict], list[str]]:
             red.extend(r)
     # "Send us crypto and we'll double it" is the classic giveaway scam: asking for money first together with a
     # promised return is decisive on its own (QA 10 Nov: "send 0.1 BTC to double it" was only risky 45).
+    if _PAY_TO_RECEIVE.search(t):
+        red.append(_flag(PAY_TO_RECEIVE, "A real airdrop never asks you to pay to release, unlock or receive your "
+                         "tokens. Asking for a 'gas fee' or 'release fee' first is the most common airdrop scam.",
+                         "high", decisive=True))
+    if _CONNECT_WALLET.search(t) and any(_claim_link(m) for m in URL_RE.findall(text)):
+        red.append(_flag(CONNECT_ON_CLAIM, "Connecting your wallet to a fake claim page lets it take your coins. Open "
+                         "an airdrop only from the project's official site.", "high", decisive=True))
     titles = {f["title"] for f in red}
     if SEND_FIRST in titles and titles & RETURN_PROMISES:
         for f in red:
@@ -556,8 +601,8 @@ def score_of(red: list[dict], green: list[str], rank: Optional[int] = None,
         s = max(s, 30)                     # a coin under 3 months old is never shown as "safe"
     if any(f["title"] == "Meme coin" for f in red):
         s = max(s, 35)                     # a meme coin is never "Looks safe", even in the top 10 (QA 10 Nov: Pepe)
-    if any(f["title"] == UNKNOWN_SITE for f in red):
-        s = max(s, 30)                     # a site we don't know is never "Looks safe" (QA 10 Nov)
+    if any(f["title"] in (UNKNOWN_SITE, DATA_SITE) for f in red):
+        s = max(s, 30)                     # a site we don't know is never "Looks safe" (QA 10 Nov), nor a coin list (5 Dec)
     if any(f["title"] in UNIDENTIFIED for f in red):
         s = max(s, 30)                     # a token we can't tie to a ranked coin is never "Looks safe" (4 Dec)
     if any(f["title"] == NOT_ON_EXCHANGES or f["title"].startswith(("Small coin", "Very small")) for f in red):
@@ -578,6 +623,16 @@ def _fake_headline(kind: str, label: str, red: list[dict], coin: Optional[dict])
         head = {"safe": f"{name} is an established coin — still volatile, but not a scam signal.",
                 "risky": f"{name} carries real risk: {red[0]['title'].lower() if red else 'small and volatile'}.",
                 "likely_scam": f"Stay away: {red[0]['title'].lower() if red else 'too many warning signs'}."}[label]
+    elif kind == "link" and coin:
+        head = {"safe": f"{name} looks established, but the link is only a price page. Check the coin, not the site.",
+                "risky": f"Careful: {red[0]['title'].lower() if red else 'this token carries real risk'}.",
+                "unknown": "We couldn't check this token. Don't buy it until you can.",
+                "likely_scam": f"Stay away: {red[0]['title'].lower() if red else 'too many warning signs'}."}[label]
+    elif kind == "link" and any(f["title"] == DATA_SITE for f in red):
+        head = {"unknown": "This page lists coins, scams included. Check the coin itself, not the site.",
+                "safe": "This page lists coins, scams included. Check the coin itself, not the site.",
+                "risky": "Be careful with this link — check the address letter by letter.",
+                "likely_scam": "Don't open this link or connect a wallet to it."}[label]
     elif kind == "link":
         unknown = any(f["title"] == UNKNOWN_SITE for f in red) and not any(f["severity"] != "low" for f in red)
         head = {"unknown": "We don't know this site. Don't log in, pay or connect a wallet until you've checked who runs it.",
@@ -695,17 +750,63 @@ _TOKEN_PAGE = re.compile(r"(?:pump\.fun/(?:coin/)?|solscan\.io/token/|birdeye\.s
                          re.I)
 
 
+# Pages whose address is a trading pair: the token is looked up with dexscreener's free API (pair_token). Solana pair
+# addresses appear in lower case in dexscreener links, so any letters are accepted.
+_PAIR_PAGE = re.compile(r"dexscreener\.com/([a-z0-9-]+)/(0x[a-fA-F0-9]{40}|[A-Za-z0-9]{32,44})(?![A-Za-z0-9])", re.I)
+
+
 def token_in_message(text: str) -> Optional[str]:
     urls = " ".join(URL_RE.findall(text))
     page = _TOKEN_PAGE.search(urls)
     if page and not re.search(r"0x[a-fA-F0-9]{40}", text):
         return page.group(1)
+    pairs = {m.group(2).lower() for m in _PAIR_PAGE.finditer(urls)}
     for m in _CONTRACT_IN_TEXT.finditer(text):
         tok = m.group(1)
+        if tok.lower() in pairs:           # a pair contract is not the token: scanning it would describe the pool
+            continue
         if tok.startswith("0x") or (any(ch.isdigit() for ch in tok) and not tok.isalpha() and tok not in urls):
             return tok
     m = _CASHTAG.search(text)
     return m.group(1).upper() if m else None
+
+
+async def pair_token(text: str) -> Optional[str]:
+    """The token a dexscreener link is about. Its address is a trading pair (or sometimes the token itself), so ask
+    dexscreener's public API which token it trades. None when there's no such link, in fake mode, or on any error."""
+    m = _PAIR_PAGE.search(" ".join(URL_RE.findall(text)))
+    if not m or vendor_mode("market") != "live":
+        return None
+    chain, addr = m.group(1).lower(), m.group(2)
+    try:
+        async with httpx.AsyncClient(timeout=6) as c:
+            r = await c.get(f"https://api.dexscreener.com/latest/dex/pairs/{chain}/{addr}")
+            pairs = (r.json() or {}).get("pairs") or []
+            if pairs:
+                return (pairs[0].get("baseToken") or {}).get("address") or None
+            r = await c.get(f"https://api.dexscreener.com/tokens/v1/{chain}/{addr}")
+            rows = r.json() if r.status_code == 200 else []
+            for row in rows if isinstance(rows, list) else []:
+                for side in ("baseToken", "quoteToken"):
+                    a = (row.get(side) or {}).get("address") or ""
+                    if a.lower() == addr.lower():
+                        return a
+    except Exception:  # noqa: BLE001 — a lookup failure only means the link is judged on its own
+        return None
+    return None
+
+
+async def _scan_token(token: str, red: list[dict], green: list[str]) -> tuple[list[dict], list[str], Optional[dict]]:
+    """Add a token's coin X-Ray (who made it, who holds it, can you sell) to a tip's or a link's own flags."""
+    try:
+        r2, g2, coin = await coin_flags(token)
+    except HTTPException:                  # price data busy: still judge the message or link itself
+        r2, g2, coin = [], [], None
+    for f in r2:
+        f["about"] = "token"
+    red = red + r2
+    green = [g for g in green if g != "No common scam lines found"] + g2 if red else green + g2
+    return red, green, coin
 
 
 # Words around a coin in a beginner's question: "Is Bitcoin safe?", "XRP kaisa hai", "bitcoin le lu kya",
@@ -744,27 +845,21 @@ async def run_xray(query: str) -> dict:
         about = await coin_in_question(q)
         if about:                          # a question about one coin gets that coin's X-Ray
             kind, q = "coin", about
-    if kind == "link":
-        red, green = link_flags(q)
-    elif kind == "message":
-        red, green = message_flags(q)
-        token = token_in_message(q)
-        if token:                          # Day 2 demo: the tip's token gets the same scan as a coin X-Ray
-            try:
-                r2, g2, coin = await coin_flags(token)
-            except HTTPException:          # price data busy: still judge the message itself
-                r2, g2, coin = [], [], None
-            for f in r2:
-                f["about"] = "token"
-            red += r2
-            green = [g for g in green if g != "No common scam lines found"] + g2 if red else green + g2
+    if kind in ("link", "message"):
+        red, green = link_flags(q) if kind == "link" else message_flags(q)
+        # Day 2 demo (slide 15): the tip's or link's token gets the same scan as a coin X-Ray. A token page such as
+        # pump.fun/coin/<mint> or dexscreener.com/<chain>/<pair> is about that token, not about the site.
+        token = token_in_message(q) or await pair_token(q)
+        if token:
+            red = [f for f in red if f["title"] not in (DATA_SITE, f"Link: {DATA_SITE}")]
+            red, green, coin = await _scan_token(token, red, green)
     else:
         red, green, coin = await coin_flags(q)
     # A message that names Bitcoin is still judged on the message: only a plain coin check gets the top-10 cap.
     # (an established coin named in a scammy message is still judged on the message)
     score, label = score_of(red, green, (coin or {}).get("rank") if kind == "coin" else None,
                             bool((coin or {}).get("established")) and kind == "coin")
-    if kind == "link" and red and all(f["title"] == UNKNOWN_SITE for f in red):
+    if kind == "link" and red and all(f["title"] in (UNKNOWN_SITE, DATA_SITE) for f in red):
         label = "unknown"                  # nothing wrong found, but not a site we know: "Unknown site", not "Risky"
     red.sort(key=lambda f: {"high": 0, "medium": 1, "low": 2}[f["severity"]])
     sys = ("You explain crypto risk to Indian beginners in plain, calm English. One short sentence for `headline` "
