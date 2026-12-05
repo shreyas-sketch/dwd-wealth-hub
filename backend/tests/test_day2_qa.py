@@ -300,3 +300,84 @@ def test_airdrops_follow_the_plan_paper_money_uses(client):
     assert client.get("/api/airdrops").json()["plan_risk"]["risk"] == "aggressive"
     client.post("/api/paper/start", json={"plan_id": safe["id"]})
     assert client.get("/api/airdrops").json()["plan_risk"]["risk"] == "safe"
+
+
+# ---------------------------------------------------------------- 5 Dec live test on prod ----
+def test_rupee_rate_tries_the_next_source_when_one_fails(monkeypatch):
+    from crypto import fx
+
+    class R:
+        def __init__(self, d):
+            self._d = d
+
+        def json(self):
+            return self._d
+
+    class C:
+        def __init__(self, *a, **k):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *a):
+            return False
+
+        async def get(self, url, params=None):
+            if "twelvedata" in url:
+                return R({"code": 429, "message": "out of credits"})          # no "price": used to stop here
+            if "coingecko" in url:
+                raise RuntimeError("rate limited")
+            return R({"rates": {"INR": 92.9}})
+    monkeypatch.setenv("TWELVE_DATA_API_KEY", "k")
+    monkeypatch.setattr(fx.httpx, "AsyncClient", C)
+    assert run(fx._fetch()) == (92.9, "er_api")
+
+
+def test_bitcoin_comparison_starts_from_a_rebalance(client, mdb):
+    from datetime import timedelta
+    from growth.clock import utcnow
+    qa_login(client)
+    p = client.post("/api/plan", json={**PLAN, "risk": "moderate"}).json()
+    client.post("/api/paper/start", json={"plan_id": p["id"]})
+    doc = run(mdb.paper.find_one({"plan_id": p["id"]}))
+    # an account from November, worth ₹64,000 now, with no comparison yet
+    run(mdb.paper.update_one({"_id": doc["_id"]}, {"$set": {"started_at": utcnow() - timedelta(days=25)},
+                                                    "$unset": {"bench": ""}}))
+    assert client.get("/api/paper").json()["bench"] is None
+    run(mdb.paper.update_one({"_id": doc["_id"]}, {"$set": {"bench": {"btc_inr": 1.0}}}))   # early-5-Dec shape
+    assert client.get("/api/paper").json()["bench"] is None                                 # not compared with ₹1 lakh
+    after = client.post("/api/paper/rebalance").json()
+    b = after["bench"]
+    assert b and abs(b["base_inr"] - after["value_inr"]) < after["value_inr"] * 0.003 and abs(b["ahead_inr"]) < 300
+
+
+def test_trades_sent_at_the_same_moment_are_all_kept(client, mdb, monkeypatch):
+    """5 Dec live test: 6 trades at once were all answered 200 but only 2 were kept (each wrote back the account it
+    had read). Simulate the clash: another write lands between our read and our write."""
+    from features import paper
+    qa_login(client)
+    p = client.post("/api/plan", json={**PLAN, "risk": "aggressive"}).json()
+    client.post("/api/paper/start", json={"plan_id": p["id"]})
+    doc = run(mdb.paper.find_one({"plan_id": p["id"]}))
+    real_save, hits = paper._save, {"n": 0}
+
+    async def racing_save(d, **kw):
+        if hits["n"] == 0:                                   # someone else's trade wins the race once
+            hits["n"] += 1
+            other = await mdb.paper.find_one({"_id": d["_id"]})
+            other["cash_inr"] -= 1000
+            other["trades"].append({"id": "OTHER", "side": "buy", "symbol": "ETH", "qty": 0.0, "inr": 999.0,
+                                    "price_inr": 1.0, "note": "manual", "fee_inr": 1.0, "at": other["started_at"]})
+            other["rev"] = int(other.get("rev") or 0) + 1
+            await mdb.paper.replace_one({"_id": d["_id"]}, other)
+        return await real_save(d, **kw)
+    monkeypatch.setattr(paper, "_save", racing_save)
+    cash0 = doc["cash_inr"]
+    r = client.post("/api/paper/trade", json={"symbol": "SOL", "side": "buy", "amount_inr": 2000})
+    assert r.status_code == 200
+    got = run(mdb.paper.find_one({"_id": doc["_id"]}))
+    assert abs(got["cash_inr"] - (cash0 - 1000 - 2000)) < 0.01                 # both kept
+    assert any(t["id"] == "OTHER" for t in got["trades"]) and got["trades"][-1]["symbol"] == "SOL"
+    s = client.post("/api/paper/trade", json={"symbol": "SOL", "side": "sell", "amount_inr": 500})
+    assert s.status_code == 200 and run(mdb.paper.find_one({"_id": doc["_id"]}))["rev"] >= 3

@@ -196,7 +196,7 @@ function HistoryChart({ history, ticks, start }) {
         <LineChart data={rows} margin={{ top: 8, right: 12, bottom: 0, left: 4 }}>
           <CartesianGrid stroke={C.line} vertical={false} />
           <XAxis dataKey="date" tick={AXIS_TICK} tickLine={false} axisLine={false} minTickGap={36} tickFormatter={fmt} />
-          <YAxis domain={["auto", "auto"]} tick={AXIS_TICK} tickLine={false} axisLine={false} width={64} tickFormatter={(v) => (Math.abs(v) >= 1e5 ? `₹${(v / 1e5).toFixed(3)} L` : `₹${Math.round(v / 1000)}K`)} />
+          <YAxis domain={["auto", "auto"]} tick={AXIS_TICK} tickLine={false} axisLine={false} width={64} tickFormatter={(v) => (Math.abs(v) >= 1e5 ? `₹${Number((v / 1e5).toFixed(2))} L` : `₹${Math.round(v / 1000)}K`)} />
           <Tooltip {...TOOLTIP} labelFormatter={fmt} formatter={(v) => [inr(v, 2), "Value"]} />
           <Line type="monotone" dataKey="value" stroke={up ? C.accent : C.miss} strokeWidth={2.5} dot={false} isAnimationActive={false} />
         </LineChart>
@@ -362,7 +362,10 @@ export default function PaperSection({ selectedPlan }) {
         </div>
         {b && (
           <div className="mt-3 rounded-bzbtn bg-bz-inset px-3.5 py-2.5 text-[14px]" data-testid="paper-bench">
-            If all {inr(p.start_inr)} had gone into Bitcoin alone: <b className="tabular">{inr(b.value_inr)}</b> (<Move v={b.pnl_pct} />).{" "}
+            {b.since && p.started_at && String(b.since).slice(0, 10) !== String(p.started_at).slice(0, 10)
+              ? <>If the {inr(b.base_inr)} you rebalanced on {sdate(b.since)} had gone into Bitcoin alone: </>
+              : <>If all {inr(b.base_inr || p.start_inr)} had gone into Bitcoin alone: </>}
+            <b className="tabular">{inr(b.value_inr)}</b> (<Move v={b.pnl_pct} />).{" "}
             Your plan is <b className={tone(b.ahead_inr)}>{Number(b.ahead_inr) >= 0 ? "ahead" : "behind"} by {inr(Math.abs(b.ahead_inr))}</b>.
           </div>
         )}
