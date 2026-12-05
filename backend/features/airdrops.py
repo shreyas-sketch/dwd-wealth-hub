@@ -7,6 +7,11 @@ airdrops {_id, name, coin, chain, status live|ended, reward, cost, deadline, lin
           hidden (pulled by the automatic checks; never shown to members), sources [urls], checked_at}
 Listings come from the team (Admin › Airdrops) and from the daily automatic finder (features/airdrop_auto.py).
 airdrop_progress {_id: "<uid>:<airdrop_id>", user_id, airdrop_id, done_steps: [step ids]}
+
+Matched to the member's risk level (Day 2, 5 Dec): every airdrop is low, medium or high risk (set by the team, or
+read from its cost and steps), and the member's crypto plan decides which come first: Safe gets the free ones with
+no wallet, Moderate adds the ones that need a wallet or network fees, Aggressive adds the ones where you put money
+in. The rest stay listed in a "riskier" section, so nobody loses an airdrop.
 """
 from __future__ import annotations
 
@@ -45,6 +50,9 @@ class AirdropIn(BaseModel):
     reward: Optional[str] = Field(None, max_length=120)
     # What taking part costs (workshop Day 2 slide 21: "tasks, cost and the last date"), e.g. "Only network fees, about $1"
     cost: Optional[str] = Field(None, max_length=120)
+    # low: free, no wallet (an exchange quiz) · medium: a wallet, a testnet or network fees · high: you put money in
+    # (a deposit, staking, buying a token). Empty: read from the cost and steps.
+    risk: Optional[str] = Field(None, pattern="^(low|medium|high)?$")
     deadline: Optional[str] = Field(None, max_length=10)          # YYYY-MM-DD (or empty)
 
     @field_validator("deadline")
@@ -98,9 +106,45 @@ def reconcile_steps(incoming: list[StepDef], old: list[dict]) -> list[dict]:
     return out
 
 
+RISK_FITS = {"safe": ("low",), "moderate": ("low", "medium"), "aggressive": ("low", "medium", "high")}
+RISK_NAME = {"safe": "Safe", "moderate": "Moderate", "aggressive": "Aggressive"}
+_HIGH = re.compile(r"\b(deposit\w*|stak(e|ed|ing)|lock(ed|ing)?\s+(up\s+)?(your\s+)?\w*\s*(tokens?|coins?|funds?)|buy(ing)?|purchas\w*|margin|futures|(trade|hold)\s+at\s+least)\b", re.I)
+_MEDIUM = re.compile(r"\b(wallet|testnet|devnet|network fees?|gas|bridge|swap|faucet|sign|on-?chain|metamask|phantom|rabby)\b", re.I)
+_NOT = re.compile(r"\b(no|without|never|not|don'?t|doesn'?t)\s+(\w+\s+){0,3}?(deposit\w*|stak\w*|buy\w*|purchas\w*|wallet)\b", re.I)
+
+
+def risk_of(a: dict) -> str:
+    """The team's setting, or read from what taking part needs: money in → high, a wallet → medium, else low."""
+    if a.get("risk") in ("low", "medium", "high"):
+        return a["risk"]
+    text = " ".join([a.get("cost") or "", a.get("description") or ""] + [st.get("text", "") for st in a.get("steps") or []])
+    text = _NOT.sub(" ", text)
+    if _HIGH.search(text):
+        return "high"
+    if _MEDIUM.search(text) or "fee" in (a.get("cost") or "").lower():
+        return "medium"
+    return "low"
+
+
+async def member_risk(uid: str) -> Optional[dict]:
+    """The risk level of the plan the member uses: the one Paper Money follows, else their latest plan."""
+    paper = await db().paper.find_one({"_id": uid}, {"plan_id": 1})
+    plan = None
+    if paper and paper.get("plan_id"):
+        plan = await db().crypto_plans.find_one({"_id": paper["plan_id"], "user_id": uid}, {"risk": 1, "goal_name": 1})
+    if not plan:
+        plan = await db().crypto_plans.find_one({"user_id": uid}, {"risk": 1, "goal_name": 1},
+                                                sort=[("updated_at", -1), ("created_at", -1)])
+    if not plan:
+        return None
+    risk = plan.get("risk") if plan.get("risk") in RISK_FITS else "moderate"
+    return {"risk": risk, "name": RISK_NAME[risk], "goal_name": plan.get("goal_name"), "levels": list(RISK_FITS[risk])}
+
+
 def public(a: dict, done: Optional[list] = None) -> dict:
     return {"id": a["_id"], "name": a["name"], "coin": a.get("coin"), "chain": a.get("chain"), "status": a.get("status", "live"),
             "reward": a.get("reward"), "cost": a.get("cost"), "deadline": a.get("deadline"), "link": a.get("link"),
+            "risk": risk_of(a), "risk_set": a.get("risk") if a.get("risk") in ("low", "medium", "high") else None,
             "description": a.get("description"), "steps": a.get("steps") or [],
             "xray": a.get("xray"), "link_verified": bool(a.get("link_verified")), "source": a.get("source") or "admin",
             **({"done_steps": [i for i in done if i in {st["id"] for st in a.get("steps") or []}]} if done is not None else {}),
@@ -119,8 +163,15 @@ async def listing(user: dict = Depends(user_dep())):
     for a in rows:
         if a.get("status", "live") == "live" and a.get("deadline") and str(a["deadline"])[:10] < today:
             a["status"] = "ended"
-    rows.sort(key=lambda a: (a.get("status", "live") != "live", a.get("deadline") or "9999"))
-    return {"items": [public(a, prog.get(a["_id"], [])) for a in rows]}
+    me = await member_risk(uid)
+    fits = set(me["levels"]) if me else {"low", "medium", "high"}
+    rank = {"low": 0, "medium": 1, "high": 2}
+    items = [{**public(a, prog.get(a["_id"], [])), "fits": risk_of(a) in fits} for a in rows]
+    # Live and matched first; within that, an Aggressive plan sees the bigger opportunities first, a Safe one the
+    # free ones; then the soonest last day.
+    flip = -1 if me and me["risk"] == "aggressive" else 1
+    items.sort(key=lambda x: (x["status"] != "live", not x["fits"], flip * rank[x["risk"]], x.get("deadline") or "9999"))
+    return {"items": items, "plan_risk": me}
 
 
 @router.post("/airdrops/{airdrop_id}/steps/{step_id}")

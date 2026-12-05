@@ -252,3 +252,51 @@ def test_trade_minimum_and_missing_small_coin_price(client, monkeypatch):
     d = client.post("/api/paper/start", json={"plan_id": p["id"]}).json()
     assert "PENGU" not in {x["symbol"] for x in d["positions"]}
     assert abs(d["cash_inr"] - (10_000 + 5_000 / 3)) < 1                              # its slice stays as cash
+
+
+# ---------------------------------------------------------------- airdrops matched to the plan's risk ----
+DROPS = [("Quiz drop", {"cost": "Free. Pass the quiz on KuCoin."}, "low"),
+         ("Testnet drop", {"cost": "Free (test tokens)", "steps": [{"text": "Connect your wallet on the testnet"}]}, "medium"),
+         ("Stake drop", {"cost": "Buy and stake at least 50 JUP"}, "high"),
+         ("Team says low", {"cost": "Deposit 1 USDT", "risk": "low"}, "low")]
+
+
+def _add_drops(client):
+    qa_login(client, role="admin")
+    for name, extra, _ in DROPS:
+        r = client.post("/api/admin/airdrops", json={"name": name, "status": "live", **extra})
+        assert r.status_code in (200, 201), r.text
+    by = {a["name"]: a for a in client.get("/api/admin/airdrops").json()["items"]}
+    assert {n: by[n]["risk"] for n, _, _ in DROPS} == {n: want for n, _, want in DROPS}
+    assert by["Team says low"]["risk_set"] == "low" and by["Quiz drop"]["risk_set"] is None
+
+
+@pytest.mark.parametrize("risk,mine", [("safe", {"Quiz drop", "Team says low"}),
+                                       ("moderate", {"Quiz drop", "Team says low", "Testnet drop"}),
+                                       ("aggressive", {"Quiz drop", "Team says low", "Testnet drop", "Stake drop"})])
+def test_airdrops_follow_the_plans_risk_level(client, risk, mine):
+    _add_drops(client)
+    client.post("/api/plan", json={**PLAN, "risk": risk})
+    d = client.get("/api/airdrops").json()
+    assert d["plan_risk"]["risk"] == risk
+    names = [a["name"] for a in d["items"] if a["name"] in {n for n, _, _ in DROPS}]
+    fits = {a["name"] for a in d["items"] if a["fits"] and a["name"] in names}
+    assert fits == mine
+    assert all(n in fits for n in names[:len(mine)])                    # matched ones come first
+    if risk == "aggressive":
+        assert names[0] == "Stake drop"                                 # bigger opportunities first
+
+
+def test_airdrops_without_a_plan_show_everything(client):
+    _add_drops(client)
+    d = client.get("/api/airdrops").json()
+    assert d["plan_risk"] is None and all(a["fits"] for a in d["items"])
+
+
+def test_airdrops_follow_the_plan_paper_money_uses(client):
+    _add_drops(client)
+    safe = client.post("/api/plan", json={**PLAN, "risk": "safe"}).json()
+    client.post("/api/plan", json={**PLAN, "risk": "aggressive"})          # newer plan
+    assert client.get("/api/airdrops").json()["plan_risk"]["risk"] == "aggressive"
+    client.post("/api/paper/start", json={"plan_id": safe["id"]})
+    assert client.get("/api/airdrops").json()["plan_risk"]["risk"] == "safe"

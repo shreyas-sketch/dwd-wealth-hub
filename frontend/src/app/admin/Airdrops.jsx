@@ -12,7 +12,7 @@ import { CrudPage, textareaCls } from "./shared";
 let rowSeq = 0;
 const newRow = (text = "", id = null) => ({ key: `r${++rowSeq}`, id, text });
 
-const blank = { name: "", coin: "", chain: "", status: "live", reward: "", cost: "", deadline: "", link: "", description: "", steps: [] };
+const blank = { name: "", coin: "", chain: "", status: "live", risk: "", reward: "", cost: "", deadline: "", link: "", description: "", steps: [] };
 
 function StepsEditor({ rows, onChange }) {
   const update = (i, patch) => onChange(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
@@ -75,6 +75,14 @@ function Form({ value: v, onChange }) {
       </div>
       <Field label="Reward"><Input value={v.reward} onChange={set("reward")} placeholder="e.g. Up to 500 XYZ tokens" /></Field>
       <Field label="Cost to take part"><Input value={v.cost} onChange={set("cost")} placeholder="e.g. Only network fees, about $1" data-testid="airdrop-cost" /></Field>
+      <Field label="Risk level" hint="Members see the airdrops that fit their plan first: Safe gets low, Moderate low and medium, Aggressive all.">
+        <Select value={v.risk} onChange={set("risk")} data-testid="airdrop-risk">
+          <option value="">Automatic (read from the cost and steps)</option>
+          <option value="low">Low: free, no wallet (e.g. an exchange quiz)</option>
+          <option value="medium">Medium: needs a wallet, testnet or network fees</option>
+          <option value="high">High: you put money in (buy, stake, deposit)</option>
+        </Select>
+      </Field>
       <Field label="Link" hint="The official airdrop page. It is X-Rayed when you save."><Input type="url" value={v.link} onChange={set("link")} placeholder="https://" /></Field>
       <Field label="Description"><textarea className={textareaCls} rows={3} value={v.description} onChange={set("description")} /></Field>
       <StepsEditor rows={v.steps} onChange={(steps) => onChange({ ...v, steps })} />
@@ -85,11 +93,11 @@ function Form({ value: v, onChange }) {
 export default function AdminAirdrops() {
   return (
     <CrudPage path="airdrops" title="airdrop" blank={blank} Form={Form} empty="No airdrops yet."
-      toForm={(r) => ({ ...blank, ...r, coin: r.coin || "", chain: r.chain || "", reward: r.reward || "", cost: r.cost || "", link: r.link || "",
+      toForm={(r) => ({ ...blank, ...r, risk: r.risk_set || "", coin: r.coin || "", chain: r.chain || "", reward: r.reward || "", cost: r.cost || "", link: r.link || "",
         description: r.description || "", deadline: r.deadline ? String(r.deadline).slice(0, 10) : "",
         steps: (r.steps || []).map((s) => newRow(s.text, s.id)) })}
       toBody={(v) => ({
-        name: v.name.trim(), coin: v.coin.trim(), chain: v.chain.trim(), status: v.status, reward: v.reward.trim(), cost: (v.cost || "").trim(),
+        name: v.name.trim(), coin: v.coin.trim(), chain: v.chain.trim(), status: v.status, risk: v.risk || null, reward: v.reward.trim(), cost: (v.cost || "").trim(),
         deadline: v.deadline || null, link: v.link.trim(), description: v.description.trim(),
         steps: v.steps.map((s) => ({ ...(s.id ? { id: s.id } : {}), text: s.text.trim() })).filter((s) => s.text),
       })}
@@ -100,6 +108,7 @@ export default function AdminAirdrops() {
         { key: "name", label: "Name", render: (r) => <b>{r.name}</b> },
         { key: "coin", label: "Coin" },
         { key: "status", label: "Status", render: (r) => <Chip tone={r.status === "live" ? "bull" : "muted"}>{r.status}</Chip> },
+        { key: "risk", label: "Risk", render: (r) => r.risk ? `${r.risk}${r.risk_set ? "" : " (auto)"}` : "—" },
         { key: "deadline", label: "Deadline", render: (r) => (r.deadline ? hdate(r.deadline) : "—") },
         { key: "steps", label: "Steps", render: (r) => (r.steps || []).length, right: true },
         { key: "xray", label: "X-Ray", render: (r) => (r.xray ? <XrayChip label={r.xray.label} score={r.xray.score} /> : "—") },

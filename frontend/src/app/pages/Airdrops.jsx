@@ -1,10 +1,23 @@
 // /app/airdrops — live airdrops with a step checklist (tick → POST), X-Ray chip, deadline, reward, link.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckSquare, ExternalLink, Gift, Square } from "lucide-react";
+import { Link } from "react-router-dom";
+import { CheckSquare, ExternalLink, Gift, ShieldCheck, Square } from "lucide-react";
 import { useFeature } from "@/context/AuthContext";
 import { api } from "@/lib/api";
 import { daysUntil, hdate, istToday } from "@/lib/format";
-import { Card, Chip, Empty, Label, Loadable, Meter, PageHeader } from "../components/ui";
+import { Card, Chip, Empty, Label, Loadable, Meter, PageHeader, Section } from "../components/ui";
+
+// What each risk level means for taking part (same rules as the server's risk_of).
+export const AIRDROP_RISK = {
+  low: { label: "Low risk", tone: "bull", what: "Free, no wallet needed" },
+  medium: { label: "Medium risk", tone: "gold", what: "Needs a wallet or small network fees" },
+  high: { label: "Higher risk", tone: "bear", what: "You put money in: buy, stake or deposit" },
+};
+const LEVELS_TEXT = {
+  safe: "free airdrops that need no wallet and no money",
+  moderate: "free airdrops, plus ones that need a wallet or small network fees",
+  aggressive: "every kind, bigger opportunities first, including ones where you stake or deposit",
+};
 import { Gate, XrayChip } from "../components/common";
 
 function AirdropCard({ a }) {
@@ -33,6 +46,7 @@ function AirdropCard({ a }) {
         <Chip tone={a.status === "live" ? "bull" : "muted"}>{a.status === "live" ? "Live" : "Ended"}</Chip>
       </div>
       <div className="flex flex-wrap gap-2 mt-3">
+        {a.risk && AIRDROP_RISK[a.risk] && <Chip tone={AIRDROP_RISK[a.risk].tone}>{AIRDROP_RISK[a.risk].label} · {AIRDROP_RISK[a.risk].what}</Chip>}
         {a.link_verified && <Chip tone="bull">Verified official link</Chip>}
         {a.xray && <XrayChip label={a.xray.label} score={a.xray.score} />}
         {a.deadline && (ended
@@ -82,10 +96,34 @@ export default function Airdrops() {
         <Card inset><p className="text-[14px]"><b>Never</b> share your seed phrase or private key, and never send money to "unlock" an airdrop. Real airdrops don't ask for that.</p></Card>
         <Loadable q={q} what="airdrops" lines={5}>
           {(d) => {
-            const items = (d.items || []).slice().sort((x, y) => (x.status === "live" ? 0 : 1) - (y.status === "live" ? 0 : 1));
-            return items.length ? (
-              <div className="grid gap-3 md:grid-cols-2 items-start">{items.map((a) => <AirdropCard key={a.id} a={a} />)}</div>
-            ) : <Empty icon={Gift} title="No live airdrops right now" sub="We add new ones as they open. You'll get an alert in your inbox." />;
+            const items = d.items || [];
+            const me = d.plan_risk;
+            if (!items.length) return <Empty icon={Gift} title="No live airdrops right now" sub="We add new ones as they open. You'll get an alert in your inbox." />;
+            const mine = me ? items.filter((a) => a.fits) : items;
+            const other = me ? items.filter((a) => !a.fits) : [];
+            const live = mine.filter((a) => a.status === "live").length;
+            return (
+              <div className="space-y-4">
+                {me ? (
+                  <section className="rounded-bzcard border-2 border-bz-accent bg-bz-accent-tint px-5 py-4" data-testid="airdrops-for-you">
+                    <p className="flex items-center gap-2 font-semibold text-[17px]"><ShieldCheck className="w-5 h-5 text-bz-accent shrink-0" aria-hidden />Picked for your {me.name} plan</p>
+                    <p className="text-[14.5px] mt-1">Your plan{me.goal_name ? ` "${me.goal_name}"` : ""} is {me.name}, so you see {LEVELS_TEXT[me.risk]}. <b>{live}</b> live {live === 1 ? "airdrop matches" : "airdrops match"} you.</p>
+                    <p className="text-[13px] text-bz-muted mt-1.5">Change your risk level in <Link to="/app/plan" className="font-semibold text-bz-accent">My Crypto Plan</Link> and this list changes with it.</p>
+                  </section>
+                ) : (
+                  <Card inset data-testid="airdrops-no-plan"><p className="text-[14.5px]"><b>Make your crypto plan</b> and we'll pick the airdrops that fit your risk level. <Link to="/app/plan" className="font-semibold text-bz-accent">Make my plan</Link></p></Card>
+                )}
+                {mine.length ? <div className="grid gap-3 md:grid-cols-2 items-start">{mine.map((a) => <AirdropCard key={a.id} a={a} />)}</div>
+                  : <Empty icon={Gift} title={`No ${me?.name || ""} airdrops live right now`} sub="We add new ones as they open. The riskier ones are below." />}
+                {other.length > 0 && (
+                  <div data-testid="airdrops-other" className="border-t border-bz-line">
+                    <Section title={`Riskier than your ${me.name} plan (${other.length})`} meta="Tap to see">
+                      <div className="grid gap-3 md:grid-cols-2 items-start">{other.map((a) => <AirdropCard key={a.id} a={a} />)}</div>
+                    </Section>
+                  </div>
+                )}
+              </div>
+            );
           }}
         </Loadable>
       </div>
