@@ -984,9 +984,12 @@ async def history(user: dict = Depends(user_dep())):
 # The coins the workshop decks X-Ray on stage or name on a slide (Day 1: the big five, the meme list, the coins
 # "with higher potential"; Day 2: KCS). Run daily at 19:15 IST, before the 8 pm sessions: each coin's details land in
 # the shared Mongo cache, so the first hundred people to X-Ray "Bitcoin" don't all wait on CoinGecko.
-WARM_QUERIES = ["Bitcoin", "Ethereum", "Solana", "XRP", "BNB", "KCS", "TRX", "DOGE", "ADA", "LINK", "TON",
+# Day 2 coins first (Jupiter airdrop story, the Pixels demo, KuCoin's KCS, Magic Eden, game tokens, the DOGE/LINK/ADA
+# homework): on 4 Dec the job ran out of time before JUP and PIXEL, which were last in the list (Day 2 QA, 5 Dec).
+WARM_QUERIES = ["JUP", "Jupiter", "PIXEL", "Pixels", "KCS", "Magic Eden", "SAND", "AXS", "DOGE", "LINK", "ADA",
+                "Bitcoin", "Ethereum", "Solana", "XRP", "BNB", "TRX", "TON",
                 "BONK", "PENGU", "FLOKI", "BRETT", "WIF", "SPX6900", "FARTCOIN", "GRIFFAIN", "MOBY",
-                "ZK", "MANTA", "Scroll", "Linea", "LayerZero", "JUP", "PIXEL", "PEPE", "SHIB"]
+                "ZK", "MANTA", "Scroll", "Linea", "LayerZero", "PEPE", "SHIB"]
 WARM_BUDGET_S = 150          # Admin › Jobs "Run now" waits for the answer, so keep it under a few minutes
 
 
