@@ -234,10 +234,16 @@ async def view(user: dict, doc: Optional[dict] = None) -> dict:
         hist.append({"date": today, "value_inr": round(total, 2)})
     realised = sum(float(t.get("pnl_inr") or 0) for t in doc.get("trades") or [] if t.get("side") == "sell")
     bench = None
-    b0 = (doc.get("bench") or {}).get("btc_inr")
-    if b0 and (q.get("BTC") or {}).get("price_inr"):
-        bval = start * (1 - FEE_RATE) * q["BTC"]["price_inr"] / b0     # the same 0.1% fee to buy it
-        bench = {"symbol": "BTC", "value_inr": round(bval, 2), "pnl_pct": round((bval / start - 1) * 100, 2),
+    bd = doc.get("bench") or {}
+    b0 = bd.get("btc_inr")
+    # What the comparison starts from: the money at that moment (₹1 lakh at a start; the whole value at a rebalance).
+    # Early 5 Dec versions kept no base: right only for accounts started that day (5 Dec live test: an account
+    # started in Nov compared its ₹64,000 with ₹1 lakh in Bitcoin from today).
+    base = bd.get("base_inr") or (start if iso(doc.get("started_at") or now)[:10] >= "2026-12-05" else None)
+    if b0 and base and (q.get("BTC") or {}).get("price_inr"):
+        bval = base * (1 - FEE_RATE) * q["BTC"]["price_inr"] / b0     # the same 0.1% fee to buy it
+        bench = {"symbol": "BTC", "base_inr": round(base, 2), "since": iso(bd.get("since") or doc.get("started_at")),
+                 "value_inr": round(bval, 2), "pnl_pct": round((bval / base - 1) * 100, 2),
                  "ahead_inr": round(total - bval, 2)}
     return {"start_inr": start, "cash_inr": round(cash, 2), "value_inr": round(total, 2),
             "coins_inr": round(coins_val, 2), "earn_inr": round(earn_val, 2),
@@ -368,7 +374,8 @@ async def apply_plan(doc: dict, plan: dict, total_inr: float, note: str) -> dict
         if e["inr"] > 0:
             _stake(doc, e, e["inr"], q[e["asset"]], now, note)
     doc["cash_inr"] = max(0.0, doc["cash_inr"])
-    doc["bench"] = doc.get("bench") or {"btc_inr": q.get("BTC")}
+    # The Bitcoin comparison starts here, from the money just put to work (a start or a rebalance).
+    doc["bench"] = {"btc_inr": q.get("BTC"), "base_inr": total_inr, "since": now} if q.get("BTC") else None
     doc["plan_id"] = plan["_id"]
     doc["plan_split"] = split_of(plan)
     return doc
@@ -380,21 +387,22 @@ async def buy_many(user: dict, amounts_inr: dict[str, float], *, plan_id: Option
     uid = str(user["_id"])
     now = utcnow()
     doc = None if fresh else await db().paper.find_one({"_id": uid})
-    if not doc:
+    new = not doc
+    if new:
         doc = _fresh(uid, now)
     total = sum(amounts_inr.values())
     if total > doc["cash_inr"] + 0.01:
         raise HTTPException(status_code=400, detail={"code": "not_enough_cash",
                                                      "msg": f"Not enough practice cash (₹{doc['cash_inr']:,.0f} left)."})
-    px = await _prices_inr([s for s in amounts_inr if s != "USDT"] + (["BTC"] if not doc.get("bench") else []))
+    px = await _prices_inr([s for s in amounts_inr if s != "USDT"] + (["BTC"] if new else []))
     for s, amt in amounts_inr.items():
         if s == "USDT" or amt <= 0:
             continue
         if s not in px:
             raise HTTPException(status_code=400, detail={"code": "no_price", "msg": f"No price for {s} right now."})
         _buy(doc, s, amt, px[s], now, note)
-    if not doc.get("bench") and px.get("BTC"):
-        doc["bench"] = {"btc_inr": px["BTC"]}
+    if new and px.get("BTC"):
+        doc["bench"] = {"btc_inr": px["BTC"], "base_inr": START_INR, "since": now}
     if plan_id:
         doc["plan_id"] = plan_id
     await db().paper.replace_one({"_id": uid}, doc, upsert=True)

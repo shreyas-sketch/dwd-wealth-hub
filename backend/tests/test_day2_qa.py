@@ -300,3 +300,53 @@ def test_airdrops_follow_the_plan_paper_money_uses(client):
     assert client.get("/api/airdrops").json()["plan_risk"]["risk"] == "aggressive"
     client.post("/api/paper/start", json={"plan_id": safe["id"]})
     assert client.get("/api/airdrops").json()["plan_risk"]["risk"] == "safe"
+
+
+# ---------------------------------------------------------------- 5 Dec live test on prod ----
+def test_rupee_rate_tries_the_next_source_when_one_fails(monkeypatch):
+    from crypto import fx
+
+    class R:
+        def __init__(self, d):
+            self._d = d
+
+        def json(self):
+            return self._d
+
+    class C:
+        def __init__(self, *a, **k):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *a):
+            return False
+
+        async def get(self, url, params=None):
+            if "twelvedata" in url:
+                return R({"code": 429, "message": "out of credits"})          # no "price": used to stop here
+            if "coingecko" in url:
+                raise RuntimeError("rate limited")
+            return R({"rates": {"INR": 92.9}})
+    monkeypatch.setenv("TWELVE_DATA_API_KEY", "k")
+    monkeypatch.setattr(fx.httpx, "AsyncClient", C)
+    assert run(fx._fetch()) == (92.9, "er_api")
+
+
+def test_bitcoin_comparison_starts_from_a_rebalance(client, mdb):
+    from datetime import timedelta
+    from growth.clock import utcnow
+    qa_login(client)
+    p = client.post("/api/plan", json={**PLAN, "risk": "moderate"}).json()
+    client.post("/api/paper/start", json={"plan_id": p["id"]})
+    doc = run(mdb.paper.find_one({"plan_id": p["id"]}))
+    # an account from November, worth ₹64,000 now, with no comparison yet
+    run(mdb.paper.update_one({"_id": doc["_id"]}, {"$set": {"started_at": utcnow() - timedelta(days=25)},
+                                                    "$unset": {"bench": ""}}))
+    assert client.get("/api/paper").json()["bench"] is None
+    run(mdb.paper.update_one({"_id": doc["_id"]}, {"$set": {"bench": {"btc_inr": 1.0}}}))   # early-5-Dec shape
+    assert client.get("/api/paper").json()["bench"] is None                                 # not compared with ₹1 lakh
+    after = client.post("/api/paper/rebalance").json()
+    b = after["bench"]
+    assert b and abs(b["base_inr"] - after["value_inr"]) < after["value_inr"] * 0.003 and abs(b["ahead_inr"]) < 300

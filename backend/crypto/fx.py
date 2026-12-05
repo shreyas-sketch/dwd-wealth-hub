@@ -1,6 +1,8 @@
 """USD→INR rate (from Bullzeye crypto/fx.py; CoinGecko added as a keyless source).
 
-Order: Twelve Data USD/INR (TWELVE_DATA_API_KEY) → CoinGecko USDT/INR (no key) → USDINR_FALLBACK (default 88.0).
+Order: Twelve Data USD/INR (TWELVE_DATA_API_KEY) → CoinGecko USDT/INR (no key) → open.er-api.com USD/INR (no key)
+→ USDINR_FALLBACK (default 88.0). Each source is tried on its own: 5 Dec, a failing first source skipped the rest
+and prod showed every rupee price at the ₹88 fallback while USDT traded near ₹93.
 Cached per IST day in `fx_rates`; the source is stored so a CA can see it.
 """
 from __future__ import annotations
@@ -30,20 +32,23 @@ async def _live() -> Optional[tuple[float, str]]:
 
 async def _fetch() -> Optional[tuple[float, str]]:
     key = os.environ.get("TWELVE_DATA_API_KEY")
-    try:
-        async with httpx.AsyncClient(timeout=10) as c:
-            if key:
-                r = await c.get("https://api.twelvedata.com/price", params={"symbol": "USD/INR", "apikey": key})
-                v = float(r.json()["price"])
+    base = os.environ.get("COINGECKO_BASE_URL", "https://api.coingecko.com/api/v3").rstrip("/")
+    sources = []
+    if key:
+        sources.append(("twelvedata", "https://api.twelvedata.com/price", {"symbol": "USD/INR", "apikey": key},
+                        lambda d: d["price"]))
+    sources.append(("coingecko_usdt", f"{base}/simple/price", {"ids": "tether", "vs_currencies": "inr"},
+                    lambda d: d["tether"]["inr"]))
+    sources.append(("er_api", "https://open.er-api.com/v6/latest/USD", {}, lambda d: d["rates"]["INR"]))
+    async with httpx.AsyncClient(timeout=8) as c:
+        for name, url, params, pick in sources:
+            try:
+                r = await c.get(url, params=params)
+                v = float(pick(r.json()))
                 if 60 < v < 150:
-                    return v, "twelvedata"
-            base = os.environ.get("COINGECKO_BASE_URL", "https://api.coingecko.com/api/v3").rstrip("/")
-            r = await c.get(f"{base}/simple/price", params={"ids": "tether", "vs_currencies": "inr"})
-            v = float(r.json()["tether"]["inr"])
-            if 60 < v < 150:
-                return v, "coingecko_usdt"
-    except Exception:  # noqa: BLE001
-        return None
+                    return v, name
+            except Exception:  # noqa: BLE001 — out of credits, rate limited, down: try the next source
+                continue
     return None
 
 

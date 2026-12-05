@@ -117,7 +117,7 @@ export default function Airdrops() {
                   : <Empty icon={Gift} title={`No ${me?.name || ""} airdrops live right now`} sub="We add new ones as they open. The riskier ones are below." />}
                 {other.length > 0 && (
                   <div data-testid="airdrops-other" className="border-t border-bz-line">
-                    <Section title={`Riskier than your ${me.name} plan (${other.length})`} meta="Tap to see">
+                    <Section title={`Riskier than your ${me.name} plan (${other.filter((a) => a.status === "live").length} live)`} meta="Tap to see">
                       <div className="grid gap-3 md:grid-cols-2 items-start">{other.map((a) => <AirdropCard key={a.id} a={a} />)}</div>
                     </Section>
                   </div>
