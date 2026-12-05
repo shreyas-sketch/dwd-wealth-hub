@@ -423,3 +423,28 @@ def test_admin_resets_paper_money_on_every_account(client, mdb):
 def test_member_cannot_reset_every_account(client):
     qa_login(client)
     assert client.post("/api/admin/paper/reset-all", json={"confirm": "RESET ALL"}).status_code in (401, 403)
+
+
+# ---------------------------------------------------------------- 5 Dec: ticking a step kept the card in place ----
+@pytest.mark.parametrize("risk", ["safe", "moderate", "aggressive"])
+def test_ticking_a_step_returns_the_same_card_as_the_listing(client, risk):
+    _add_drops(client)
+    qa_login(client, role="admin")
+    client.post("/api/admin/airdrops", json={"name": "Old drop", "status": "live", "deadline": "2026-01-01",
+                                             "cost": "Free", "steps": [{"text": "Do it"}]})
+    client.post("/api/plan", json={**PLAN, "risk": risk})
+    before = {a["id"]: a for a in client.get("/api/airdrops").json()["items"]}
+    ticked = 0
+    for a in before.values():
+        if not a["steps"]:
+            continue
+        ticked += 1
+        sid = a["steps"][0]["id"]
+        after = client.post(f"/api/airdrops/{a['id']}/steps/{sid}", json={"done": True}).json()
+        assert after["fits"] == a["fits"] and after["status"] == a["status"], a["name"]
+        assert sid in after["done_steps"]
+        assert {k: v for k, v in after.items() if k != "done_steps"} == {k: v for k, v in a.items() if k != "done_steps"}
+    assert ticked >= 3
+    listed = {a["id"]: a for a in client.get("/api/airdrops").json()["items"]}
+    assert {i: a["fits"] for i, a in listed.items()} == {i: a["fits"] for i, a in before.items()}
+    assert next(a for a in listed.values() if a["name"] == "Old drop")["status"] == "ended"

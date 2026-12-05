@@ -32,7 +32,8 @@ function AirdropCard({ a }) {
       ? { ...x, done_steps: on ? [...(x.done_steps || []), stepId] : (x.done_steps || []).filter((s) => s !== stepId) } : x) }));
     try {
       const { data } = await api.post(`/airdrops/${a.id}/steps/${stepId}`, { done: on });
-      if (data?.id) qc.setQueryData(["airdrops"], (d) => d && ({ ...d, items: (d.items || []).map((x) => (x.id === a.id ? data : x)) }));
+      // Take the server's ticks but keep the card where it is (its plan match), whatever else the answer carries.
+      if (data?.id) qc.setQueryData(["airdrops"], (d) => d && ({ ...d, items: (d.items || []).map((x) => (x.id === a.id ? { ...x, ...data, fits: data.fits ?? x.fits } : x)) }));
     } catch { qc.invalidateQueries({ queryKey: ["airdrops"] }); }
   };
   const progress = steps.length ? (done.size / steps.length) * 100 : 0;
