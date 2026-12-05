@@ -385,11 +385,20 @@ async def buy_many(user: dict, amounts_inr: dict[str, float], *, plan_id: Option
                    note: str = "") -> dict:
     """Buy several coins at live prices (used by basket practice)."""
     uid = str(user["_id"])
+    return await _retrying(lambda: _buy_many_once(uid, amounts_inr, plan_id=plan_id, fresh=fresh, note=note))
+
+
+async def _buy_many_once(uid: str, amounts_inr: dict[str, float], *, plan_id, fresh, note) -> dict:
     now = utcnow()
-    doc = None if fresh else await db().paper.find_one({"_id": uid})
+    cur = await db().paper.find_one({"_id": uid})
+    doc = None if fresh else cur
     new = not doc
     if new:
         doc = _fresh(uid, now)
+        if cur is not None:                      # a fresh start replaces the account: still one writer at a time
+            doc["rev"] = cur.get("rev")
+            if doc["rev"] is None:
+                doc.pop("rev")
     total = sum(amounts_inr.values())
     if total > doc["cash_inr"] + 0.01:
         raise HTTPException(status_code=400, detail={"code": "not_enough_cash",
@@ -405,13 +414,46 @@ async def buy_many(user: dict, amounts_inr: dict[str, float], *, plan_id: Option
         doc["bench"] = {"btc_inr": px["BTC"], "base_inr": START_INR, "since": now}
     if plan_id:
         doc["plan_id"] = plan_id
-    await db().paper.replace_one({"_id": uid}, doc, upsert=True)
+    await _save(doc, upsert=True)
     return doc
 
 
 def _fresh(uid: str, now) -> dict:
     return {"_id": uid, "start_inr": START_INR, "cash_inr": START_INR, "positions": {}, "earn": {}, "fees_inr": 0.0,
             "started_at": now, "trades": [], "plan_id": None}
+
+
+class _Conflict(Exception):
+    """Someone else changed this practice account between our read and our write."""
+
+
+async def _save(doc: dict, *, upsert: bool = False) -> None:
+    """Write a practice account only if nobody changed it since it was read (its `rev`). 5 Dec live test: six trades
+    sent at once were all answered "filled" but only two were kept, because each request wrote back the whole
+    account it had read. A clash raises _Conflict and the caller re-reads and redoes the trade."""
+    from pymongo.errors import DuplicateKeyError
+    old = doc.get("rev")
+    flt = {"_id": doc["_id"], "rev": old} if old is not None else {"_id": doc["_id"], "rev": {"$exists": False}}
+    doc["rev"] = (old or 0) + 1
+    try:
+        res = await db().paper.replace_one(flt, doc, upsert=upsert)
+    except DuplicateKeyError:                    # upsert found the account changed under it
+        doc["rev"] = old
+        raise _Conflict()
+    if not upsert and not res.matched_count:
+        doc["rev"] = old
+        raise _Conflict()
+
+
+async def _retrying(fn):
+    """Run one read-change-write of a practice account, redoing it on a clash (two taps, two tabs, two workers)."""
+    import asyncio
+    for i in range(6):
+        try:
+            return await fn()
+        except _Conflict:
+            await asyncio.sleep(0.03 * (i + 1))
+    raise HTTPException(status_code=409, detail={"code": "busy", "msg": "Your practice account was busy. Try again."})
 
 
 @router.get("/paper")
@@ -426,6 +468,8 @@ async def start(body: StartIn, user: dict = Depends(user_dep())):
     if not plan:
         raise HTTPException(status_code=404, detail={"code": "no_plan", "msg": "Make a plan first."})
     doc = await apply_plan(_fresh(uid, utcnow()), plan, START_INR, "plan start")
+    cur = await db().paper.find_one({"_id": uid}, {"rev": 1})
+    doc["rev"] = int((cur or {}).get("rev") or 0) + 1         # a trade still in flight on the old account now clashes
     await db().paper.replace_one({"_id": uid}, doc, upsert=True)
     await db().paper_history.delete_many({"user_id": uid})
     await db().paper_ticks.delete_many({"user_id": uid})
@@ -443,22 +487,27 @@ async def trade(body: TradeIn, user: dict = Depends(user_dep())):
     if body.amount_inr < MIN_TRADE_INR:
         raise HTTPException(status_code=400, detail={"code": "too_small", "msg": f"The smallest practice trade is ₹{MIN_TRADE_INR:,.0f}."})
     uid = str(user["_id"])
-    doc = await db().paper.find_one({"_id": uid})
     if body.side == "buy":
         doc = await buy_many(user, {sym: body.amount_inr}, note="manual")
     else:
-        if not doc or sym not in (doc.get("positions") or {}):
-            raise HTTPException(status_code=400, detail={"code": "no_position", "msg": f"You don't hold {sym} in Paper Money."})
-        px = (await _prices_inr([sym])).get(sym)
-        if not px:
-            raise HTTPException(status_code=503, detail={"code": "no_price", "msg": f"No live price for {sym} right now."})
-        p = doc["positions"][sym]
-        # "Sell ₹X" sells coins worth ₹X at the live price; asking for more than you hold sells it all.
-        qty = p["qty"] if body.amount_inr >= p["qty"] * px * 0.999 else body.amount_inr / px
-        _sell(doc, sym, qty, px, utcnow(), "manual")
-        await db().paper.replace_one({"_id": uid}, doc)
+        doc = await _retrying(lambda: _sell_once(uid, sym, body.amount_inr))
     await events.track(db(), "paper_trade", user_id=uid, props={"symbol": sym, "side": body.side})
     return await view(user, doc)
+
+
+async def _sell_once(uid: str, sym: str, amount_inr: float) -> dict:
+    doc = await db().paper.find_one({"_id": uid})
+    if not doc or sym not in (doc.get("positions") or {}):
+        raise HTTPException(status_code=400, detail={"code": "no_position", "msg": f"You don't hold {sym} in Paper Money."})
+    px = (await _prices_inr([sym])).get(sym)
+    if not px:
+        raise HTTPException(status_code=503, detail={"code": "no_price", "msg": f"No live price for {sym} right now."})
+    p = doc["positions"][sym]
+    # "Sell ₹X" sells coins worth ₹X at the live price; asking for more than you hold sells it all.
+    qty = p["qty"] if amount_inr >= p["qty"] * px * 0.999 else amount_inr / px
+    _sell(doc, sym, qty, px, utcnow(), "manual")
+    await _save(doc)
+    return doc
 
 
 @router.post("/paper/earn/{key}/redeem")
@@ -466,6 +515,12 @@ async def redeem(key: str, user: dict = Depends(user_dep())):
     """Take an Earn product out: principal plus rewards, sold back to rupees at the live price (flexible, no fee
     for USDT; SOL is unstaked and sold with the usual fee)."""
     uid = str(user["_id"])
+    doc = await _retrying(lambda: _redeem_once(uid, key))
+    await events.track(db(), "paper_redeem", user_id=uid, props={"key": key})
+    return await view(user, doc)
+
+
+async def _redeem_once(uid: str, key: str) -> dict:
     doc = await db().paper.find_one({"_id": uid})
     e = ((doc or {}).get("earn") or {}).get(key)
     if not e:
@@ -482,9 +537,8 @@ async def redeem(key: str, user: dict = Depends(user_dep())):
     doc["earn"].pop(key)
     doc["trades"] = (doc.get("trades") or [])[-199:] + [_trade(now, e["asset"], "sell", qty, px, f"redeem {e.get('label')}",
                                                                cost_inr=e["cost_inr"], fee_inr=fee)]
-    await db().paper.replace_one({"_id": uid}, doc)
-    await events.track(db(), "paper_redeem", user_id=uid, props={"key": key})
-    return await view(user, doc)
+    await _save(doc)
+    return doc
 
 
 @router.post("/paper/rebalance")
@@ -492,6 +546,12 @@ async def rebalance(user: dict = Depends(user_dep())):
     """Sell everything at live prices, take Earn out, and rebuild the linked plan's four parts with the total. The
     value history and trade log are kept."""
     uid = str(user["_id"])
+    doc = await _retrying(lambda: _rebalance_once(uid))
+    await events.track(db(), "paper_rebalanced", user_id=uid)
+    return await view(user, doc)
+
+
+async def _rebalance_once(uid: str) -> dict:
     doc = await db().paper.find_one({"_id": uid})
     if not doc or not doc.get("plan_id"):
         raise HTTPException(status_code=400, detail={"code": "no_paper", "msg": "Start Paper Money from a plan first."})
@@ -517,9 +577,8 @@ async def rebalance(user: dict = Depends(user_dep())):
                                                                    "rebalance", cost_inr=e["cost_inr"], fee_inr=fee)]
     doc["earn"], doc["positions"] = {}, {}
     doc = await apply_plan(doc, plan, doc["cash_inr"], "rebalance to plan")
-    await db().paper.replace_one({"_id": uid}, doc)
-    await events.track(db(), "paper_rebalanced", user_id=uid)
-    return await view(user, doc)
+    await _save(doc)
+    return doc
 
 
 @router.post("/paper/reset")

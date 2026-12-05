@@ -350,3 +350,34 @@ def test_bitcoin_comparison_starts_from_a_rebalance(client, mdb):
     after = client.post("/api/paper/rebalance").json()
     b = after["bench"]
     assert b and abs(b["base_inr"] - after["value_inr"]) < after["value_inr"] * 0.003 and abs(b["ahead_inr"]) < 300
+
+
+def test_trades_sent_at_the_same_moment_are_all_kept(client, mdb, monkeypatch):
+    """5 Dec live test: 6 trades at once were all answered 200 but only 2 were kept (each wrote back the account it
+    had read). Simulate the clash: another write lands between our read and our write."""
+    from features import paper
+    qa_login(client)
+    p = client.post("/api/plan", json={**PLAN, "risk": "aggressive"}).json()
+    client.post("/api/paper/start", json={"plan_id": p["id"]})
+    doc = run(mdb.paper.find_one({"plan_id": p["id"]}))
+    real_save, hits = paper._save, {"n": 0}
+
+    async def racing_save(d, **kw):
+        if hits["n"] == 0:                                   # someone else's trade wins the race once
+            hits["n"] += 1
+            other = await mdb.paper.find_one({"_id": d["_id"]})
+            other["cash_inr"] -= 1000
+            other["trades"].append({"id": "OTHER", "side": "buy", "symbol": "ETH", "qty": 0.0, "inr": 999.0,
+                                    "price_inr": 1.0, "note": "manual", "fee_inr": 1.0, "at": other["started_at"]})
+            other["rev"] = int(other.get("rev") or 0) + 1
+            await mdb.paper.replace_one({"_id": d["_id"]}, other)
+        return await real_save(d, **kw)
+    monkeypatch.setattr(paper, "_save", racing_save)
+    cash0 = doc["cash_inr"]
+    r = client.post("/api/paper/trade", json={"symbol": "SOL", "side": "buy", "amount_inr": 2000})
+    assert r.status_code == 200
+    got = run(mdb.paper.find_one({"_id": doc["_id"]}))
+    assert abs(got["cash_inr"] - (cash0 - 1000 - 2000)) < 0.01                 # both kept
+    assert any(t["id"] == "OTHER" for t in got["trades"]) and got["trades"][-1]["symbol"] == "SOL"
+    s = client.post("/api/paper/trade", json={"symbol": "SOL", "side": "sell", "amount_inr": 500})
+    assert s.status_code == 200 and run(mdb.paper.find_one({"_id": doc["_id"]}))["rev"] >= 3
