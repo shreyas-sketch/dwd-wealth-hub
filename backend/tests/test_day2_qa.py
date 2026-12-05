@@ -179,3 +179,13 @@ def test_team_airdrop_past_its_last_day_is_ended_and_listed_last(client):
     names = [a["name"] for a in rows]
     assert names.index("Old team drop") > names.index("Fresh team drop")
     assert all(a["status"] == "live" for a in rows[:names.index("Old team drop")])
+
+
+# ---------------------------------------------------------------- warm-up order ----
+def test_warmup_does_tonights_coins_first():
+    """4 Dec: the warm-up ran out of time before JUP and PIXEL, which were last. Day 2 coins now come first."""
+    from features.xray import WARM_QUERIES
+    first = WARM_QUERIES[:8]
+    for coin in ("JUP", "PIXEL", "KCS", "Magic Eden"):
+        assert coin in first
+    assert len(WARM_QUERIES) == len(set(WARM_QUERIES))
