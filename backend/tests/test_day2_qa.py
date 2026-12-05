@@ -258,7 +258,9 @@ def test_trade_minimum_and_missing_small_coin_price(client, monkeypatch):
 DROPS = [("Quiz drop", {"cost": "Free. Pass the quiz on KuCoin."}, "low"),
          ("Testnet drop", {"cost": "Free (test tokens)", "steps": [{"text": "Connect your wallet on the testnet"}]}, "medium"),
          ("Stake drop", {"cost": "Buy and stake at least 50 JUP"}, "high"),
-         ("Team says low", {"cost": "Deposit 1 USDT", "risk": "low"}, "low")]
+         ("Team says low", {"cost": "Deposit 1 USDT", "risk": "low"}, "low"),
+         ("Fee drop", {"cost": "Free to claim. Only a small Solana network fee.",
+                       "steps": [{"text": "Connect your wallet and claim"}]}, "medium")]
 
 
 def _add_drops(client):
@@ -271,9 +273,10 @@ def _add_drops(client):
     assert by["Team says low"]["risk_set"] == "low" and by["Quiz drop"]["risk_set"] is None
 
 
-@pytest.mark.parametrize("risk,mine", [("safe", {"Quiz drop", "Team says low"}),
-                                       ("moderate", {"Quiz drop", "Team says low", "Testnet drop"}),
-                                       ("aggressive", {"Quiz drop", "Team says low", "Testnet drop", "Stake drop"})])
+# Safe also sees a free testnet (wallet, never money), after the no-wallet ones, but not one with a network fee.
+@pytest.mark.parametrize("risk,mine", [("safe", {"Quiz drop", "Team says low", "Testnet drop"}),
+                                       ("moderate", {"Quiz drop", "Team says low", "Testnet drop", "Fee drop"}),
+                                       ("aggressive", {"Quiz drop", "Team says low", "Testnet drop", "Fee drop", "Stake drop"})])
 def test_airdrops_follow_the_plans_risk_level(client, risk, mine):
     _add_drops(client)
     client.post("/api/plan", json={**PLAN, "risk": risk})
@@ -285,6 +288,18 @@ def test_airdrops_follow_the_plans_risk_level(client, risk, mine):
     assert all(n in fits for n in names[:len(mine)])                    # matched ones come first
     if risk == "aggressive":
         assert names[0] == "Stake drop"                                 # bigger opportunities first
+    if risk == "safe":
+        assert names.index("Testnet drop") > max(names.index("Quiz drop"), names.index("Team says low"))
+
+
+@pytest.mark.parametrize("cost,want", [("Free. Test tokens only, no real money.", True),
+                                       ("Free. Paper money only. Sign in with a wallet (or Google/email).", True),
+                                       ("Free to claim. Only a small Solana network fee.", False),
+                                       ("Free, but trade 20 USDT first", False), ("Gas about $1", False), ("", False)])
+def test_no_money_reads_the_cost_line(cost, want):
+    from features.airdrops import no_money
+    assert no_money({"cost": cost, "risk": "medium"}) is want
+    assert no_money({"cost": cost, "risk": "low"}) is False
 
 
 def test_airdrops_without_a_plan_show_everything(client):

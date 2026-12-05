@@ -16,6 +16,23 @@ const TREND = {
 const MAX_MB = 5;          // same as the server (features/chart_vision.py MAX_BYTES)
 const AUTO_RETRIES = 2;   // 503 "busy": the use was refunded, so retrying costs the member nothing
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const SHRINK_OVER = 1.5 * 1024 * 1024;   // phone photos of a screen run 3-12 MB: shrink before upload
+const MAX_SIDE = 2000;                   // plenty for the reader to see candles and price labels
+
+// A big photo becomes a JPEG at most 2000 px wide/tall, so it uploads fast on mobile data and stays under the
+// server's 5 MB. Small screenshots go as they are. Any failure → the original file (the server still checks it).
+async function shrink(f) {
+  if (!f || f.size <= SHRINK_OVER || !/^image\/(png|jpeg|webp)$/.test(f.type)) return f;
+  try {
+    const bmp = await createImageBitmap(f);
+    const k = Math.min(1, MAX_SIDE / Math.max(bmp.width, bmp.height));
+    const c = document.createElement("canvas");
+    c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+    c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+    const blob = await new Promise((r) => c.toBlob(r, "image/jpeg", 0.88));
+    return blob && blob.size < f.size ? new File([blob], f.name.replace(/\.\w+$/, "") + ".jpg", { type: "image/jpeg" }) : f;
+  } catch { return f; }
+}
 
 function List({ items, tone }) {
   if (!items?.length) return <p className="text-[14px] text-bz-muted">None seen.</p>;
@@ -69,7 +86,7 @@ export default function ChartReader() {
 
   const pick = (f) => {
     setState({ status: "idle" });
-    if (f && f.size > MAX_MB * 1024 * 1024) { setFile(null); setState({ status: "error", msg: `That image is over ${MAX_MB} MB. Try a smaller screenshot.` }); return; }
+    if (f && f.size > 25 * 1024 * 1024) { setFile(null); setState({ status: "error", msg: "That image is too big. Try a screenshot instead." }); return; }
     setFile(f || null);
   };
 
@@ -90,7 +107,9 @@ export default function ChartReader() {
     if (!file) return;
     track("tool_opened", { tool: "chart" });
     const fd = new FormData();
-    fd.append("file", file);
+    const up = await shrink(file);
+    if (up.size > MAX_MB * 1024 * 1024) { setState({ status: "error", msg: `That image is over ${MAX_MB} MB. Try a smaller screenshot.` }); return; }
+    fd.append("file", up);
     if (symbol.trim()) fd.append("symbol", symbol.trim().toUpperCase());
     for (let attempt = 0; ; attempt += 1) {
       setState({ status: "loading" });
@@ -104,6 +123,8 @@ export default function ChartReader() {
         if (!alive.current) return;
         const st = e?.response?.status;
         const d = e?.response?.data?.detail;
+        // No answer at all (a Wi-Fi or mobile-data blip): try once more after a short pause.
+        if (!e?.response && attempt === 0) { await sleep(2000); if (alive.current) continue; return; }
         if (st === 503 && d?.code === "unavailable" && attempt < AUTO_RETRIES) {
           const wait = Math.min(60, Math.max(5, Number(e?.response?.headers?.["retry-after"]) || d.retry_after || 15));
           if (await countdown(wait, attempt + 1)) continue;
@@ -126,7 +147,7 @@ export default function ChartReader() {
           <label className="block border-2 border-dashed border-bz-line-strong rounded-bzcard p-6 text-center cursor-pointer hover:bg-bz-inset" data-testid="chart-drop">
             <ImagePlus className="w-8 h-8 mx-auto text-bz-gold" strokeWidth={1.6} aria-hidden />
             <span className="block text-[15px] font-semibold mt-2">{file ? file.name : "Choose a chart screenshot"}</span>
-            <span className="block text-[13px] text-bz-muted mt-1">PNG or JPG, up to {MAX_MB} MB. Candles, bars or a price line.</span>
+            <span className="block text-[13px] text-bz-muted mt-1">PNG or JPG screenshot or photo (big photos are shrunk for you). Candles, bars or a price line.</span>
             <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" data-testid="chart-file" onChange={(e) => pick(e.target.files?.[0])} />
           </label>
           {preview && <img src={preview} alt="Your chart" className="max-h-72 mx-auto rounded-bzbtn border border-bz-line" />}

@@ -14,7 +14,7 @@ export const AIRDROP_RISK = {
   high: { label: "Higher risk", tone: "bear", what: "You put money in: buy, stake or deposit" },
 };
 const LEVELS_TEXT = {
-  safe: "free airdrops that need no wallet and no money",
+  safe: "free airdrops that need no wallet and no money, then free testnets that need a wallet but never your money",
   moderate: "free airdrops, plus ones that need a wallet or small network fees",
   aggressive: "every kind, bigger opportunities first, including ones where you stake or deposit",
 };
@@ -113,7 +113,18 @@ export default function Airdrops() {
                 ) : (
                   <Card inset data-testid="airdrops-no-plan"><p className="text-[14.5px]"><b>Make your crypto plan</b> and we'll pick the airdrops that fit your risk level. <Link to="/app/plan" className="font-semibold text-bz-accent">Make my plan</Link></p></Card>
                 )}
-                {mine.length ? <div className="grid gap-3 md:grid-cols-2 items-start">{mine.map((a) => <AirdropCard key={a.id} a={a} />)}</div>
+                {mine.length ? (me?.risk === "safe" && mine.some((a) => a.risk !== "low") ? (
+                  <>
+                    {mine.some((a) => a.risk === "low") && <div className="grid gap-3 md:grid-cols-2 items-start">{mine.filter((a) => a.risk === "low").map((a) => <AirdropCard key={a.id} a={a} />)}</div>}
+                    <section data-testid="airdrops-safe-testnets" className="space-y-3 pt-2">
+                      <div>
+                        <h2 className="font-bzdisplay text-[20px] font-bold">Needs a wallet: use a new, empty one</h2>
+                        <p className="text-[14.5px] text-bz-muted mt-1 max-w-[65ch]">These cost nothing: you use free test tokens. But you connect a wallet, so make a new one just for this and never put real coins in it.</p>
+                      </div>
+                      <div className="grid gap-3 md:grid-cols-2 items-start">{mine.filter((a) => a.risk !== "low").map((a) => <AirdropCard key={a.id} a={a} />)}</div>
+                    </section>
+                  </>
+                ) : <div className="grid gap-3 md:grid-cols-2 items-start">{mine.map((a) => <AirdropCard key={a.id} a={a} />)}</div>)
                   : <Empty icon={Gift} title={`No ${me?.name || ""} airdrops live right now`} sub="We add new ones as they open. The riskier ones are below." />}
                 {other.length > 0 && (
                   <div data-testid="airdrops-other" className="border-t border-bz-line">
