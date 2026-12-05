@@ -21,7 +21,7 @@ from pydantic import BaseModel, Field, field_validator
 import plans
 from core.deps import user_dep
 from growth import events
-from growth.clock import utcnow
+from growth.clock import IST, utcnow
 from state import db
 from util import iso
 
@@ -113,7 +113,13 @@ async def listing(user: dict = Depends(user_dep())):
     uid = str(user["_id"])
     prog = {p["airdrop_id"]: p.get("done_steps", []) async for p in db().airdrop_progress.find({"user_id": uid})}
     rows = [a async for a in db().airdrops.find({"hidden": {"$ne": True}}).sort([("status", -1), ("deadline", 1)])]
-    rows.sort(key=lambda a: (a.get("status") != "live", a.get("deadline") or "9999"))
+    # Past its last day (India time) it is over, even if nobody marked it: the daily finder only ends its own
+    # listings, so a team listing stayed "Live" next to "Ended <date>" and sorted to the top (Day 2 QA, 5 Dec).
+    today = utcnow().astimezone(IST).date().isoformat()
+    for a in rows:
+        if a.get("status", "live") == "live" and a.get("deadline") and str(a["deadline"])[:10] < today:
+            a["status"] = "ended"
+    rows.sort(key=lambda a: (a.get("status", "live") != "live", a.get("deadline") or "9999"))
     return {"items": [public(a, prog.get(a["_id"], [])) for a in rows]}
 
 
