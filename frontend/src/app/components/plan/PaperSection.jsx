@@ -1,20 +1,21 @@
 // Paper Money: value, P&L, positions, history chart, buy / sell (₹2,000 plan), reset.
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { Lock, Wallet } from "lucide-react";
+import { Coins, Lock, Wallet } from "lucide-react";
 import { api, apiError } from "@/lib/api";
 import { dtime, inr, inrPrice, inrShort, sdate } from "@/lib/format";
 
 const Rs = ({ v }) => <><span className="sm:hidden">{inrShort(v)}</span><span className="hidden sm:inline">{inr(v)}</span></>;
 import { AXIS_TICK, C, TOOLTIP } from "../chart";
-import { Button, Card, Empty, ErrorCard, Field, Label, MoneyInput, Segmented, Select, Skeleton, Stat } from "../ui";
+import { Button, Card, Chip, Empty, ErrorCard, Field, Label, MoneyInput, Segmented, Select, Skeleton, Stat } from "../ui";
+import { SERIES } from "../chart";
+import { RISK_SPLIT } from "./PlanForm";
 import { Move } from "../common";
 import { useConfirm } from "../Confirm";
 
 const COINS = ["BTC", "ETH", "SOL", "XRP"];   // fallback; the server sends the full list as `tradable`
-const lakhAxis = (v) => (Math.abs(v) >= 1e5 ? `₹${(v / 1e5).toFixed(2)} L` : `₹${Math.round(v / 1000)}K`);
 
 // Every practice fill, newest first, shaped like an exchange's trade history (time, pair, side, price, quantity, total,
 // fee, realised P&L on sells). Feedback 30 Nov: the console had no record of the trades made.
@@ -32,7 +33,7 @@ function TradeHistory({ trades }) {
     <Card data-testid="paper-trades">
       <div className="flex items-baseline justify-between gap-3">
         <Label>Transaction history</Label>
-        <span className="text-[12px] text-bz-muted">{rows.length} {rows.length === 1 ? "trade" : "trades"} · practice, no fees</span>
+        <span className="text-[12px] text-bz-muted">{rows.length} {rows.length === 1 ? "trade" : "trades"} · practice money, 0.1% fee like KuCoin</span>
       </div>
       <div className="overflow-x-auto -mx-5 px-5">
         <table className="w-full text-[13px] sm:text-[14px] tabular sm:min-w-[640px]">
@@ -57,7 +58,7 @@ function TradeHistory({ trades }) {
                 <td className={`py-2.5 px-2 font-semibold ${t.side === "buy" ? "text-bz-accent" : "text-bz-miss"}`}>{t.side === "buy" ? "Buy" : "Sell"}</td>
                 <td className="py-2.5 px-2 text-right hidden sm:table-cell">{inrPrice(t.price_inr)}</td>
                 <td className="py-2.5 px-2 text-right hidden sm:table-cell">{qty(t.qty)} {t.symbol}</td>
-                <td className="py-2.5 px-2 text-right whitespace-nowrap">{inr(t.amount_inr)}<div className="text-[11px] text-bz-muted sm:hidden">{qty(t.qty)} {t.symbol}</div><div className="text-[11px] text-bz-muted sm:hidden">@ {inrPrice(t.price_inr)}</div></td>
+                <td className="py-2.5 px-2 text-right whitespace-nowrap">{inr(t.amount_inr)}<div className="text-[11px] text-bz-muted sm:hidden">{qty(t.qty)} {t.symbol}</div><div className="text-[11px] text-bz-muted sm:hidden">@ {inrPrice(t.price_inr)}</div>{Number(t.fee_inr) > 0 && <div className="text-[11px] text-bz-muted">fee {inr(t.fee_inr, 2)}</div>}</td>
                 <td className={`py-2.5 pl-2 text-right whitespace-nowrap ${pnl(t.pnl_inr).cls}`}>{pnl(t.pnl_inr).text}</td>
               </tr>
             ))}
@@ -80,21 +81,123 @@ export function usePaper() {
       try { return (await api.get("/paper", { _silentGate: true })).data; }
       catch (e) { if (e?.response?.status === 404) return null; throw e; }
     },
+    // Live prices, like an exchange: refresh every 20 s while the screen is open (not in a background tab).
+    refetchInterval: (query) => (query.state.data?.started_at ? 20_000 : false),
   });
 }
 
-function HistoryChart({ history, start }) {
-  const rows = (history || []).map((h) => ({ date: h.date, value: h.value_inr }));
-  if (rows.length < 2) return <p className="text-[13px] text-bz-muted">The chart fills in day by day.</p>;
+// Re-render every second (the Earn rewards counter and the "updated" clock).
+function useNow(ms = 1000) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => { const t = setInterval(() => setNow(Date.now()), ms); return () => clearInterval(t); }, [ms]);
+  return now;
+}
+
+const timeOf = (iso) => new Date(iso).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", second: "2-digit", timeZone: "Asia/Kolkata" });
+const hm = (iso) => new Date(iso).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" });
+const signed = (v, d = 0) => `${Number(v) >= 0 ? "+" : "−"}${inr(Math.abs(Number(v) || 0), d)}`;
+const tone = (v) => (Number(v) >= 0 ? "text-bz-accent" : "text-bz-miss");
+const PART_ORDER = ["base", "income", "trading", "meme"];
+
+function LiveBadge({ asOf, fetching }) {
+  useNow(1000);
+  return (
+    <span className="inline-flex items-center gap-1.5 text-[12px] text-bz-muted" data-testid="paper-live">
+      <span className="relative flex w-2 h-2" aria-hidden>
+        <span className="absolute inline-flex w-full h-full rounded-full bg-bz-accent opacity-60 animate-ping" />
+        <span className="relative inline-flex w-2 h-2 rounded-full bg-bz-accent" />
+      </span>
+      Live prices{asOf ? ` · ${fetching ? "updating…" : `updated ${timeOf(asOf)}`}` : ""}
+    </span>
+  );
+}
+
+// Each Earn product pays by the second at its practice rate: the counter keeps ticking between refreshes.
+function EarnCard({ earn, asOf, onRedeem, busy }) {
+  const now = useNow(1000);
+  if (!(earn || []).length) return null;
+  const secs = asOf ? Math.max(0, (now - new Date(asOf).getTime()) / 1000) : 0;
+  return (
+    <Card data-testid="paper-earn">
+      <div className="flex items-baseline justify-between gap-3">
+        <Label>Earn · your income engine</Label>
+        <span className="text-[12px] text-bz-muted">Practice rates; real rates change daily</span>
+      </div>
+      <ul className="divide-y divide-bz-line">
+        {earn.map((e) => {
+          const perSec = (Number(e.per_day_inr) || 0) / 86400;
+          const rewardInr = (Number(e.reward_inr) || 0) + perSec * secs;
+          const qPerSec = e.apr ? (Number(e.principal_qty) * e.apr) / 100 / 365 / 86400 : 0;
+          const rewardQty = (Number(e.reward_qty) || 0) + qPerSec * secs;
+          return (
+            <li key={e.key} className="py-3" data-testid={`earn-${e.key}`}>
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="font-semibold text-[15px]">{e.label}</div>
+                  <div className="text-[13px] text-bz-muted">{Number(e.principal_qty).toLocaleString("en-IN", { maximumFractionDigits: e.asset === "USDT" ? 2 : 4 })} {e.asset} · since {hm(e.since)}</div>
+                </div>
+                {e.apr ? <Chip tone="bull">{e.apr}% a year</Chip> : null}
+              </div>
+              <div className="mt-2 grid grid-cols-2 gap-2">
+                <div className="rounded-bzbtn bg-bz-accent-tint px-3 py-2">
+                  <div className="text-[12px] font-semibold text-bz-accent">Earned so far</div>
+                  <div className="font-bzmono text-[17px] font-semibold tabular text-bz-accent" data-testid={`earn-reward-${e.key}`}>+₹{rewardInr.toFixed(rewardInr >= 10 ? 2 : 5)}</div>
+                  <div className="text-[11.5px] text-bz-accent tabular truncate">+{rewardQty.toFixed(e.asset === "USDT" ? 6 : 8)} {e.asset}</div>
+                </div>
+                <div className="rounded-bzbtn bg-bz-inset px-3 py-2">
+                  <div className="text-[12px] font-semibold text-bz-muted">Value now</div>
+                  <div className="text-[15px] font-semibold tabular">{inr(e.value_inr)}</div>
+                  <div className="text-[12px] text-bz-muted tabular">about {inr(e.per_day_inr, 2)} a day</div>
+                </div>
+              </div>
+              <Button variant="small" className="mt-2" onClick={() => onRedeem(e)} loading={busy === e.key} data-testid={`earn-redeem-${e.key}`}>Take it out to the trading wallet</Button>
+            </li>
+          );
+        })}
+      </ul>
+      <p className="text-[12px] text-bz-muted mt-1">Staking adds an income on top; the coin's own price still moves. USDT Earn here stands in for a principal-protected product like Shark Fin.</p>
+    </Card>
+  );
+}
+
+function PartsCard({ parts, value }) {
+  const rows = PART_ORDER.map((k) => (parts || []).find((x) => x.key === k)).filter(Boolean);
+  if (!rows.length) return null;
+  return (
+    <Card data-testid="paper-parts">
+      <Label>Your four parts, live</Label>
+      <div className="h-3 rounded-full overflow-hidden flex bg-bz-inset" aria-hidden>
+        {rows.map((x, i) => <div key={x.key} style={{ width: `${x.pct}%`, background: SERIES[i] }} className="h-full border-r-2 border-bz-card last:border-r-0" />)}
+      </div>
+      <ul className="mt-3 grid grid-cols-2 gap-2">
+        {rows.map((x, i) => (
+          <li key={x.key} className="rounded-bzbtn border border-bz-line px-3 py-2 min-w-0">
+            <div className="flex items-center gap-1.5 text-[12.5px] font-semibold text-bz-muted truncate"><span className="w-2.5 h-2.5 rounded-[3px] shrink-0" style={{ background: SERIES[i] }} aria-hidden />{x.label}</div>
+            <div className="text-[16px] font-semibold tabular mt-0.5">{inr(x.value_inr)}</div>
+            <div className="text-[12px] text-bz-muted tabular">{x.pct}% of {inrShort(value)}</div>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
+function HistoryChart({ history, ticks, start }) {
+  // Days once there are a few; before that, today's points (one every 2 minutes) so the line moves on day one.
+  const daily = (history || []).length >= 3;
+  const rows = daily ? history.map((h) => ({ date: h.date, value: h.value_inr }))
+    : [{ date: null, value: start }, ...(ticks || []).map((t) => ({ date: t.at, value: t.value_inr }))].filter((r) => r.date);
+  if (rows.length < 2) return <p className="text-[13px] text-bz-muted">The line starts moving within a few minutes, at live prices.</p>;
   const up = rows[rows.length - 1].value >= (start || rows[0].value);
+  const fmt = daily ? sdate : hm;
   return (
     <div className="h-48 -mx-2" role="img" aria-label="Paper Money value over time">
       <ResponsiveContainer width="100%" height="100%">
         <LineChart data={rows} margin={{ top: 8, right: 12, bottom: 0, left: 4 }}>
           <CartesianGrid stroke={C.line} vertical={false} />
-          <XAxis dataKey="date" tick={AXIS_TICK} tickLine={false} axisLine={false} minTickGap={36} tickFormatter={sdate} />
-          <YAxis domain={["auto", "auto"]} tick={AXIS_TICK} tickLine={false} axisLine={false} width={64} tickFormatter={lakhAxis} />
-          <Tooltip {...TOOLTIP} labelFormatter={sdate} formatter={(v) => [inr(v), "Value"]} />
+          <XAxis dataKey="date" tick={AXIS_TICK} tickLine={false} axisLine={false} minTickGap={36} tickFormatter={fmt} />
+          <YAxis domain={["auto", "auto"]} tick={AXIS_TICK} tickLine={false} axisLine={false} width={64} tickFormatter={(v) => (Math.abs(v) >= 1e5 ? `₹${(v / 1e5).toFixed(3)} L` : `₹${Math.round(v / 1000)}K`)} />
+          <Tooltip {...TOOLTIP} labelFormatter={fmt} formatter={(v) => [inr(v, 2), "Value"]} />
           <Line type="monotone" dataKey="value" stroke={up ? C.accent : C.miss} strokeWidth={2.5} dot={false} isAnimationActive={false} />
         </LineChart>
       </ResponsiveContainer>
@@ -121,13 +224,25 @@ function TradeForm({ paper, onPaper }) {
       </Card>
     );
   }
+  const pos = (paper.positions || []).find((x) => x.symbol === f.symbol);
+  const price = Number(pos?.price_inr) || 0;
+  const heldVal = Number(pos?.value_inr) || 0;
+  const feeRate = (Number(paper.fee_pct) || 0.1) / 100;
+  const pctFee = Number(paper.fee_pct) || 0.1;
+  const minTrade = Number(paper.min_trade_inr) || 100;
+  const amt = Number(f.amount_inr) || 0;
+  const max = f.side === "buy" ? Number(paper.cash_inr) || 0 : heldVal;
+  const qtyFmt = (v) => Number(v || 0).toLocaleString("en-IN", { maximumFractionDigits: v >= 1000 ? 2 : v >= 1 ? 4 : 8 });
   const trade = async (e) => {
     e.preventDefault();
     setErr(""); setOk(""); setBusy(true);
     try {
       const { data } = await api.post("/paper/trade", { symbol: f.symbol, side: f.side, amount_inr: Number(f.amount_inr) });
       onPaper(data);
-      if (f.side === "buy") setOk(`Bought ${inr(f.amount_inr)} of ${f.symbol} (practice).`);
+      if (f.side === "buy") {
+        const t = (data?.trades || [])[0];
+        setOk(t ? `Bought ${qtyFmt(t.qty)} ${f.symbol} at ${inrPrice(t.price_inr)} for ${inr(t.amount_inr + (t.fee_inr || 0))} (practice, fee ${inr(t.fee_inr, 2)}).` : `Bought ${inr(f.amount_inr)} of ${f.symbol} (practice).`);
+      }
       else {
         // The server sells at most what you hold: report the real amount from the cash that came back.
         const got = Math.max(0, Number(data?.cash_inr || 0) - Number(paper.cash_inr || 0));
@@ -144,12 +259,28 @@ function TradeForm({ paper, onPaper }) {
         <Field label="Coin"><Select value={f.symbol} onChange={(e) => { setF({ ...f, symbol: e.target.value }); setOk(""); setErr(""); }} data-testid="paper-symbol">{symbols.map((s) => <option key={s}>{s}</option>)}</Select></Field>
         <Field label="Amount"><MoneyInput value={f.amount_inr} onChange={(v) => setF({ ...f, amount_inr: v })} data-testid="paper-amount" /></Field>
       </div>
-      <Button type="submit" className="w-full" loading={busy} disabled={!Number(f.amount_inr)} data-testid="paper-submit">{f.side === "buy" ? "Practice buy" : "Practice sell"}</Button>
+      <div className="flex items-center justify-between gap-2 text-[13px]">
+        <span className="text-bz-muted tabular" data-testid="paper-preview">
+          {price ? <>≈ {qtyFmt(amt * (1 - feeRate) / price)} {f.symbol} at {inrPrice(price)} · fee {inr(amt * feeRate, 2)}</> : <>Live price at the moment you trade · fee {pctFee}%</>}
+        </span>
+        <button type="button" className="font-semibold text-bz-accent px-2 py-1 shrink-0" onClick={() => setF({ ...f, amount_inr: Math.floor(max) })} disabled={max < minTrade} data-testid="paper-max">Max</button>
+      </div>
+      <Button type="submit" className="w-full" loading={busy} disabled={!amt || amt < minTrade} data-testid="paper-submit">{f.side === "buy" ? "Practice buy" : "Practice sell"}</Button>
       {err && <p className="text-sm text-bz-miss" role="alert">{err}</p>}
       {ok && <p className="text-sm text-bz-accent font-semibold" role="status">{ok}</p>}
-      <p className="text-[12px] text-bz-muted">Cash available: {inr(paper.cash_inr)}. Trades use the live price; no real money moves.</p>
+      <p className="text-[12px] text-bz-muted">Trading wallet: {inr(paper.cash_inr)}{f.side === "sell" && held.includes(f.symbol) ? ` · you hold ${inr(heldVal)} of ${f.symbol}` : ""}. Market orders at the live price, {pctFee}% fee like KuCoin; smallest trade {inr(minTrade)}. No real money moves.</p>
     </form>
   );
+}
+
+const PART_TAG = { base: "Base", income: "Income", trading: "Trading", meme: "Meme" };
+
+function startLine(plan) {
+  const sp = plan?.split || RISK_SPLIT[plan?.risk] || RISK_SPLIT.moderate;
+  const r = (pct) => inr(1e5 * pct / 100);
+  return `${r(sp.base)} into Bitcoin, Ethereum and Solana, ${r(sp.income)} into SOL staking, USDT Earn and KCS, `
+    + `${r(sp.meme)} into BONK, PENGU and FLOKI, and ${r(sp.trading)} stays in your trading wallet for practice trades. `
+    + "Live prices, a 0.1% fee like KuCoin, and staking that pays by the second. No real money moves.";
 }
 
 export default function PaperSection({ selectedPlan }) {
@@ -167,6 +298,12 @@ export default function PaperSection({ selectedPlan }) {
       setPaper(data);
     } catch (e) { setErr(apiError(e)); } finally { setBusy(null); }
   };
+  const redeem = async (e) => {
+    if (!(await confirm({ title: `Take out ${e.label}?`, confirmLabel: "Take it out",
+      body: `Your ${e.asset} and the rewards so far go back to the trading wallet as rupees, at the live price.` }))) return;
+    setErr(""); setBusy(e.key);
+    try { setPaper((await api.post(`/paper/earn/${e.key}/redeem`)).data); } catch (x) { setErr(apiError(x)); } finally { setBusy(null); }
+  };
   const askReset = async () => {
     if (await confirm({ title: "Start Paper Money over?", danger: true, confirmLabel: "Reset paper money",
       body: "Your practice coins, trades and value history are cleared, and you get a fresh ₹1,00,000 of paper money." })) act("reset");
@@ -178,26 +315,26 @@ export default function PaperSection({ selectedPlan }) {
   const started = p && (p.started_at || (p.positions || []).length);
   if (!started) {
     return (
-      <Empty icon={Wallet} title="Practise your plan with ₹1,00,000 of paper money"
-        sub="₹45,000 of pretend money goes into the Bitcoin, Ethereum and Solana part of your plan. The rest stays as cash: the DeFi, trading and meme parts, plus ₹10,000 for practice trades. We track it at live prices, so you see how it feels before using real money."
-        action={selectedPlan ? <Button onClick={() => act("start")} loading={busy === "start"} data-testid="paper-start">Start Paper Money on this plan</Button> : <span className="text-sm text-bz-muted">Make a plan first.</span>} />
+      <div className="space-y-2">
+        <Empty icon={Wallet} title="Practise your plan with ₹1,00,000 of paper money"
+          sub={selectedPlan ? startLine(selectedPlan) : "Make a plan first. Paper Money puts ₹1,00,000 of practice money into its four parts at live prices."}
+          action={selectedPlan ? <Button onClick={() => act("start")} loading={busy === "start"} data-testid="paper-start">Start Paper Money on this plan</Button> : <span className="text-sm text-bz-muted">Make a plan first.</span>} />
+        {err && <p className="text-sm text-bz-miss text-center" role="alert">{err}</p>}
+      </div>
     );
   }
   const up = Number(p.pnl_inr) >= 0;
   const drift = p.plan_drift;
+  const b = p.bench;
   return (
     <div className="space-y-4" data-testid="paper-section">
       {drift && (
         <section className="rounded-bzcard border-2 border-bz-gold bg-bz-gold-tint px-5 py-4" data-testid="paper-drift" role="status">
-          <p className="font-semibold text-[16px]">Your practice money still follows your old split.</p>
-          <p className="text-[15px] mt-1">
-            "{drift.goal_name}" is now {drift.plan_split.map((a) => `${a.pct}% ${a.symbol}`).join(", ")}
-            {drift.not_in_plan.length > 0 && <>, but Paper Money still holds {drift.not_in_plan.join(" and ")}</>}
-            {drift.missing.length > 0 && <>{drift.not_in_plan.length ? " and has no " : ", but Paper Money has no "}{drift.missing.join(" or ")}</>}.
-          </p>
+          <p className="font-semibold text-[16px]">Your practice money doesn't follow your plan's split yet.</p>
+          <p className="text-[15px] mt-1">{drift.msg || `"${drift.goal_name}" has changed since you started.`}</p>
           <div className="flex flex-wrap items-center gap-3 mt-3">
-            <Button onClick={() => act("rebalance")} loading={busy === "rebalance"} data-testid="paper-rebalance">Rebalance to the new split</Button>
-            <span className="text-[13px] text-bz-muted">Sells and re-buys at today's prices. Your value history stays.</span>
+            <Button onClick={() => act("rebalance")} loading={busy === "rebalance"} data-testid="paper-rebalance">Rebalance into the four parts</Button>
+            <span className="text-[13px] text-bz-muted">Sells and re-buys at live prices (0.1% fee). Your history stays.</span>
           </div>
         </section>
       )}
@@ -205,38 +342,63 @@ export default function PaperSection({ selectedPlan }) {
         <div className="flex items-start justify-between gap-3 flex-wrap">
           <div>
             <Label className="mb-1">Paper Money value</Label>
-            <div className="font-bzserif text-[38px] font-semibold leading-none tabular">{inr(p.value_inr)}</div>
-            <div className={`text-[15px] font-semibold mt-1.5 ${up ? "text-bz-accent" : "text-bz-miss"}`}>{up ? "+" : "−"}{inr(Math.abs(p.pnl_inr || 0))} (<Move v={p.pnl_pct} className="!font-semibold" />)</div>
+            <div className="font-bzserif text-[38px] font-semibold leading-none tabular" data-testid="paper-value">{inr(p.value_inr)}</div>
+            <div className={`text-[15px] font-semibold mt-1.5 ${up ? "text-bz-accent" : "text-bz-miss"}`}>{up ? "+" : "−"}{inr(Math.abs(p.pnl_inr || 0))} (<Move v={p.pnl_pct} className="!font-semibold" />) since you started</div>
           </div>
-          {p.started_at && <span className="text-[12px] text-bz-muted">Started {sdate(p.started_at)} with {inr(p.start_inr)}</span>}
+          <div className="text-right space-y-1">
+            <LiveBadge asOf={p.as_of} fetching={q.isFetching} />
+            {p.started_at && <div className="text-[12px] text-bz-muted">Started {sdate(p.started_at)} with {inr(p.start_inr)}</div>}
+          </div>
         </div>
         <div className="grid grid-cols-2 gap-2 mt-4">
-          <Stat label="Cash" value={inr(p.cash_inr)} />
-          <Stat label="In coins" value={inr((Number(p.value_inr) || 0) - (Number(p.cash_inr) || 0))} />
+          <Stat label="Trading wallet" value={inr(p.cash_inr)} sub="Cash for practice trades" />
+          <Stat label="In coins" value={inr(p.coins_inr)} />
+          <Stat label="In Earn" value={inr(p.earn_inr)} sub="Staking and USDT Earn" />
+          <Stat label="Fees paid" value={inr(p.fees_inr, 2)} sub={`${p.fee_pct || 0.1}% a trade`} />
         </div>
-        <div className="mt-4"><HistoryChart history={p.history} start={p.start_inr} /></div>
+        <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-[13.5px]" data-testid="paper-pnl-split">
+          <span>On holdings now: <b className={tone(p.unrealised_inr)}>{signed(p.unrealised_inr)}</b></span>
+          <span>Booked on sells: <b className={tone(p.realised_inr)}>{signed(p.realised_inr)}</b></span>
+        </div>
+        {b && (
+          <div className="mt-3 rounded-bzbtn bg-bz-inset px-3.5 py-2.5 text-[14px]" data-testid="paper-bench">
+            If all {inr(p.start_inr)} had gone into Bitcoin alone: <b className="tabular">{inr(b.value_inr)}</b> (<Move v={b.pnl_pct} />).{" "}
+            Your plan is <b className={tone(b.ahead_inr)}>{Number(b.ahead_inr) >= 0 ? "ahead" : "behind"} by {inr(Math.abs(b.ahead_inr))}</b>.
+          </div>
+        )}
+        <div className="mt-4"><HistoryChart history={p.history} ticks={p.ticks} start={p.start_inr} /></div>
       </Card>
+      <PartsCard parts={p.parts} value={p.value_inr} />
+      <EarnCard earn={p.earn} asOf={p.as_of} onRedeem={redeem} busy={busy} />
       {(p.positions || []).length > 0 && (
-        <Card>
-          <Label>Positions</Label>
+        <Card data-testid="paper-positions">
+          <div className="flex items-baseline justify-between gap-3">
+            <Label>Coins you hold</Label>
+            <span className="text-[12px] text-bz-muted inline-flex items-center gap-1"><Coins className="w-3.5 h-3.5" aria-hidden />{p.positions.length} coins</span>
+          </div>
           <div className="overflow-x-auto -mx-5 px-5">
-            <table className="w-full text-[13px] sm:text-[14px] tabular sm:min-w-[420px]">
+            <table className="w-full text-[13px] sm:text-[14px] tabular sm:min-w-[520px]">
               <thead><tr className="text-left text-bz-muted text-[13px]">
-                <th className="py-2 pr-2 font-medium">Coin</th><th className="py-2 px-2 font-medium text-right hidden sm:table-cell">Qty</th><th className="py-2 px-2 font-medium text-right">Avg price</th>
+                <th className="py-2 pr-2 font-medium">Coin</th><th className="py-2 px-2 font-medium text-right hidden sm:table-cell">Avg buy</th>
+                <th className="py-2 px-2 font-medium text-right hidden sm:table-cell">Price now</th>
                 <th className="py-2 px-2 font-medium text-right">Value</th><th className="py-2 pl-2 font-medium text-right">P&amp;L</th></tr></thead>
               <tbody>
                 {p.positions.map((x) => (
-                  <tr key={x.symbol} className="border-t border-bz-line">
-                    <td className="py-2.5 pr-2 font-semibold">{x.symbol}</td>
-                    <td className="py-2.5 px-2 text-right hidden sm:table-cell">{Number(x.qty || 0).toLocaleString("en-IN", { maximumFractionDigits: 6 })}</td>
-                    <td className="py-2.5 px-2 text-right">{inrPrice(x.avg_price_inr)}</td>
+                  <tr key={x.symbol} className="border-t border-bz-line align-top">
+                    <td className="py-2.5 pr-2">
+                      <div className="font-semibold">{x.symbol} <span className="text-[11px] font-normal text-bz-muted">{PART_TAG[x.part] || ""}</span></div>
+                      <div className="text-[11px] text-bz-muted">{Number(x.qty || 0).toLocaleString("en-IN", { maximumFractionDigits: x.qty >= 1000 ? 0 : 6 })}{x.change_24h != null && <> · 24h <Move v={x.change_24h} /></>}</div>
+                    </td>
+                    <td className="py-2.5 px-2 text-right hidden sm:table-cell">{inrPrice(x.avg_price_inr)}</td>
+                    <td className="py-2.5 px-2 text-right hidden sm:table-cell">{inrPrice(x.price_inr)}</td>
                     <td className="py-2.5 px-2 text-right"><Rs v={x.value_inr} /></td>
-                    <td className="py-2.5 pl-2 text-right"><Move v={x.pnl_pct} /></td>
+                    <td className="py-2.5 pl-2 text-right whitespace-nowrap"><div className={tone(x.pnl_inr)}>{signed(x.pnl_inr, Math.abs(x.pnl_inr) < 100 ? 2 : 0)}</div><div className="text-[11px]"><Move v={x.pnl_pct} /></div></td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
+          <p className="text-[12px] text-bz-muted mt-2">P&amp;L includes the 0.1% buy fee, so a coin starts a little below zero, just like on an exchange.</p>
         </Card>
       )}
       <Card><TradeForm paper={p} onPaper={setPaper} /></Card>

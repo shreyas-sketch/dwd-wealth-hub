@@ -45,6 +45,7 @@ EVENTS: dict[str, str] = {
     "paper_started": "Paper Money started from a plan",
     "paper_trade": "Paper trade (props.symbol, side)",
     "paper_rebalanced": "Paper Money rebalanced to its plan's current split",
+    "paper_redeem": "Paper Money Earn product taken out (props.key)",
     "airdrop_step": "Airdrop step ticked (props.airdrop)",
     "chart_read": "Chart Reader run",
     "ask_asked": "Ask Deepak question",

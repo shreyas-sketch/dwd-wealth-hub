@@ -97,10 +97,13 @@ def test_realised_pnl_follows_the_price(client, monkeypatch):
     async def prices(syms):
         return {s: price[s] for s in syms if s in price}
     monkeypatch.setattr(paper, "_prices_inr", prices)
-    client.post("/api/paper/trade", json={"symbol": "SOL", "side": "buy", "amount_inr": 5000})   # 0.5 SOL at ₹10,000
+    # 0.1% fee a side (5 Dec): ₹5,000 buys 0.4995 SOL at ₹10,000, and the ₹5 fee is part of what it cost.
+    client.post("/api/paper/trade", json={"symbol": "SOL", "side": "buy", "amount_inr": 5000})
     price["SOL"] = 12_000.0
     t = client.post("/api/paper/trade", json={"symbol": "SOL", "side": "sell", "amount_inr": 3000}).json()["trades"][0]
-    assert abs(t["qty"] - 0.25) < 1e-9 and abs(t["pnl_inr"] - 500) < 0.01             # sold 0.25 bought for ₹2,500
+    cost = 5000 * 0.25 / 0.4995
+    assert abs(t["qty"] - 0.25) < 1e-9 and abs(t["pnl_inr"] - (3000 - 3 - cost)) < 0.01 and t["fee_inr"] == 3.0
     price["SOL"] = 8_000.0
     t = client.post("/api/paper/trade", json={"symbol": "SOL", "side": "sell", "amount_inr": 99999}).json()["trades"][0]
-    assert abs(t["qty"] - 0.25) < 1e-9 and abs(t["pnl_inr"] - (-500)) < 0.01           # the rest, at a loss
+    left = 0.4995 - 0.25
+    assert abs(t["qty"] - left) < 1e-9 and abs(t["pnl_inr"] - (left * 8000 * 0.999 - (5000 - cost))) < 0.01   # at a loss

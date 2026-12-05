@@ -189,3 +189,66 @@ def test_warmup_does_tonights_coins_first():
     for coin in ("JUP", "PIXEL", "KCS", "Magic Eden"):
         assert coin in first
     assert len(WARM_QUERIES) == len(set(WARM_QUERIES))
+
+
+# ---------------------------------------------------------------- Plan split by risk + real paper trading ----
+PLAN = {"goal_name": "2x", "target_inr": 1_000_000, "lump_sum_inr": 50_000, "monthly_inr": 10_000, "years": 5}
+
+
+def test_each_risk_level_has_its_own_four_part_split(client):
+    qa_login(client)
+    got = {}
+    for risk in ("safe", "moderate", "aggressive"):
+        p = client.post("/api/plan", json={**PLAN, "risk": risk}).json()
+        got[risk] = p
+        assert sum(x["pct"] for x in p["parts"]) == 100
+        assert sum(a["pct"] for a in p["allocation"]) == next(x["pct"] for x in p["parts"] if x["key"] == "base")
+    split = {r: [x["pct"] for x in got[r]["parts"]] for r in got}
+    assert split["safe"] == [55, 38, 5, 2] and split["moderate"] == [50, 35, 10, 5] and split["aggressive"] == [45, 30, 20, 5]
+    assert len({tuple(v) for v in split.values()}) == 3
+
+
+def test_paper_start_puts_all_four_parts_to_work_with_fees(client):
+    qa_login(client)
+    p = client.post("/api/plan", json={**PLAN, "risk": "aggressive"}).json()
+    d = client.post("/api/paper/start", json={"plan_id": p["id"]}).json()
+    parts = {x["key"]: x["value_inr"] for x in d["parts"]}
+    assert abs(parts["trading"] - 20_000) < 1 and d["cash_inr"] == 20_000.0
+    assert 29_900 < parts["income"] <= 30_000 and 44_900 < parts["base"] <= 45_000 and 4_990 < parts["meme"] <= 5_000
+    assert d["bench"] and d["bench"]["symbol"] == "BTC"
+    assert abs(d["fees_inr"] - (45_000 + 6_000 + 5_000 + 15_000) * 0.001) < 0.01   # coins + KCS + memes + SOL; USDT is free
+    assert d["unrealised_inr"] < 0 and d["realised_inr"] == 0                        # the buy fee shows, like an exchange
+    assert all(t["fee_inr"] >= 0 for t in d["trades"]) and d["ticks"]
+
+
+def test_staking_rewards_accrue_and_redeem_back_to_cash(client, mdb):
+    from datetime import timedelta
+    qa_login(client)
+    p = client.post("/api/plan", json={**PLAN, "risk": "moderate"}).json()
+    client.post("/api/paper/start", json={"plan_id": p["id"]})
+    doc = run(mdb.paper.find_one({"plan_id": p["id"]}))
+    uid = doc["_id"]
+    back = doc["earn"]["USDT-earn"]["since"] - timedelta(days=365)
+    run(mdb.paper.update_one({"_id": uid}, {"$set": {"earn.USDT-earn.since": back}}))
+    e = next(x for x in client.get("/api/paper").json()["earn"] if x["key"] == "USDT-earn")
+    assert abs(e["reward_qty"] / e["principal_qty"] - 0.05) < 1e-4                 # a year at 5%
+    cash0 = client.get("/api/paper").json()["cash_inr"]
+    after = client.post("/api/paper/earn/USDT-earn/redeem").json()
+    assert not any(x["key"] == "USDT-earn" for x in after["earn"])
+    assert abs(after["cash_inr"] - cash0 - e["value_inr"]) < 1 and after["realised_inr"] > 0
+    assert client.post("/api/paper/earn/USDT-earn/redeem").status_code == 404
+
+
+def test_trade_minimum_and_missing_small_coin_price(client, monkeypatch):
+    from features import paper
+    qa_login(client)
+    p = client.post("/api/plan", json={**PLAN, "risk": "moderate"}).json()
+    assert client.post("/api/paper/trade", json={"symbol": "BTC", "side": "buy", "amount_inr": 50}).status_code == 400
+    real = paper._prices_inr
+
+    async def no_pengu(syms):
+        return {k: v for k, v in (await real(syms)).items() if k != "PENGU"}
+    monkeypatch.setattr(paper, "_prices_inr", no_pengu)
+    d = client.post("/api/paper/start", json={"plan_id": p["id"]}).json()
+    assert "PENGU" not in {x["symbol"] for x in d["positions"]}
+    assert abs(d["cash_inr"] - (10_000 + 5_000 / 3)) < 1                              # its slice stays as cash

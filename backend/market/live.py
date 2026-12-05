@@ -29,7 +29,7 @@ IDS = {"BTC": "bitcoin", "ETH": "ethereum", "SOL": "solana", "XRP": "ripple", "B
        "DOGE": "dogecoin", "ADA": "cardano", "TRX": "tron", "AVAX": "avalanche-2", "LINK": "chainlink",
        "TON": "the-open-network", "DOT": "polkadot", "POL": "polygon-ecosystem-token", "SHIB": "shiba-inu",
        "LTC": "litecoin", "USDT": "tether", "USDC": "usd-coin", "SUI": "sui", "PEPE": "pepe", "WIF": "dogwifcoin",
-       "BONK": "bonk", "NEAR": "near", "APT": "aptos", "ARB": "arbitrum", "OP": "optimism", "UNI": "uniswap"}
+       "BONK": "bonk", "FLOKI": "floki", "PENGU": "pudgy-penguins", "KCS": "kucoin-shares", "NEAR": "near", "APT": "aptos", "ARB": "arbitrum", "OP": "optimism", "UNI": "uniswap"}
 PLATFORMS = {"ethereum": "ethereum", "bsc": "binance-smart-chain", "solana": "solana", "polygon": "polygon-pos",
              "base": "base", "arbitrum": "arbitrum-one"}
 _EVM = re.compile(r"^0x[a-fA-F0-9]{40}$")
