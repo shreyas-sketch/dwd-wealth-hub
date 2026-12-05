@@ -192,7 +192,16 @@ async def listing(user: dict = Depends(user_dep())):
     # free ones; then the soonest last day.
     flip = -1 if me and me["risk"] == "aggressive" else 1
     items.sort(key=lambda x: (x["status"] != "live", not x["fits"], flip * rank[x["risk"]], x.get("deadline") or "9999"))
-    return {"items": items, "plan_risk": me}
+    return {"items": items, "plan_risk": me, "scan": await scan_info()}
+
+
+async def scan_info() -> dict:
+    """When the automatic Airdrop Finder last looked and looks next, so members know new ones appear daily (5 Dec)."""
+    from jobs.registry import JOBS, next_slot
+    sched = JOBS["airdrops_auto"][1]
+    last = await db().job_runs.find_one({"name": "airdrops_auto"}, sort=[("at", -1)])
+    return {"next_at": iso(next_slot(sched, utcnow())), "last_at": iso(last["at"]) if last else None,
+            "daily_at": f"{sched[1]:02d}:{sched[2]:02d}" if sched[0] == "daily" else None}
 
 
 @router.post("/airdrops/{airdrop_id}/steps/{step_id}")

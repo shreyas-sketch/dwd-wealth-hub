@@ -448,3 +448,29 @@ def test_ticking_a_step_returns_the_same_card_as_the_listing(client, risk):
     listed = {a["id"]: a for a in client.get("/api/airdrops").json()["items"]}
     assert {i: a["fits"] for i, a in listed.items()} == {i: a["fits"] for i, a in before.items()}
     assert next(a for a in listed.values() if a["name"] == "Old drop")["status"] == "ended"
+
+
+# ---------------------------------------------------------------- 5 Dec: Airdrop Finder says when it scans next ----
+def test_airdrops_say_when_the_next_scan_is(client, mdb):
+    from datetime import datetime, timezone
+    from growth.clock import IST
+    qa_login(client)
+    scan = client.get("/api/airdrops").json()["scan"]
+    nxt = datetime.fromisoformat(scan["next_at"].replace("Z", "+00:00"))
+    now = datetime.now(timezone.utc)
+    assert now < nxt <= now + timedelta(days=1, minutes=1)
+    assert nxt.astimezone(IST).strftime("%H:%M") == "07:00" and scan["daily_at"] == "07:00"
+    assert scan["last_at"] is None
+    run(mdb.job_runs.insert_one({"_id": "r1", "name": "airdrops_auto", "at": now - timedelta(hours=3), "ok": True}))
+    assert client.get("/api/airdrops").json()["scan"]["last_at"] is not None
+
+
+def test_next_slot_for_each_kind_of_schedule():
+    from datetime import datetime
+    from growth.clock import IST
+    from jobs.registry import next_slot
+    at = datetime(2026, 12, 5, 20, 30, tzinfo=IST)
+    assert next_slot(("daily", 7, 0), at) == datetime(2026, 12, 6, 7, 0, tzinfo=IST)
+    assert next_slot(("daily", 7, 0), datetime(2026, 12, 5, 6, 59, tzinfo=IST)) == datetime(2026, 12, 5, 7, 0, tzinfo=IST)
+    assert next_slot(("weekly", 0, 9, 0), at) == datetime(2026, 12, 7, 9, 0, tzinfo=IST)       # 5 Dec is a Saturday
+    assert next_slot(("every", 60), at) == datetime(2026, 12, 5, 21, 30, tzinfo=IST)
