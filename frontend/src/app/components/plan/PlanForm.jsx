@@ -1,17 +1,40 @@
 // Create / edit a crypto plan: goal name, target ₹, lump sum ₹, monthly ₹, years, risk.
 import { useState } from "react";
 import { Button, Field, Input, MoneyInput, Segmented } from "../ui";
+import { SERIES } from "../chart";
 
 export const RISKS = [
   { value: "safe", label: "Safe" },
   { value: "moderate", label: "Moderate" },
   { value: "aggressive", label: "Aggressive" },
 ];
-const RISK_NOTE = {
-  safe: "Every plan is 50% coins, 35% DeFi and income, 10% trading, 5% meme. Safe: the coin half is mostly Bitcoin.",
-  moderate: "Every plan is 50% coins, 35% DeFi and income, 10% trading, 5% meme. Moderate: the coin half is Bitcoin, Ethereum and some Solana.",
-  aggressive: "Every plan is 50% coins, 35% DeFi and income, 10% trading, 5% meme. Aggressive: more Solana in the coin half. Bigger swings.",
+// The four parts by risk level (same numbers as the server's PART_SPLITS). Moderate is the split Deepak teaches.
+export const RISK_SPLIT = {
+  safe: { base: 55, income: 38, trading: 5, meme: 2 },
+  moderate: { base: 50, income: 35, trading: 10, meme: 5 },
+  aggressive: { base: 45, income: 30, trading: 20, meme: 5 },
 };
+const RISK_NOTE = {
+  safe: "More in Bitcoin and steady income, little in trading and meme coins. Smaller swings.",
+  moderate: "The split Deepak teaches: 50 / 35 / 10 / 5.",
+  aggressive: "More in trading and in Solana. Bigger swings both ways.",
+};
+const PART_NAME = { base: "coins", income: "DeFi and income", trading: "trading", meme: "meme" };
+
+function SplitPreview({ risk }) {
+  const sp = RISK_SPLIT[risk] || RISK_SPLIT.moderate;
+  return (
+    <div className="mt-2.5 rounded-bzbtn bg-bz-inset px-3 py-2.5" data-testid="plan-split-preview">
+      <div className="h-2.5 rounded-full overflow-hidden flex" aria-hidden>
+        {["base", "income", "trading", "meme"].map((k, i) => (
+          <div key={k} style={{ width: `${sp[k]}%`, background: SERIES[i] }} className="h-full" />
+        ))}
+      </div>
+      <p className="text-[13px] mt-2 tabular"><b>{sp.base}%</b> {PART_NAME.base} · <b>{sp.income}%</b> {PART_NAME.income} · <b>{sp.trading}%</b> {PART_NAME.trading} · <b>{sp.meme}%</b> {PART_NAME.meme}</p>
+      <p className="text-[12.5px] text-bz-muted mt-0.5">{RISK_NOTE[risk]}</p>
+    </div>
+  );
+}
 const EMPTY = { goal_name: "", target_inr: 1000000, lump_sum_inr: 0, monthly_inr: 5000, years: 5, risk: "moderate" };
 
 export default function PlanForm({ initial, onSubmit, onCancel, busy, error }) {
@@ -44,8 +67,9 @@ export default function PlanForm({ initial, onSubmit, onCancel, busy, error }) {
       <Field label="For how many years">
         <Segmented options={[1, 3, 5, 7, 10].map((y) => ({ value: y, label: `${y}y` }))} value={Number(f.years)} onChange={set("years")} label="Years" testid="plan-years" />
       </Field>
-      <Field label="How much risk can you take?" hint={RISK_NOTE[f.risk]}>
+      <Field label="How much risk can you take?">
         <Segmented options={RISKS} value={f.risk} onChange={set("risk")} label="Risk" testid="plan-risk" />
+        <SplitPreview risk={f.risk} />
       </Field>
       {error && <p className="text-sm text-bz-miss" role="alert">{error}</p>}
       <div className="flex flex-col sm:flex-row gap-2">

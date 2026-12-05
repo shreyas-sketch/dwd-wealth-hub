@@ -35,6 +35,7 @@ export default function PlanCard({ p, actions = null }) {
           <div className="mt-4" data-testid="plan-parts">
             <Label className="mb-2">How the money is split</Label>
             <WeightBar items={p.parts.map((x) => ({ symbol: x.label, pct: x.pct }))} />
+            {p.risk_line && <p className="text-[13px] text-bz-muted mt-2" data-testid="plan-risk-line">{p.risk_line}</p>}
             <ul className="mt-3 divide-y divide-bz-line">
               {p.parts.map((x) => (
                 <li key={x.key} className="py-2.5" data-testid={`plan-part-${x.key}`}>
@@ -92,7 +93,7 @@ export default function PlanCard({ p, actions = null }) {
               );
             })}
           </div>
-          <p className="text-[12px] text-bz-muted mt-2">{p.parts ? "Only the 50% coin part grows at these rates; the other parts are counted at the money put in. Assumptions, not predictions. Crypto can also fall." : "These growth rates are assumptions to help you plan, not predictions. Crypto can also fall."}</p>
+          <p className="text-[12px] text-bz-muted mt-2">{p.parts ? "Each part grows at its own assumed rate (listed at the bottom), shown here as one yearly rate for the whole plan. Assumptions, not predictions. Crypto can also fall." : "These growth rates are assumptions to help you plan, not predictions. Crypto can also fall."}</p>
         </div>
       )}
 

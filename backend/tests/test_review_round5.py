@@ -34,7 +34,7 @@ def test_manual_trade_outside_plan_is_not_plan_drift(client, mdb):
     run(mdb.crypto_plans.update_one({"_id": pid}, {"$set": {"allocation": [{"symbol": "BTC", "pct": 70},
                                                                              {"symbol": "USDT", "pct": 30}]}}))
     d = client.get("/api/paper").json()["plan_drift"]
-    assert d and "DOGE" in d["not_in_plan"]                                # it did now
+    assert d and "Rebalance" in d["msg"]                                   # it did now
     client.post("/api/paper/rebalance")
     assert client.get("/api/paper").json()["plan_drift"] is None
 

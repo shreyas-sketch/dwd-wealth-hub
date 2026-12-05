@@ -29,30 +29,56 @@ from util import iso, smart_round
 
 router = APIRouter(tags=["plan"])
 
-# The four parts Deepak teaches (2X Alpha deck, Day 1 slide 91 / Day 2 slide 8). Decided 4 Dec: every plan uses
-# them; only the 50% coin part is projected with the market scenarios, the rest is shown at the money put in.
-PARTS = [
-    {"key": "base", "pct": 50, "label": "Bitcoin, Ethereum, Solana", "engine": "Coin + Portfolio engines",
-     "note": "Your base. Bought every month, by DCA."},
-    {"key": "income", "pct": 35, "label": "DeFi and income", "engine": "Income engine",
-     "note": "Staking, Shark Fin, airdrops and more. Set up on Day 2."},
-    {"key": "trading", "pct": 10, "label": "Trading, on automation", "engine": "Trading engine",
-     "note": "A strategy that buys and sells by rules. Day 2 and Day 3."},
-    {"key": "meme", "pct": 5, "label": "Meme coins", "engine": "Last and least",
-     "note": "Not more than this. Only coins you have put through Coin X-Ray."},
-]
-BASE_PCT = 50
-# The coins inside the 50% base, as % of the whole plan (sums to 50). Risk only changes this split.
-ALLOCATIONS = {
-    "safe": [("BTC", 30), ("ETH", 15), ("SOL", 5)],
-    "moderate": [("BTC", 25), ("ETH", 15), ("SOL", 10)],
-    "aggressive": [("BTC", 20), ("ETH", 15), ("SOL", 15)],
+# The four parts Deepak teaches (2X Alpha deck, Day 1 slide 91 / Day 2 slide 8): 50 / 35 / 10 / 5 is the Moderate plan.
+# Risk appetite moves money between the parts (Day 2 QA, 5 Dec: every risk level showed the same split). Safe leans on
+# the base coins and steady income; Aggressive on trading. Meme coins never go above Deepak's 5% ("not more than this").
+PART_INFO = {
+    "base": {"label": "Bitcoin, Ethereum, Solana", "engine": "Coin + Portfolio engines",
+             "note": "Your base. Bought every month, by DCA."},
+    "income": {"label": "DeFi and income", "engine": "Income engine",
+               "note": "Staking, Shark Fin, airdrops and more. Set up on Day 2."},
+    "trading": {"label": "Trading, on automation", "engine": "Trading engine",
+                "note": "A strategy that buys and sells by rules. Day 2 and Day 3."},
+    "meme": {"label": "Meme coins", "engine": "Last and least",
+             "note": "Not more than 5%. Only coins you have put through Coin X-Ray."},
 }
-SPLIT_VERSION = 2
+PART_ORDER = ("base", "income", "trading", "meme")
+PART_SPLITS = {
+    "safe": {"base": 55, "income": 38, "trading": 5, "meme": 2},
+    "moderate": {"base": 50, "income": 35, "trading": 10, "meme": 5},
+    "aggressive": {"base": 45, "income": 30, "trading": 20, "meme": 5},
+}
+RISK_LINE = {
+    "safe": "Safe: more in Bitcoin and steady income, little in trading and meme coins. Smaller swings.",
+    "moderate": "Moderate: the split Deepak teaches, 50 / 35 / 10 / 5.",
+    "aggressive": "Aggressive: more in trading and in Solana. Bigger swings both ways.",
+}
+# The coins inside the base, as % of the whole plan (sums to the base part). Safe is mostly Bitcoin; Aggressive has
+# more Solana.
+ALLOCATIONS = {
+    "safe": [("BTC", 33), ("ETH", 16), ("SOL", 6)],
+    "moderate": [("BTC", 25), ("ETH", 15), ("SOL", 10)],
+    "aggressive": [("BTC", 18), ("ETH", 14), ("SOL", 13)],
+}
+SPLIT_VERSION = 3
+BASE_PCT = 50                      # Moderate's base part (kept for older callers)
+# Assumed yearly rates for the parts that aren't the base coins (the base uses the admin's Bitcoin rates, scaled
+# by its coin mix). Planning assumptions, shown on the screen, never a promise.
+PART_RATES = {
+    "income": {"bad": 3.0, "average": 6.0, "good": 9.0},      # staking / Earn yields: steady, but not guaranteed
+    "trading": {"bad": -15.0, "average": 15.0, "good": 35.0},  # rule-based strategies: can lose in a bad year
+    "meme": {"bad": -45.0, "average": 5.0, "good": 60.0},      # most meme coins go to zero; a few run
+}
+
+
+def split_for(risk: str) -> dict[str, int]:
+    return dict(PART_SPLITS.get(risk, PART_SPLITS["moderate"]))
 
 
 def allocation_for(risk: str) -> list[dict]:
     return [{"symbol": s, "pct": pct} for s, pct in ALLOCATIONS.get(risk, ALLOCATIONS["moderate"])]
+
+
 LABELS = {"bad": "Bad market", "average": "Average market", "good": "Good market"}
 # How far each coin tends to move relative to Bitcoin, up and down (an assumption for planning, not a measurement).
 COIN_FACTOR = {"BTC": 1.0, "ETH": 1.2, "SOL": 1.5, "XRP": 1.4, "USDT": 0.0}
@@ -65,28 +91,49 @@ def mix_factor(allocation: list) -> float:
 
 
 def plan_rates(base: dict, allocation: list) -> dict:
-    """The admin's Bitcoin rates scaled to this plan's mix; e.g. Safe (70/20/10 BTC/ETH/USDT) = 0.94 × Bitcoin."""
+    """The admin's Bitcoin rates scaled to the base coins' mix; e.g. Moderate (BTC/ETH/SOL 50/30/20) = 1.16 × Bitcoin."""
     f = mix_factor(allocation)
     return {k: round(float(base[k]) * f, 1) for k in ("bad", "average", "good")}
 
 
-def note_for(allocation: list) -> str:
-    return ("Only the 50% coin part (Bitcoin, Ethereum, Solana) is grown at these assumed yearly rates; they are based "
-            "on Bitcoin, and Ethereum and Solana are assumed to move further than Bitcoin both ways. The DeFi and income, "
-            "trading and meme parts are counted at the money you put in, with no growth assumed. None of this is a "
-            "promise: crypto has fallen 70–80% from its peak in past cycles and can stay down for years.")
+def part_rates(base: dict, allocation: list) -> dict[str, dict[str, float]]:
+    return {"base": plan_rates(base, allocation), **PART_RATES}
+
+
+def note_for(p: dict, base_rates: Optional[dict] = None) -> str:
+    split = split_for(p.get("risk", "moderate"))
+    r = part_rates(base_rates or {"bad": -15, "average": 15, "good": 35}, p["allocation"])
+    fmt = lambda k: " / ".join(f"{r[k][x]:+g}%" for x in ("bad", "average", "good"))  # noqa: E731
+    return (f"How each part is assumed to grow a year (bad / average / good market): the {split['base']}% coins "
+            f"{fmt('base')}, based on Bitcoin, with Ethereum and Solana moving further both ways; DeFi and income "
+            f"{fmt('income')}; trading {fmt('trading')}; meme coins {fmt('meme')}. These are assumptions to help you "
+            "plan, not a promise: crypto has fallen 70–80% from its peak in past cycles and can stay down for years.")
 
 
 def parts_for(p: dict) -> list[dict]:
+    split = split_for(p.get("risk", "moderate"))
     out = []
-    for part in PARTS:
-        row = {**part, "monthly_inr": round(p["monthly_inr"] * part["pct"] / 100),
-               "lump_inr": round(p["lump_sum_inr"] * part["pct"] / 100)}
-        if part["key"] == "base":
+    for key in PART_ORDER:
+        pct = split[key]
+        row = {"key": key, "pct": pct, **PART_INFO[key], "monthly_inr": round(p["monthly_inr"] * pct / 100),
+               "lump_inr": round(p["lump_sum_inr"] * pct / 100)}
+        if key == "base":
             row["coins"] = [{"symbol": a["symbol"], "pct": a["pct"], "monthly_inr": round(p["monthly_inr"] * a["pct"] / 100)}
                             for a in p["allocation"]]
         out.append(row)
     return out
+
+
+def equivalent_rate(lump: float, monthly: float, years: int, end: float) -> float:
+    """The single yearly rate that turns the same money into `end` (shown as 'if it grows X% a year')."""
+    lo, hi = -95.0, 300.0
+    for _ in range(80):
+        mid = (lo + hi) / 2
+        if project(lump, monthly, years, mid)[-1] < end:
+            lo = mid
+        else:
+            hi = mid
+    return round((lo + hi) / 2, 1)
 
 
 class PlanIn(BaseModel):
@@ -149,12 +196,17 @@ async def portfolio_for(user: dict) -> dict:
 
 async def shape(user: dict, p: dict, rates: dict, portfolio: Optional[dict] = None, paper: Optional[dict] = None) -> dict:
     years = p["years"]
-    rates = plan_rates(rates, p["allocation"])
-    # Only the coin part grows with the scenarios; the other parts are counted at the money put in (4 Dec).
-    share = BASE_PCT / 100
-    base = {k: project(p["lump_sum_inr"] * share, p["monthly_inr"] * share, years, rates[k]) for k in ("bad", "average", "good")}
-    flat = [(p["lump_sum_inr"] + p["monthly_inr"] * 12 * (y + 1)) * (1 - share) for y in range(years)]
-    proj = {k: [base[k][y] + flat[y] for y in range(years)] for k in base}
+    base_rates = rates
+    # Every part grows at its own assumed rate (5 Dec): the base coins with the market, income steadily, trading and
+    # meme coins with bigger swings. So the risk level changes both the split and where the plan could end up.
+    prates = part_rates(rates, p["allocation"])
+    split = split_for(p.get("risk", "moderate"))
+    proj = {}
+    for k in ("bad", "average", "good"):
+        rows = [project(p["lump_sum_inr"] * split[part] / 100, p["monthly_inr"] * split[part] / 100, years, prates[part][k])
+                for part in PART_ORDER]
+        proj[k] = [sum(r[y] for r in rows) for y in range(years)]
+    rates = {k: equivalent_rate(p["lump_sum_inr"], p["monthly_inr"], years, proj[k][-1]) for k in proj}
     yearly = [{"year": y + 1, "invested_inr": round(p["lump_sum_inr"] + p["monthly_inr"] * 12 * (y + 1)),
                "bad_inr": round(proj["bad"][y]), "average_inr": round(proj["average"][y]), "good_inr": round(proj["good"][y])}
               for y in range(years)]
@@ -174,7 +226,8 @@ async def shape(user: dict, p: dict, rates: dict, portfolio: Optional[dict] = No
             "goal_progress": {"value_inr": round(value, 2), "pct": round(min(100.0, value / p["target_inr"] * 100), 1) if value else 0.0,
                               "source": source},
             "paper_started": bool(p.get("paper_started")), "created_at": iso(p.get("created_at")),
-            "note": note_for(p["allocation"])}
+            "split": split_for(p.get("risk", "moderate")), "risk_line": RISK_LINE.get(p.get("risk", "moderate")),
+            "note": note_for(p, base_rates)}
 
 
 async def _context(user: dict) -> tuple[dict, Optional[dict], Optional[dict]]:

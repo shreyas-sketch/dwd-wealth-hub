@@ -40,6 +40,7 @@ BASE: dict[str, tuple[str, float, float, int]] = {   # name, price now, mcap (bn
     "TON": ("Toncoin", 3.1, 8, 14), "SHIB": ("Shiba Inu", 0.0000142, 8.4, 15), "DOT": ("Polkadot", 4.1, 6.3, 16),
     "LTC": ("Litecoin", 88.0, 6.6, 17), "PEPE": ("Pepe", 0.0000105, 4.4, 24), "NEAR": ("NEAR Protocol", 2.9, 3.5, 28),
     "WIF": ("dogwifhat", 0.92, 0.9, 70), "BONK": ("Bonk", 0.000021, 1.6, 55), "FLOKI": ("FLOKI", 0.000095, 0.9, 72),
+    "PENGU": ("Pudgy Penguins", 0.0034, 2.1, 60), "KCS": ("KuCoin Token", 4.5, 0.6, 120),
 }
 DESCRIPTIONS = {
     "BTC": "The first cryptocurrency: a fixed supply of 21 million coins, moved without a bank.",
