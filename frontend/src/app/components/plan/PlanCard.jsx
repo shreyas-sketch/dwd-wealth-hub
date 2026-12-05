@@ -59,15 +59,22 @@ export default function PlanCard({ p, actions = null }) {
             <WeightBar items={p.allocation} />
           </div>
         )}
-        {gp.source && gp.source !== "none" && (
+        {gp.source === "portfolio" ? (
           <div className="mt-5 pt-4 border-t border-bz-line">
             <div className="flex items-baseline justify-between text-[14px]">
-              <span>Progress: <b className="tabular">{inr(gp.value_inr)}</b> <span className="text-bz-muted">({gp.source === "portfolio" ? "real portfolio" : "practice only — paper money, not real"})</span></span>
+              <span>Progress: <b className="tabular">{inr(gp.value_inr)}</b> <span className="text-bz-muted">(real portfolio)</span></span>
               <span className="font-semibold tabular">{gpPct.toFixed(0)}%</span>
             </div>
             <Meter value={gpPct} className="mt-2" label="Goal progress" />
           </div>
-        )}
+        ) : p.practice ? (
+          // Paper Money always starts at ₹1 lakh, so it is never counted as progress towards a real goal (5 Dec).
+          <p className="mt-5 pt-4 border-t border-bz-line text-[14px]" data-testid="plan-practice-line">
+            Practice money: <b className="tabular">{inr(p.practice.value_inr)}</b>
+            {p.practice.pnl_pct != null && <span className={`tabular ${p.practice.pnl_pct < 0 ? "text-bz-miss" : "text-bz-accent"}`}> ({p.practice.pnl_pct > 0 ? "+" : p.practice.pnl_pct < 0 ? "−" : ""}{Math.abs(Number(p.practice.pnl_pct)).toFixed(1)}% since you started)</span>}
+            <span className="text-bz-muted">. Practice money doesn't count towards your goal.</span>
+          </p>
+        ) : null}
         {actions && <div className="mt-4 flex flex-wrap gap-2">{actions}</div>}
       </Card>
 

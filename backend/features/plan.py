@@ -212,11 +212,15 @@ async def shape(user: dict, p: dict, rates: dict, portfolio: Optional[dict] = No
               for y in range(years)]
     scen = [{"key": k, "label": LABELS[k], "annual_pct": rates[k], "end_value_inr": round(proj[k][-1]),
              "reaches_goal": proj[k][-1] >= p["target_inr"]} for k in ("bad", "average", "good")]
+    # Only real money counts towards the goal. Paper Money always starts at ₹1 lakh whatever the plan says, so it
+    # showed a ₹1 lakh goal as 99% done on day one (5 Dec). It is reported on its own as "practice".
     value, source = 0.0, "none"
     if portfolio and portfolio.get("total_inr"):
         value, source = portfolio["total_inr"], "portfolio"
-    elif paper and paper.get("plan_id") == p["_id"] and paper.get("started_at"):
-        value, source = paper["value_inr"], "paper"
+    practice = None
+    if paper and paper.get("plan_id") == p["_id"] and paper.get("started_at"):
+        practice = {"value_inr": round(paper["value_inr"], 2), "start_inr": paper.get("start_inr"),
+                    "pnl_inr": paper.get("pnl_inr"), "pnl_pct": paper.get("pnl_pct")}
     return {"id": p["_id"], "goal_name": p["goal_name"], "target_inr": p["target_inr"], "lump_sum_inr": p["lump_sum_inr"],
             "monthly_inr": p["monthly_inr"], "years": years, "risk": p["risk"],
             "allocation": [{"symbol": s, "pct": pct} for s, pct in ((a["symbol"], a["pct"]) for a in p["allocation"])],
@@ -225,6 +229,7 @@ async def shape(user: dict, p: dict, rates: dict, portfolio: Optional[dict] = No
             "yearly": yearly,
             "goal_progress": {"value_inr": round(value, 2), "pct": round(min(100.0, value / p["target_inr"] * 100), 1) if value else 0.0,
                               "source": source},
+            "practice": practice,
             "paper_started": bool(p.get("paper_started")), "created_at": iso(p.get("created_at")),
             "split": split_for(p.get("risk", "moderate")), "risk_line": RISK_LINE.get(p.get("risk", "moderate")),
             "note": note_for(p, base_rates)}
