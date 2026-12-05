@@ -396,3 +396,30 @@ def test_trades_sent_at_the_same_moment_are_all_kept(client, mdb, monkeypatch):
     assert any(t["id"] == "OTHER" for t in got["trades"]) and got["trades"][-1]["symbol"] == "SOL"
     s = client.post("/api/paper/trade", json={"symbol": "SOL", "side": "sell", "amount_inr": 500})
     assert s.status_code == 200 and run(mdb.paper.find_one({"_id": doc["_id"]}))["rev"] >= 3
+
+
+# ---------------------------------------------------------------- 5 Dec: reset Paper Money on every account ----
+def test_admin_resets_paper_money_on_every_account(client, mdb):
+    ids = []
+    for phone in ("+919800000101", "+919800000102"):
+        qa_login(client, phone=phone)
+        p = client.post("/api/plan", json={**PLAN, "risk": "moderate"}).json()
+        client.post("/api/paper/start", json={"plan_id": p["id"]})
+        client.post("/api/paper/trade", json={"symbol": "BTC", "side": "buy", "amount_inr": 1000})
+        ids.append(p["id"])
+    assert run(mdb.paper.count_documents({})) == 2
+    qa_login(client, role="admin")
+    assert client.post("/api/admin/paper/reset-all", json={"confirm": "reset"}).status_code == 400
+    assert run(mdb.paper.count_documents({})) >= 1                       # nothing deleted without the exact words
+    out = client.post("/api/admin/paper/reset-all", json={"confirm": "RESET ALL"}).json()
+    assert out["accounts"] == 2 and out["trades"] >= 2 and out["plans"] == 2
+    assert run(mdb.paper.count_documents({})) == 0 and run(mdb.paper_history.count_documents({})) == 0
+    assert run(mdb.paper_ticks.count_documents({})) == 0
+    assert run(mdb.crypto_plans.count_documents({"paper_started": True})) == 0
+    assert run(mdb.crypto_plans.count_documents({"_id": {"$in": ids}})) == len(ids)     # plans kept
+    assert run(mdb.admin_actions.count_documents({"action": "paper_reset_all"})) == 1
+
+
+def test_member_cannot_reset_every_account(client):
+    qa_login(client)
+    assert client.post("/api/admin/paper/reset-all", json={"confirm": "RESET ALL"}).status_code in (401, 403)
