@@ -500,6 +500,31 @@ class NoteIn(BaseModel):
     note: str = Field(..., min_length=1, max_length=800)
 
 
+class PaperResetIn(BaseModel):
+    confirm: str
+
+
+@router.post("/paper/reset-all")
+async def paper_reset_all(body: PaperResetIn, admin: dict = Admin):
+    """Reset Paper Money on every account (user, 5 Dec, before Day 2): holdings, trade history and chart are deleted;
+    plans keep everything except paper_started, so each member starts a fresh ₹1 lakh from their plan. Can't be undone,
+    so the body must say exactly "RESET ALL"."""
+    if body.confirm != "RESET ALL":
+        raise HTTPException(status_code=400, detail={"code": "confirm", "msg": 'Type "RESET ALL" to reset every account.'})
+    d = db()
+    trades = 0
+    async for doc in d.paper.find({}, {"trades": 1}):
+        trades += len(doc.get("trades") or [])
+    accounts = (await d.paper.delete_many({})).deleted_count            # holdings + trade history live here
+    days = (await d.paper_history.delete_many({})).deleted_count         # daily value snapshots
+    ticks = (await d.paper_ticks.delete_many({})).deleted_count
+    plans_reset = (await d.crypto_plans.update_many({"paper_started": True}, {"$set": {"paper_started": False}})).modified_count
+    out = {"accounts": accounts, "trades": trades, "snapshots": days, "ticks": ticks, "plans": plans_reset, "at": iso(utcnow()),
+           "by": str(admin["_id"])}
+    await d.admin_actions.insert_one({"action": "paper_reset_all", **out})
+    return out
+
+
 class NotesIn(BaseModel):
     notes: list[NoteIn]
 
