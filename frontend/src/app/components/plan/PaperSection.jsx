@@ -190,13 +190,19 @@ function HistoryChart({ history, ticks, start }) {
   if (rows.length < 2) return <p className="text-[13px] text-bz-muted">The line starts moving within a few minutes, at live prices.</p>;
   const up = rows[rows.length - 1].value >= (start || rows[0].value);
   const fmt = daily ? sdate : hm;
+  // A fresh ₹1 lakh account moves by a few hundred rupees, so rounding to ₹1,000 made every label "₹100K"
+  // (5 Dec). Small moves show full rupees; bigger ones lakhs / thousands with a decimal.
+  const vals = rows.map((r) => r.value);
+  const small = Math.max(...vals) - Math.min(...vals) < 5000;
+  const yfmt = (v) => (small ? `₹${Math.round(v).toLocaleString("en-IN")}`
+    : Math.abs(v) >= 1e5 ? `₹${Number((v / 1e5).toFixed(2))} L` : `₹${Number((v / 1000).toFixed(1))}K`);
   return (
     <div className="h-48 -mx-2" role="img" aria-label="Paper Money value over time">
       <ResponsiveContainer width="100%" height="100%">
         <LineChart data={rows} margin={{ top: 8, right: 12, bottom: 0, left: 4 }}>
           <CartesianGrid stroke={C.line} vertical={false} />
           <XAxis dataKey="date" tick={AXIS_TICK} tickLine={false} axisLine={false} minTickGap={36} tickFormatter={fmt} />
-          <YAxis domain={["auto", "auto"]} tick={AXIS_TICK} tickLine={false} axisLine={false} width={64} tickFormatter={(v) => (Math.abs(v) >= 1e5 ? `₹${Number((v / 1e5).toFixed(2))} L` : `₹${Math.round(v / 1000)}K`)} />
+          <YAxis domain={["auto", "auto"]} tick={AXIS_TICK} tickLine={false} axisLine={false} width={small ? 76 : 64} tickFormatter={yfmt} />
           <Tooltip {...TOOLTIP} labelFormatter={fmt} formatter={(v) => [inr(v, 2), "Value"]} />
           <Line type="monotone" dataKey="value" stroke={up ? C.accent : C.miss} strokeWidth={2.5} dot={false} isAnimationActive={false} />
         </LineChart>
