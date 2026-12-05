@@ -162,6 +162,21 @@ def public(a: dict, done: Optional[list] = None) -> dict:
             "updated_at": iso(a.get("updated_at"))}
 
 
+def member_item(a: dict, done: list, me: Optional[dict]) -> dict:
+    """One airdrop as a member sees it: progress, ended after its last day (India time), and whether it fits their
+    plan's risk. The listing and the step tick both use it, so ticking a step never drops "fits" (5 Dec: the tick
+    answer had no "fits", so the card jumped into the folded "Riskier than your plan" section and seemed to vanish)."""
+    a = dict(a)
+    today = utcnow().astimezone(IST).date().isoformat()
+    # Past its last day (India time) it is over, even if nobody marked it: the daily finder only ends its own
+    # listings, so a team listing stayed "Live" next to "Ended <date>" and sorted to the top (Day 2 QA, 5 Dec).
+    if a.get("status", "live") == "live" and a.get("deadline") and str(a["deadline"])[:10] < today:
+        a["status"] = "ended"
+    levels = set(me["levels"]) if me else {"low", "medium", "high"}
+    safe = bool(me and me["risk"] == "safe")
+    return {**public(a, done), "fits": risk_of(a) in levels or (safe and no_money(a))}
+
+
 @router.get("/airdrops")
 async def listing(user: dict = Depends(user_dep())):
     await plans.require(db(), user, "airdrops")
@@ -170,15 +185,9 @@ async def listing(user: dict = Depends(user_dep())):
     rows = [a async for a in db().airdrops.find({"hidden": {"$ne": True}}).sort([("status", -1), ("deadline", 1)])]
     # Past its last day (India time) it is over, even if nobody marked it: the daily finder only ends its own
     # listings, so a team listing stayed "Live" next to "Ended <date>" and sorted to the top (Day 2 QA, 5 Dec).
-    today = utcnow().astimezone(IST).date().isoformat()
-    for a in rows:
-        if a.get("status", "live") == "live" and a.get("deadline") and str(a["deadline"])[:10] < today:
-            a["status"] = "ended"
     me = await member_risk(uid)
-    fits = set(me["levels"]) if me else {"low", "medium", "high"}
     rank = {"low": 0, "medium": 1, "high": 2}
-    safe = bool(me and me["risk"] == "safe")
-    items = [{**public(a, prog.get(a["_id"], [])), "fits": risk_of(a) in fits or (safe and no_money(a))} for a in rows]
+    items = [member_item(a, prog.get(a["_id"], []), me) for a in rows]
     # Live and matched first; within that, an Aggressive plan sees the bigger opportunities first, a Safe one the
     # free ones; then the soonest last day.
     flip = -1 if me and me["risk"] == "aggressive" else 1
@@ -199,7 +208,7 @@ async def tick(airdrop_id: str, step_id: str, body: StepIn, user: dict = Depends
                                            upsert=True)
     await events.track(db(), "airdrop_step", user_id=uid, props={"airdrop": airdrop_id})
     p = await db().airdrop_progress.find_one({"_id": f"{uid}:{airdrop_id}"})
-    return public(a, p.get("done_steps", []))
+    return member_item(a, p.get("done_steps", []), await member_risk(uid))
 
 
 # ---------------------------------------------------------------- admin helpers ----
