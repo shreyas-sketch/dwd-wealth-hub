@@ -163,7 +163,7 @@ function Starter() {
         <div className="flex flex-col sm:flex-row sm:items-center gap-3">
           <p className="text-[14.5px] flex-1">
             {emptyGames && emptyCols ? "Both lists are empty, so members see a blank page." : emptyGames ? "The games list is empty." : "The collections list is empty."}{" "}
-            Load the starter list (3 games, 4 collections), then check and edit each entry. A list that already has entries is not touched.
+            Load the starter list (8 games, 10 collections), then check and edit each entry. A list that already has entries is not touched.
           </p>
           <Button variant="quiet" onClick={load} loading={busy} data-testid="nftgames-starter-load">Load the starter list</Button>
         </div>
