@@ -22,7 +22,9 @@ def test_usage_counts_each_member_once_per_feature_out_of_all_members(client):
     _member(c, 2)                                           # only looks at X-Ray and the plan screen
     c.post("/api/events", json={"name": "page_view", "props": {"path": "/app/xray"}})
     c.post("/api/events", json={"name": "page_view", "props": {"path": "/app/plan"}})
-    _member(c, 3)                                           # logs in, does nothing
+    _member(c, 3)                                           # logs in and sees only Today, which loads verdicts
+    c.post("/api/events", json={"name": "page_view", "props": {"path": "/app"}})
+    c.get("/api/verdicts/today")                            # records verdicts_viewed: must not count as opening Verdicts
     c.cookies.clear()
     qa_login(c, role="admin")                               # staff: never counted
     c.post("/api/xray", json={"query": "SOL"})
@@ -38,6 +40,7 @@ def test_usage_counts_each_member_once_per_feature_out_of_all_members(client):
     assert (f["paper"]["used"], f["paper"]["opened"]) == (1, 1)       # started + traded: one person, not two
     assert f["paper"]["uses"] >= 2
     assert f["verdicts"]["opened"] == 1 and f["verdicts"]["used"] is None   # a screen with no action: opened only
+    assert f["today"]["opened"] == 1                        # member 3 saw Today; Today's data load isn't a Verdicts visit
     assert d["active_users"] + d["inactive_users"] == total
 
     people = c.get("/api/admin/usage/xray").json()

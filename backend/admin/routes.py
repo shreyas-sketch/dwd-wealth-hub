@@ -214,31 +214,33 @@ async def day3_csv(start: str, end: str, _: dict = Admin):
 
 # ------------------------------------------------------------------ feature usage ----
 # 6 Dec: "out of all the users, how many did each thing" (e.g. 90 members, 20 ran an X-Ray, 90 made a plan).
-# For each feature: members who OPENED it (visited its screen, or a server "viewed" event) and members who USED it
+# For each feature: members who OPENED it (visited its screen, or used it) and members who USED it
 # (did its main action), each out of all members, plus how many times it was used. One person counts once per
 # feature, however many events it has (the Webinar table adds people per event, so a feature with 4 events could
-# count someone 4 times).
+# count someone 4 times). Server "viewed" events are NOT used for "opened": the Today screen loads Verdicts and
+# Radar data, which records verdicts_viewed / radar_viewed for everyone who sees Today.
+#   key, label, screens (path prefixes), "used" events, what "used" means
 #   key, label, screens (path prefixes), "opened" events, "used" events, what "used" means
-USAGE_FEATURES: list[tuple[str, str, tuple, tuple, tuple, str]] = [
-    ("today", "Today", ("/app",), (), (), ""),
-    ("xray", "Coin X-Ray", ("/app/xray",), (), ("xray_run",), "Ran a check"),
-    ("plan", "My Crypto Plan", ("/app/plan",), (), ("plan_saved",), "Saved a plan"),
-    ("paper", "Paper Money", (), (), ("paper_started", "paper_trade", "paper_rebalanced", "paper_redeem"),
+USAGE_FEATURES: list[tuple[str, str, tuple, tuple, str]] = [
+    ("today", "Today", ("/app",), (), ""),
+    ("xray", "Coin X-Ray", ("/app/xray",), ("xray_run",), "Ran a check"),
+    ("plan", "My Crypto Plan", ("/app/plan",), ("plan_saved",), "Saved a plan"),
+    ("paper", "Paper Money", (), ("paper_started", "paper_trade", "paper_rebalanced", "paper_redeem"),
      "Started, traded or rebalanced"),
-    ("airdrops", "Airdrop Finder", ("/app/airdrops",), (), ("airdrop_step",), "Ticked a step"),
-    ("nftgames", "NFT & Game Finder", ("/app/nft-games",), ("nftgames_viewed",), ("game_step",), "Ticked a game step"),
-    ("verdicts", "Crypto Verdicts", ("/app/verdicts", "/app/coin"), ("verdicts_viewed",), (), ""),
-    ("forecast", "Forecast", (), (), ("forecast_run",), "Ran a forecast"),
-    ("debate", "Debate", (), (), ("debate_run",), "Ran a debate"),
-    ("radar", "Early Coin Radar", ("/app/radar",), ("radar_viewed",), (), ""),
-    ("news", "News Decoder", ("/app/news",), ("news_viewed",), ("news_checked",), "Ran Real or hype"),
-    ("chart", "Chart Reader", ("/app/chart",), (), ("chart_read",), "Read a chart"),
-    ("ask", "Ask Deepak AI", ("/app/ask",), (), ("ask_asked",), "Asked a question"),
-    ("baskets", "Baskets", ("/app/baskets",), (), ("basket_practice", "basket_invest"), "Bought a basket"),
-    ("autopilot", "SIP Autopilot", ("/app/autopilot",), (), ("dca_plan_saved",), "Set up a plan"),
-    ("calendar", "Events Calendar", ("/app/calendar",), ("calendar_viewed",), (), ""),
-    ("p2p", "P2P Rates", ("/app/p2p",), ("p2p_viewed",), (), ""),
-    ("whatif", "What If", (), (), ("whatif_run",), "Ran a calculation"),
+    ("airdrops", "Airdrop Finder", ("/app/airdrops",), ("airdrop_step",), "Ticked a step"),
+    ("nftgames", "NFT & Game Finder", ("/app/nft-games",), ("game_step",), "Ticked a game step"),
+    ("verdicts", "Crypto Verdicts", ("/app/verdicts", "/app/coin"), (), ""),
+    ("forecast", "Forecast", (), ("forecast_run",), "Ran a forecast"),
+    ("debate", "Debate", (), ("debate_run",), "Ran a debate"),
+    ("radar", "Early Coin Radar", ("/app/radar",), (), ""),
+    ("news", "News Decoder", ("/app/news",), ("news_checked",), "Ran Real or hype"),
+    ("chart", "Chart Reader", ("/app/chart",), ("chart_read",), "Read a chart"),
+    ("ask", "Ask Deepak AI", ("/app/ask",), ("ask_asked",), "Asked a question"),
+    ("baskets", "Baskets", ("/app/baskets",), ("basket_practice", "basket_invest"), "Bought a basket"),
+    ("autopilot", "SIP Autopilot", ("/app/autopilot",), ("dca_plan_saved",), "Set up a plan"),
+    ("calendar", "Events Calendar", ("/app/calendar",), (), ""),
+    ("p2p", "P2P Rates", ("/app/p2p",), (), ""),
+    ("whatif", "What If", (), ("whatif_run",), "Ran a calculation"),
 ]
 _USAGE_KEYS = {f[0] for f in USAGE_FEATURES}
 
@@ -288,16 +290,13 @@ async def _usage(d, a: Optional[datetime], b: Optional[datetime]) -> tuple[set, 
         k, uid = _screen_of(r["_id"].get("p")), r["_id"].get("u")
         if k and uid in members:
             opened[k].add(uid)
-    by_open = {n: f[0] for f in USAGE_FEATURES for n in f[3]}
-    by_use = {n: f[0] for f in USAGE_FEATURES for n in f[4]}
-    async for r in d.events.aggregate([{"$match": match(list(by_open) + list(by_use) + ["login", "signup"])},
+    by_use = {n: f[0] for f in USAGE_FEATURES for n in f[3]}
+    async for r in d.events.aggregate([{"$match": match(list(by_use) + ["login", "signup"])},
                                        {"$group": {"_id": {"n": "$name", "u": "$user_id"}, "c": {"$sum": 1},
                                                    "t": {"$max": "$ts"}}}], allowDiskUse=True):
         n, uid = r["_id"]["n"], r["_id"]["u"]
         if uid not in members:
             continue
-        if n in by_open:
-            opened[by_open[n]].add(uid)
         if n in by_use:
             k = by_use[n]
             used[k][uid] = used[k].get(uid, 0) + r["c"]
@@ -319,7 +318,7 @@ async def usage(start: Optional[str] = None, end: Optional[str] = None, _: dict 
     pct = (lambda n: round(n / total * 100, 1) if total else 0.0)
     active = set(logged_in)
     rows = []
-    for key, label, screens, _o, actions, used_label in USAGE_FEATURES:
+    for key, label, screens, actions, used_label in USAGE_FEATURES:
         active |= opened[key]
         rows.append({"key": key, "feature": label, "opened": len(opened[key]), "opened_pct": pct(len(opened[key])),
                      "used": len(used[key]) if actions else None, "used_pct": pct(len(used[key])) if actions else None,
