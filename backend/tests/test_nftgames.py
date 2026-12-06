@@ -231,3 +231,14 @@ async def test_gaming_category_live_adapter():
          "market_cap": 1.0e9, "total_volume": 4e7, "price_change_percentage_24h": -2.5}])})
     rows = await LiveMarket(client).category_coins("gaming", 10)
     assert rows[0]["symbol"] == "IMX" and rows[0]["price_usd"] == 0.52 and "category=gaming" in seen[0]
+
+
+def test_gaming_coins_leave_out_casino_meme_and_mining_coins():
+    """6 Dec: CoinGecko's "gaming" group had RLB (casino), FLOKI (meme), GOMINING and GEOD in its top 10."""
+    rows = [{"symbol": s, "price_usd": 1.0, "market_cap_usd": cap} for s, cap in
+            [("GOMINING", 900), ("FLOKI", 800), ("GEOD", 700), ("MANA", 600), ("RLB", 500), ("AXS", 400),
+             ("ONE", 300), ("SPS", 200), ("NEWGAME", 100), ("SAND", 50), ("PIXEL", 0)]]
+    assert [r["symbol"] for r in nftgames.game_coins(rows, set())] == ["MANA", "AXS", "SAND", "PIXEL"]
+    # a coin of a game the team lists is shown too
+    assert [r["symbol"] for r in nftgames.game_coins(rows, {"newgame", None})] == ["MANA", "AXS", "NEWGAME", "SAND", "PIXEL"]
+    assert len(nftgames.game_coins([{**rows[3], "symbol": "AXS"}] * 15, set())) == 10

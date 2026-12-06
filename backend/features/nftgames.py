@@ -66,6 +66,41 @@ _SYMBOL = re.compile(r"^[A-Za-z0-9_\-]{1,80}$")
 PLATFORMS = ("phone", "computer", "browser")
 MARKETPLACES = {"magiceden": "Magic Eden", "opensea": "OpenSea", "tensor": "Tensor", "other": "Other"}
 
+# "Today's biggest gaming coins" shows only these, plus the coins of games the team lists. CoinGecko's "gaming" group
+# is broad: on 6 Dec 2026 its top 10 had a crypto casino's token (RLB), a meme coin (FLOKI), Bitcoin mining (GOMINING)
+# and a GPS network (GEOD). Every one below was in its top 250 that day, so one CoinGecko call still covers them.
+GAME_COINS = frozenset({
+    "AXS", "SLP",            # Axie Infinity
+    "SAND",                  # The Sandbox
+    "MANA",                  # Decentraland
+    "IMX",                   # Immutable (games chain: Gods Unchained, Illuvium)
+    "RON",                   # Ronin (games chain: Axie, Pixels)
+    "BEAM",                  # Beam (games chain)
+    "GALA",                  # Gala Games
+    "ENJ",                   # Enjin (game items)
+    "ILV",                   # Illuvium
+    "GODS",                  # Gods Unchained
+    "PIXEL",                 # Pixels
+    "BIGTIME",               # Big Time
+    "PRIME",                 # Parallel
+    "YGG",                   # Yield Guild Games
+    "ALICE",                 # My Neighbor Alice
+    "GHST",                  # Aavegotchi
+    "ATLAS",                 # Star Atlas
+    "MAVIA",                 # Heroes of Mavia
+    "TLM",                   # Alien Worlds
+    "GUN",                   # Off The Grid
+})
+GAMING_POOL = 240            # how many of CoinGecko's gaming coins to look through (one call, up to 250)
+
+
+def game_coins(rows: list[dict], team_coins: set[str], n: int = 10) -> list[dict]:
+    """The n largest real game coins among CoinGecko's gaming coins: the known list plus the team's own games."""
+    keep = GAME_COINS | {c.upper() for c in team_coins if c}
+    picked = [r for r in rows if (r.get("symbol") or "").upper() in keep and r.get("price_usd")]
+    return sorted(picked, key=lambda r: r.get("market_cap_usd") or 0, reverse=True)[:n]
+
+
 GAME_TIPS = [
     "Use a separate wallet only for games. Keep in it only what the game needs.",
     "No real game asks for your seed phrase or private key. Anyone who asks for it is stealing.",
@@ -334,12 +369,13 @@ async def games(user: dict = Depends(user_dep())):
     uid = str(user["_id"])
     rows = [g async for g in db().games.find({"status": {"$ne": "hidden"}}).sort("created_at", 1)]
     prog = {p["game_id"]: p.get("done_steps", []) async for p in db().game_progress.find({"user_id": uid})}
-    rate, px, top = await asyncio.gather(_rate(), _prices([g.get("coin") for g in rows]), market.category_top("gaming", 10))
+    rate, px, top = await asyncio.gather(_rate(), _prices([g.get("coin") for g in rows]), market.category_top("gaming", GAMING_POOL))
     order = {"free": 0, "tokens": 1, "nft": 2}
     items = [game_public(g, prog.get(g["_id"], []), _money(px.get((g.get("coin") or "").upper()), rate)) for g in rows]
     items.sort(key=lambda x: order.get(x["start_cost"], 3))               # free to start first; stable within a group
     coins = [{"symbol": r["symbol"], "name": r.get("name"), "rank": r.get("rank"),
-              "market_cap_usd": r.get("market_cap_usd"), **(_money(r, rate) or {})} for r in top if r.get("price_usd")]
+              "market_cap_usd": r.get("market_cap_usd"), **(_money(r, rate) or {})}
+             for r in game_coins(top, {g.get("coin") for g in rows})]
     await events.track(db(), "nftgames_viewed", user_id=uid, props={"tab": "games"})
     return {"items": items, "gaming_coins": coins, "usd_inr": round(rate, 2), "tips": GAME_TIPS, "as_of": iso(utcnow())}
 
