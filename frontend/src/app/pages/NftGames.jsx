@@ -1,11 +1,13 @@
 // /app/nft-games — NFT & Game Finder. Two tabs (?tab=games | nfts):
 //   Games: crypto games to play and earn, each with its cost to start, how you earn, the game coin's price in rupees,
-//          X-Ray of the coin and the site, and a step checklist (tick → POST). Below: today's biggest gaming coins.
+//          X-Ray of the coin and the site, and a step checklist (tick → POST). Below: 8 game coins picked for the
+//          risk level of the member's plan (like the Airdrop Finder).
 //   NFTs:  collections worth knowing, each with what holders get, a risk note and the floor in its coin and in rupees
 //          (live from Magic Eden for Solana collections, else typed in by the team). Below: trending on Magic Eden.
+import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useNavigate, useSearchParams } from "react-router-dom";
-import { AlertTriangle, CheckSquare, ExternalLink, Gamepad2, Globe, Image as ImageIcon, Lightbulb, Monitor, ScanSearch, Smartphone, Square } from "lucide-react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { AlertTriangle, CheckSquare, ExternalLink, Gamepad2, Globe, Image as ImageIcon, Lightbulb, Monitor, ScanSearch, ShieldCheck, Smartphone, Square } from "lucide-react";
 import { useFeature } from "@/context/AuthContext";
 import { api } from "@/lib/api";
 import { ago, hdate, inr, inrPrice } from "@/lib/format";
@@ -161,21 +163,55 @@ function GameCard({ g }) {
 // A coin's size (market value) in rupees: ₹8,976 Cr · ₹42 L
 const size = (v) => (v >= 1e7 ? `₹${Math.round(v / 1e7).toLocaleString("en-IN")} Cr` : `₹${Math.round(v / 1e5).toLocaleString("en-IN")} L`);
 
-function GamingCoins({ coins, rate }) {
+const TOKEN_RISK = {
+  low: { label: "Lower risk", tone: "bull" },
+  medium: { label: "Medium risk", tone: "gold" },
+  high: { label: "Higher risk", tone: "bear" },
+};
+
+const LEVELS = [["safe", "Safe"], ["moderate", "Moderate"], ["aggressive", "Aggressive"]];
+
+// 8 game coins for each risk level, no coin in two lists. Opens on the member's own plan; the switch shows the others.
+function GameTokens({ t, rate }) {
   const navigate = useNavigate();
-  if (!(coins || []).length) return null;
+  const [lvl, setLvl] = useState(null);
+  if (!t) return null;
+  const me = t.plan_risk;
+  const sets = t.sets || { [t.risk]: { picked: t.picked, items: t.items || [] } };
+  const show = lvl || t.risk;
+  const cur = sets[show] || { items: [] };
+  if (!Object.values(sets).some((x) => (x.items || []).length)) return null;
+  const own = me ? me.risk : null;
   return (
-    <Card data-testid="gaming-coins">
-      <h2 className="font-bzdisplay text-[20px] font-bold leading-tight">Today's biggest gaming coins</h2>
-      <p className="text-[14px] text-bz-muted mt-1">The largest coins of real crypto games and gaming networks, by size, with prices in rupees. Big is not the same as safe: X-Ray a coin before you buy it.</p>
-      <ul className="mt-3 divide-y divide-bz-line">
-        {coins.map((c, i) => (
-          <li key={c.symbol} className="flex items-center gap-3 py-2.5">
-            <span className="w-5 text-[13px] text-bz-muted tabular text-right shrink-0">{i + 1}</span>
+    <Card data-testid="game-tokens">
+      <h2 className="font-bzdisplay text-[20px] font-bold leading-tight">8 game coins for each risk level</h2>
+      {me ? (
+        <div className="mt-2 rounded-bzcard border-2 border-bz-accent bg-bz-accent-tint px-4 py-3" data-testid="game-tokens-for-you">
+          <p className="flex items-center gap-2 font-semibold text-[15.5px]"><ShieldCheck className="w-5 h-5 text-bz-accent shrink-0" aria-hidden />Your plan is {me.name}</p>
+          <p className="text-[14px] mt-1">Your plan{me.goal_name ? ` "${me.goal_name}"` : ""} is {me.name}, so we open on the {me.name} list. Change your risk level in <Link to="/app/plan" className="font-semibold text-bz-accent">My Crypto Plan</Link> and this changes with it.</p>
+        </div>
+      ) : (
+        <p className="text-[14px] mt-2" data-testid="game-tokens-no-plan"><b>Make your crypto plan</b> and we'll open on the list that fits your risk level. <Link to="/app/plan" className="font-semibold text-bz-accent">Make my plan</Link></p>
+      )}
+      <Segmented className="mt-3" label="Risk level" testid="game-tokens-level" value={show} onChange={setLvl}
+        options={LEVELS.map(([v, l]) => ({ value: v, label: own === v ? `${l} (your plan)` : l }))} />
+      <p className="text-[14px] mt-2" data-testid="game-tokens-picked"><b>{LEVELS.find(([v]) => v === show)?.[1]}:</b> {cur.picked}. No coin is in two lists.</p>
+      <p className="text-[13px] text-bz-muted mt-1">Only coins of real crypto games and gaming networks, each on Binance or KuCoin. Prices from CoinGecko, in rupees. Almost every game coin is far below its high: X-Ray a coin before you buy it.</p>
+      <ul className="mt-2 divide-y divide-bz-line" data-testid={`game-tokens-list-${show}`}>
+        {(cur.items || []).map((c) => (
+          <li key={c.symbol} className="flex items-center gap-3 py-3" data-testid={`game-token-${c.symbol}`}>
             <CoinBadge symbol={c.symbol} size={34} />
             <span className="min-w-0 flex-1">
-              <span className="block text-[15px] font-semibold truncate">{c.name || c.symbol}</span>
-              <span className="block text-[12.5px] text-bz-muted truncate">{c.market_cap_usd && rate ? `Size ${size(c.market_cap_usd * rate)}` : c.symbol}</span>
+              <span className="block text-[15px] font-semibold truncate">{c.name || c.symbol} <span className="text-bz-muted font-normal">{c.symbol}</span></span>
+              {c.what && <span className="block text-[12.5px] text-bz-muted truncate">{c.what}</span>}
+              <span className="mt-1 flex flex-wrap gap-1.5">
+                {TOKEN_RISK[c.risk] && <Chip tone={TOKEN_RISK[c.risk].tone}>{TOKEN_RISK[c.risk].label}</Chip>}
+                {(c.venues || []).length > 0 && <Chip tone="muted">On {c.venues.join(" and ")}</Chip>}
+              </span>
+              <span className="block text-[12.5px] text-bz-muted mt-1">
+                {c.market_cap_usd && rate ? `Size ${size(c.market_cap_usd * rate)}` : ""}
+                {c.from_high_pct != null ? `${c.market_cap_usd && rate ? " · " : ""}${Math.abs(c.from_high_pct)}% below its high` : ""}
+              </span>
             </span>
             <span className="text-right shrink-0">
               <span className="block text-[15px] font-semibold tabular">{inrPrice(c.inr)}</span>
@@ -202,7 +238,7 @@ function GamesTab({ q }) {
             ? <div className="grid gap-3 md:grid-cols-2 items-start">{d.items.map((g) => <GameCard key={g.id} g={g} />)}</div>
             : <Empty icon={Gamepad2} title="No games listed right now" sub="Our team adds games after checking them. Look again soon." />}
           <Tips title="Stay safe with crypto games" tips={d.tips} />
-          <GamingCoins coins={d.gaming_coins} rate={d.usd_inr} />
+          <GameTokens t={d.game_tokens} rate={d.usd_inr} />
         </div>
       )}
     </Loadable>
