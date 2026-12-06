@@ -108,6 +108,13 @@ class LiveMarket:
                                                     "price_change_percentage": "24h"})
         return [_row(m) for m in d]
 
+    async def category_coins(self, category: str, n: int) -> list[dict]:
+        """The n largest coins of one CoinGecko category (e.g. "gaming"), largest first. One call."""
+        d = await self._get(f"{CG}/coins/markets", {"vs_currency": "usd", "category": category,
+                                                    "order": "market_cap_desc", "per_page": min(n, 250), "page": 1,
+                                                    "price_change_percentage": "24h"})
+        return [_row(m) for m in d]
+
     async def prices(self, symbols: list[str]) -> dict[str, dict]:
         ids = {}
         for s in symbols:

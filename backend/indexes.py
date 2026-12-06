@@ -45,6 +45,7 @@ INDEXES = [
     ("paper_ticks", [("user_id", 1), ("at", -1)], {}),                # Paper Money's intraday chart (5 Dec)
     ("paper_ticks", [("at", 1)], {"expireAfterSeconds": 3 * 86400}),
     ("xray_checks", [("user_id", 1), ("at", -1)], {}),
+    ("game_progress", [("user_id", 1)], {}),                           # NFT & Game Finder: a member's ticked steps
     ("ask_threads", [("user_id", 1), ("updated_at", -1)], {}),
     ("anon_usage", [("at", 1)], {"expireAfterSeconds": 3 * 86400}),
     ("billing_events", [("at", 1)], {"expireAfterSeconds": 90 * 86400}),   # webhook de-duplication

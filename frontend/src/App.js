@@ -19,6 +19,7 @@ const Verdicts = lazy(() => import("@/app/pages/Verdicts"));
 const CoinPage = lazy(() => import("@/app/pages/CoinPage"));
 const MyPlan = lazy(() => import("@/app/pages/MyPlan"));
 const Airdrops = lazy(() => import("@/app/pages/Airdrops"));
+const NftGames = lazy(() => import("@/app/pages/NftGames"));
 const Autopilot = lazy(() => import("@/app/pages/Autopilot"));
 const ChartReader = lazy(() => import("@/app/pages/ChartReader"));
 const Ask = lazy(() => import("@/app/pages/Ask"));
@@ -58,6 +59,7 @@ export default function App() {
                 <Route path="coin/:symbol" element={<CoinPage />} />
                 <Route path="plan" element={<MyPlan />} />
                 <Route path="airdrops" element={<Airdrops />} />
+                <Route path="nft-games" element={<NftGames />} />
                 <Route path="autopilot" element={<Autopilot />} />
                 <Route path="chart" element={<ChartReader />} />
                 <Route path="ask" element={<Ask />} />

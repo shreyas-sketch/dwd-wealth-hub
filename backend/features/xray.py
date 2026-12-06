@@ -40,7 +40,7 @@ LEGIT_DOMAINS = {"kucoin.com", "binance.com", "coindcx.com", "wazirx.com", "mudr
                  "phantom.app", "metamask.io", "coingecko.com", "coinmarketcap.com", "delta.exchange",
                  "etherscan.io", "solscan.io", "bscscan.com", "jup.ag", "raydium.io", "uniswap.org",
                  "zebpay.com", "giottus.com", "bitbns.com", "okx.com", "bybit.com", "tradingview.com",
-                 "opensea.io", "pancakeswap.finance", "trustwallet.com", "magiceden.io"}
+                 "opensea.io", "pancakeswap.finance", "trustwallet.com", "magiceden.io", "tensor.trade"}
 # Price and explorer sites that list every coin, scams included: a link to one isn't "a crypto site we don't know",
 # but it doesn't vouch for the coin either, so it gets no green flag (Day 2 QA, 4 Dec: a dexscreener link in a tip
 # was called "Not a crypto site we know").
@@ -102,7 +102,7 @@ LINK_WORDS = ("airdrop", "claim", "giveaway", "double", "bonus", "reward", "conn
               "verify", "validate", "support", "recover", "unlock", "kyc", "free-crypto", "doubler", "profit",
               "earn", "mining", "payout", "withdraw", "wallet-sync", "presale", "restore", "seed-phrase", "rectify")
 # Bump when the X-Ray rules change, so saved results (the radar) are checked again under the new rules.
-XRAY_RULES_VERSION = 8
+XRAY_RULES_VERSION = 9
 
 URL_RE = re.compile(r"(https?://[^\s]+|(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)+(?:/[^\s]*)?)", re.I)
 EVM_RE = re.compile(r"^0x[a-fA-F0-9]{40}$")

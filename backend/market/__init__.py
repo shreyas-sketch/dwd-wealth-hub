@@ -335,6 +335,25 @@ async def top_rows() -> list[dict]:
         return await _shared_get("top", 6 * 3600) or []
 
 
+async def category_top(category: str, n: int = 10) -> list[dict]:
+    """The n largest coins of one CoinGecko category (NFT & Game Finder: "gaming"). One CoinGecko call, cached
+    15 minutes; the last good copy is kept in Mongo for up to 6 hours, so a CoinGecko cool-down shows slightly old
+    prices instead of an empty list. [] when nothing can be read."""
+    p = provider()
+    if not hasattr(p, "category_coins"):
+        return []
+
+    async def fetch():
+        rows = [r for r in await p.category_coins(category, n + 10) if r and is_plain_coin(r)][:n]
+        if rows:
+            await _shared_put(f"cat:{category}", rows)
+        return rows
+    try:
+        return (await _cached(f"cat:{category}:{n}", 900, fetch))[:n]
+    except Exception:  # noqa: BLE001
+        return (await _shared_get(f"cat:{category}", 6 * 3600) or [])[:n]
+
+
 def match_row(q: str, rows: list[dict]) -> Optional[dict]:
     """The coin a person means by 'eth', 'Ethereum', 'ripple' or 'kucoin', from the top-coins list (largest first)."""
     ql = " ".join(q.lower().split())

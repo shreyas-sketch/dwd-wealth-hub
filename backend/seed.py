@@ -146,6 +146,11 @@ async def seed_demo(db) -> dict:
         from features.airdrops import AirdropIn, save
         for r in rows:
             await save(AirdropIn(**{"status": "live", **r}))
+    async def nftgames_step():
+        from features.nftgames import load_starter
+        out["nftgames"] = await load_starter()
+
+    await _step(out, "nftgames", nftgames_step)
     if not await db.baskets.count_documents({}):
         from features.baskets import BasketIn, save
         for b in [

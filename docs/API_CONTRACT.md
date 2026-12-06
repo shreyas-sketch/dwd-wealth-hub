@@ -19,7 +19,7 @@ for `trial_days` (admin setting, default 3) so webinar attendees can use everyth
 
 Feature keys (used in `features`, `locked` errors, and the frontend):
 `whatif, xray, verdicts, verdict_details, forecast, debate, pulse, watchlist, monday_picks, plan, paper_trade,
-airdrops, autopilot, chart, ask, baskets, radar, calendar, p2p, news`
+airdrops, nftgames, autopilot, chart, ask, baskets, radar, calendar, p2p, news`
 
 ## Auth
 
@@ -147,6 +147,20 @@ Paper: `{start_inr, cash_inr, value_inr, pnl_inr, pnl_pct, positions: [{symbol, 
 steps: [{id, text}], done_steps: [id], xray: {label, score}}]}`
 `POST /airdrops/{id}/steps/{step_id}` `{done: bool}` → the item.
 
+## NFT & Game Finder (lite+)
+
+`GET /nftgames/games` → `{items: [{id, name, chain, genre, platforms: ["phone"|"computer"|"browser"], start_cost: "free|nft|tokens",
+cost_note, earn, coin, link, link_verified, link_blocked, description, risk_note, steps: [{id, text}], done_steps: [id],
+xray_coin: {label, score}, xray_site: {label, score} | null, xray, price: {usd, inr, change_24h} | null}],
+gaming_coins: [{symbol, name, rank, market_cap_usd, usd, inr, change_24h}], usd_inr, tips: [str], as_of}`
+`POST /nftgames/games/{id}/steps/{step_id}` `{done: bool}` → the item.
+`GET /nftgames/nfts` → `{items: [{id, name, chain, marketplace: "magiceden|opensea|tensor|other", marketplace_name, me_symbol,
+link, link_blocked, holders_get, risk_note, description, xray: {label, score},
+floor: {amount, unit, inr, source: "magiceden|team", listed, volume_7d, as_of} | null}],
+trending: [{symbol, name, floor_sol, floor_inr, link}], magic_eden: "live|fake|off", usd_inr, tips: [str], as_of}`
+- `link` is null and `link_blocked` true when X-Ray calls the link a likely scam.
+- `trending` is `[]` when Magic Eden is off, does not answer or sends no rows.
+
 ## SIP Autopilot (lite: BTC monthly; pro: BTC/ETH/SOL/XRP weekly or monthly)
 
 | Method | Path | Body / Returns |
@@ -243,6 +257,9 @@ offers: [{merchant, price, min_inr, max_inr, completion_pct, orders, payment: [s
 | GET | /admin/settings/spec | `{fields: {<field>: {label, min, max, integer, unit}}, max_crash_levels}`: the limits the server checks. |
 | GET | /admin/vendors | `{vendors: [{name, mode}], ai_pools: [{pool: "fast\|strong\|vision", size, in_flight, waiting, queue_wait_s, rejected}], ai_calls: [{task, ok, failed, last_error, last_error_at}]}` (this worker; `last_error` says why a feature used its backup answer) |
 | GET / POST / PUT / DELETE | /admin/airdrops[/{id}] | Airdrop fields (no done_steps). `steps: [{id?, text}]` (max 30): send back each loaded step's `id` so members' ticks stay on that step when steps are reordered; steps without an id reuse an old id with the same text or get a new one. Ticks on removed steps are dropped. |
+| GET / POST / PUT / DELETE | /admin/games[/{id}] | Game fields (no done_steps, no price). Steps work as in airdrops. The coin and the site are X-Rayed on save. |
+| GET / POST / PUT / DELETE | /admin/nft-collections[/{id}] | Collection fields: `me_symbol` (Solana, live floor), or `floor` + `floor_unit` typed in. GET also returns `magic_eden: "live\|fake\|off"`. |
+| POST | /admin/nftgames/starter | Fills an empty games list and an empty collections list with the starter entries → `{games, collections}` (numbers added). |
 | GET / POST / PUT / DELETE | /admin/baskets[/{id}] | Basket fields |
 | GET / POST / PUT / DELETE | /admin/events[/{id}] | Event fields |
 | GET / POST | /admin/picks | `{week_of, published, picks: [{symbol, reasoning}]}`; `GET /admin/picks/suggest` → 2 suggested coins |

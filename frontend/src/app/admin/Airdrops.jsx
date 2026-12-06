@@ -10,11 +10,11 @@ import { XrayChip } from "../components/common";
 import { CrudPage, textareaCls } from "./shared";
 
 let rowSeq = 0;
-const newRow = (text = "", id = null) => ({ key: `r${++rowSeq}`, id, text });
+export const newRow = (text = "", id = null) => ({ key: `r${++rowSeq}`, id, text });
 
 const blank = { name: "", coin: "", chain: "", status: "live", risk: "", reward: "", cost: "", deadline: "", link: "", description: "", steps: [] };
 
-function StepsEditor({ rows, onChange }) {
+export function StepsEditor({ rows, onChange }) {
   const update = (i, patch) => onChange(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
   const move = (i, d) => {
     const j = i + d;

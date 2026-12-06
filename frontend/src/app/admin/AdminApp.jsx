@@ -11,6 +11,7 @@ import Webinar from "./Webinar";
 import AdminAccuracy from "./Accuracy";
 import Users from "./Users";
 import AdminAirdrops from "./Airdrops";
+import AdminNftGames from "./NftGames";
 import AdminBaskets from "./Baskets";
 import AdminEvents from "./Events";
 import AdminPicks from "./Picks";
@@ -27,6 +28,7 @@ export const GROUPS = [
   { name: "People", pages: [{ path: "users", label: "Users", el: Users }] },
   { name: "Content", pages: [
     { path: "airdrops", label: "Airdrops", el: AdminAirdrops },
+    { path: "nft-games", label: "NFT & Games", el: AdminNftGames },
     { path: "baskets", label: "Baskets", el: AdminBaskets },
     { path: "events", label: "Events calendar", el: AdminEvents },
     { path: "picks", label: "Monday Picks", el: AdminPicks },

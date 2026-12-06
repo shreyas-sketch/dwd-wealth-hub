@@ -57,6 +57,7 @@ each scheduled job run once. Load test: `docs/LOAD_TEST.md`.
 | Crypto Verdicts (+ Pulse, Cycle Meter, watchlist, Monday Picks) | verdicts only | full; 10 Forecasts + 10 Debates | unlimited |
 | My Crypto Plan + Paper Money | view | 1 plan, trades | 3 plans |
 | Airdrop Finder · Chart Reader | — | ✓ · 10/month | ✓ · unlimited |
+| NFT & Game Finder (5 Dec, see `docs/NFT_GAME_FINDER.md`) | — | ✓ | ✓ |
 | SIP Autopilot | — | BTC monthly | BTC/ETH/SOL/XRP weekly/monthly |
 | Ask Deepak AI · Baskets · Coin Radar · Events Calendar · P2P Rates · News Decoder | — | — | ✓ |
 

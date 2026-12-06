@@ -56,6 +56,17 @@ KUCOIN_LIST = BINANCE_LIST + ["KCS", "ONDO", "JUP"]
 NEW_POOL = [("KAITO", "Kaito"), ("BERA", "Berachain"), ("HYPE", "Hyperliquid"), ("MOVE", "Movement"),
             ("PENGU", "Pudgy Penguins"), ("VIRTUAL", "Virtuals Protocol"), ("USUAL", "Usual"), ("ME", "Magic Eden"),
             ("LAYER", "Solayer"), ("ANIME", "Animecoin")]
+# Game coins for the NFT & Game Finder: name, price now, mcap (bn USD), rank, official site. SAMPLE numbers.
+GAMING: dict[str, tuple[str, float, float, int, str]] = {
+    "IMX": ("Immutable", 0.52, 1.02, 62, "https://www.immutable.com"),
+    "SAND": ("The Sandbox", 0.21, 0.52, 95, "https://www.sandbox.game"),
+    "GALA": ("Gala", 0.011, 0.5, 98, "https://gala.com"),
+    "MANA": ("Decentraland", 0.24, 0.46, 105, "https://decentraland.org"),
+    "RON": ("Ronin", 0.48, 0.33, 135, "https://roninchain.com"),
+    "AXS": ("Axie Infinity", 1.9, 0.31, 140, "https://axieinfinity.com"),
+    "BEAM": ("Beam", 0.0052, 0.26, 160, "https://onbeam.com"),
+    "PIXEL": ("Pixels", 0.021, 0.07, 420, "https://www.pixels.xyz"),
+}
 TRENDING_POOL = ["PEPE", "WIF", "BONK", "FLOKI", "SUI", "TON", "NEAR", "DOGE", "SHIB", "HYPE", "KAITO"]
 
 
@@ -105,6 +116,10 @@ class FakeMarket:
             anchors = [("2020-01", px * 0.35), ("2021-11", px * 2.4), ("2022-12", px * 0.4), ("2024-12", px * 1.5),
                        (end.strftime("%Y-%m"), px)]
             vol = 0.035
+        elif symbol in GAMING:
+            px = GAMING[symbol][1]
+            anchors = [("2021-11", px * 9), ("2022-12", px * 1.6), ("2024-03", px * 3.2), (end.strftime("%Y-%m"), px)]
+            vol = 0.045
         else:
             r = _rng("base", symbol)
             px = 10 ** r.uniform(-4, 1)
@@ -121,9 +136,9 @@ class FakeMarket:
         return out
 
     def _coin(self, symbol: str) -> Optional[dict]:
-        if symbol not in BASE and symbol not in dict(NEW_POOL):
+        if symbol not in BASE and symbol not in dict(NEW_POOL) and symbol not in GAMING:
             return None
-        name, _, mcap_bn, rank = BASE.get(symbol, (dict(NEW_POOL).get(symbol, symbol), 0, 0.4, 180))
+        name, _, mcap_bn, rank = BASE.get(symbol) or GAMING.get(symbol, ())[:4] or (dict(NEW_POOL).get(symbol, symbol), 0, 0.4, 180)
         if symbol in ("USDT", "USDC"):
             px, prev = 1.0, 1.0
         else:
@@ -133,15 +148,17 @@ class FakeMarket:
         vol_ratio = 0.035 + _rng("v", symbol).random() * 0.06
         ath = max(p for _, p in self._series(symbol, 1900)) if symbol not in ("USDT", "USDC") else 1.0
         genesis = {"BTC": "2009-01-03", "ETH": "2015-07-30", "SOL": "2020-03-16", "XRP": "2012-06-02"}.get(
-            symbol, "2019-01-01" if symbol in BASE else (_today() - timedelta(days=40)).isoformat())
+            symbol, "2019-01-01" if symbol in BASE else "2021-03-01" if symbol in GAMING
+            else (_today() - timedelta(days=40)).isoformat())
         return {"id": symbol.lower(), "symbol": symbol, "name": name, "rank": rank, "price_usd": px,
                 "market_cap_usd": mcap, "volume_24h_usd": mcap * vol_ratio,
                 "change_24h": round((px / prev - 1) * 100, 2) if prev else 0.0, "ath_usd": ath,
                 "chain": {"SOL": "solana", "BONK": "solana", "WIF": "solana", "PEPE": "ethereum", "SHIB": "ethereum",
                           "LINK": "ethereum", "FLOKI": "ethereum"}.get(symbol),
-                "contract": None, "genesis_date": genesis, "categories": [],
+                "contract": None, "genesis_date": genesis, "categories": ["Gaming (GameFi)"] if symbol in GAMING else [],
                 **_supply(symbol, mcap, px),
-                "description": DESCRIPTIONS.get(symbol, f"{name} is a crypto token."), "homepage": None}
+                "description": DESCRIPTIONS.get(symbol, f"{name} is a crypto token."),
+                "homepage": GAMING[symbol][4] if symbol in GAMING else None}
 
     async def exchange_daily(self, symbol: str, days: int) -> list[tuple[str, float]]:
         return await self.history(symbol, days) if self._coin(symbol.upper()) else []
@@ -185,7 +202,16 @@ class FakeMarket:
         for s, name in NEW_POOL:
             if sym == s or q.lower() == name.lower():
                 return self._coin(s)
+        for s, row in GAMING.items():
+            if sym == s or q.lower() == row[0].lower():
+                return self._coin(s)
         return None
+
+    async def category_coins(self, category: str, n: int) -> list[dict]:
+        """The largest coins of one CoinGecko category. Sample data knows one category: gaming."""
+        if category != "gaming":
+            return []
+        return [self._coin(s) for s in sorted(GAMING, key=lambda k: GAMING[k][3])][:n]
 
     async def global_stats(self) -> dict:
         btc = self._coin("BTC")
