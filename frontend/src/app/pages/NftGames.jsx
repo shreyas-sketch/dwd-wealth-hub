@@ -167,7 +167,7 @@ function GamingCoins({ coins, rate }) {
   return (
     <Card data-testid="gaming-coins">
       <h2 className="font-bzdisplay text-[20px] font-bold leading-tight">Today's biggest gaming coins</h2>
-      <p className="text-[14px] text-bz-muted mt-1">The largest game coins by size, with prices in rupees. Big is not the same as safe: X-Ray a coin before you buy it.</p>
+      <p className="text-[14px] text-bz-muted mt-1">The largest coins of real crypto games and gaming networks, by size, with prices in rupees. Big is not the same as safe: X-Ray a coin before you buy it.</p>
       <ul className="mt-3 divide-y divide-bz-line">
         {coins.map((c, i) => (
           <li key={c.symbol} className="flex items-center gap-3 py-2.5">
