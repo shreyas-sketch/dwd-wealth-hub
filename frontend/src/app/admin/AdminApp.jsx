@@ -8,6 +8,7 @@ import Logo from "../components/Logo";
 import { Button, Card, Spinner } from "../components/ui";
 import Pulse from "./Pulse";
 import Webinar from "./Webinar";
+import Usage from "./Usage";
 import AdminAccuracy from "./Accuracy";
 import Users from "./Users";
 import AdminAirdrops from "./Airdrops";
@@ -24,7 +25,7 @@ import AdminVendors from "./Vendors";
 import AdminJobs from "./Jobs";
 
 export const GROUPS = [
-  { name: "Overview", pages: [{ path: "", label: "Pulse", el: Pulse }, { path: "webinar", label: "Webinar", el: Webinar }, { path: "accuracy", label: "Verdict accuracy", el: AdminAccuracy }] },
+  { name: "Overview", pages: [{ path: "", label: "Pulse", el: Pulse }, { path: "usage", label: "Feature usage", el: Usage }, { path: "webinar", label: "Webinar", el: Webinar }, { path: "accuracy", label: "Verdict accuracy", el: AdminAccuracy }] },
   { name: "People", pages: [{ path: "users", label: "Users", el: Users }] },
   { name: "Content", pages: [
     { path: "airdrops", label: "Airdrops", el: AdminAirdrops },

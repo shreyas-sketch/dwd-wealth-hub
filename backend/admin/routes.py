@@ -212,6 +212,141 @@ async def day3_csv(start: str, end: str, _: dict = Admin):
                     headers={"Content-Disposition": f'attachment; filename="day3-{start}-to-{end}.csv"'})
 
 
+# ------------------------------------------------------------------ feature usage ----
+# 6 Dec: "out of all the users, how many did each thing" (e.g. 90 members, 20 ran an X-Ray, 90 made a plan).
+# For each feature: members who OPENED it (visited its screen, or a server "viewed" event) and members who USED it
+# (did its main action), each out of all members, plus how many times it was used. One person counts once per
+# feature, however many events it has (the Webinar table adds people per event, so a feature with 4 events could
+# count someone 4 times).
+#   key, label, screens (path prefixes), "opened" events, "used" events, what "used" means
+USAGE_FEATURES: list[tuple[str, str, tuple, tuple, tuple, str]] = [
+    ("today", "Today", ("/app",), (), (), ""),
+    ("xray", "Coin X-Ray", ("/app/xray",), (), ("xray_run",), "Ran a check"),
+    ("plan", "My Crypto Plan", ("/app/plan",), (), ("plan_saved",), "Saved a plan"),
+    ("paper", "Paper Money", (), (), ("paper_started", "paper_trade", "paper_rebalanced", "paper_redeem"),
+     "Started, traded or rebalanced"),
+    ("airdrops", "Airdrop Finder", ("/app/airdrops",), (), ("airdrop_step",), "Ticked a step"),
+    ("nftgames", "NFT & Game Finder", ("/app/nft-games",), ("nftgames_viewed",), ("game_step",), "Ticked a game step"),
+    ("verdicts", "Crypto Verdicts", ("/app/verdicts", "/app/coin"), ("verdicts_viewed",), (), ""),
+    ("forecast", "Forecast", (), (), ("forecast_run",), "Ran a forecast"),
+    ("debate", "Debate", (), (), ("debate_run",), "Ran a debate"),
+    ("radar", "Early Coin Radar", ("/app/radar",), ("radar_viewed",), (), ""),
+    ("news", "News Decoder", ("/app/news",), ("news_viewed",), ("news_checked",), "Ran Real or hype"),
+    ("chart", "Chart Reader", ("/app/chart",), (), ("chart_read",), "Read a chart"),
+    ("ask", "Ask Deepak AI", ("/app/ask",), (), ("ask_asked",), "Asked a question"),
+    ("baskets", "Baskets", ("/app/baskets",), (), ("basket_practice", "basket_invest"), "Bought a basket"),
+    ("autopilot", "SIP Autopilot", ("/app/autopilot",), (), ("dca_plan_saved",), "Set up a plan"),
+    ("calendar", "Events Calendar", ("/app/calendar",), ("calendar_viewed",), (), ""),
+    ("p2p", "P2P Rates", ("/app/p2p",), ("p2p_viewed",), (), ""),
+    ("whatif", "What If", (), (), ("whatif_run",), "Ran a calculation"),
+]
+_USAGE_KEYS = {f[0] for f in USAGE_FEATURES}
+
+
+def _screen_of(path) -> Optional[str]:
+    """/app/coin/BTC → "verdicts"; /app → "today"; anything else → None."""
+    if not isinstance(path, str):
+        return None
+    p = path.split("?")[0].rstrip("/") or "/"
+    best, best_len = None, -1
+    for key, _, screens, *_ in USAGE_FEATURES:
+        for base in screens:
+            hit = p == base or (base != "/app" and p.startswith(base + "/"))
+            if hit and len(base) > best_len:
+                best, best_len = key, len(base)
+    return best
+
+
+def _usage_window(start: Optional[str], end: Optional[str]) -> tuple[Optional[datetime], Optional[datetime]]:
+    if not start and not end:
+        return None, None                                  # all time
+    return _window(start or end, end or utcnow().astimezone(IST).date().isoformat())   # IST days, at most 3 months
+
+
+async def _usage(d, a: Optional[datetime], b: Optional[datetime]) -> tuple[set, dict, dict, dict, set]:
+    """members, opened {key: {uid}}, used {key: {uid: uses}}, last {(key, uid): ts}, logged_in {uid}"""
+    q: dict = {"role": {"$ne": "admin"}, "phone": {"$exists": True}, "status": {"$ne": "revoked"}}
+    if b:
+        q["created_at"] = {"$lt": b}
+    members = {str(u["_id"]) async for u in d.users.find(q, {"_id": 1})}
+    ts: dict = {}
+    if a:
+        ts["$gte"] = a
+    if b:
+        ts["$lt"] = b
+
+    def match(names):
+        m = {"name": {"$in": list(names)}, "user_id": {"$ne": None}}
+        if ts:
+            m["ts"] = ts
+        return m
+    opened: dict[str, set] = {k: set() for k in _USAGE_KEYS}
+    used: dict[str, dict] = {k: {} for k in _USAGE_KEYS}
+    last: dict = {}
+    async for r in d.events.aggregate([{"$match": match(["page_view"])},
+                                       {"$group": {"_id": {"u": "$user_id", "p": "$props.path"}}}], allowDiskUse=True):
+        k, uid = _screen_of(r["_id"].get("p")), r["_id"].get("u")
+        if k and uid in members:
+            opened[k].add(uid)
+    by_open = {n: f[0] for f in USAGE_FEATURES for n in f[3]}
+    by_use = {n: f[0] for f in USAGE_FEATURES for n in f[4]}
+    async for r in d.events.aggregate([{"$match": match(list(by_open) + list(by_use) + ["login", "signup"])},
+                                       {"$group": {"_id": {"n": "$name", "u": "$user_id"}, "c": {"$sum": 1},
+                                                   "t": {"$max": "$ts"}}}], allowDiskUse=True):
+        n, uid = r["_id"]["n"], r["_id"]["u"]
+        if uid not in members:
+            continue
+        if n in by_open:
+            opened[by_open[n]].add(uid)
+        if n in by_use:
+            k = by_use[n]
+            used[k][uid] = used[k].get(uid, 0) + r["c"]
+            opened[k].add(uid)                               # using a feature means it was opened
+            if not last.get((k, uid)) or as_utc(r["t"]) > last[(k, uid)]:
+                last[(k, uid)] = as_utc(r["t"])
+        if n in ("login", "signup"):
+            last[("_in", uid)] = 1
+    logged_in = {uid for (k, uid) in last if k == "_in"}
+    return members, opened, used, last, logged_in
+
+
+@router.get("/usage")
+async def usage(start: Optional[str] = None, end: Optional[str] = None, _: dict = Admin):
+    d = db()
+    a, b = _usage_window(start, end)
+    members, opened, used, _last, logged_in = await _usage(d, a, b)
+    total = len(members)
+    pct = (lambda n: round(n / total * 100, 1) if total else 0.0)
+    active = set(logged_in)
+    rows = []
+    for key, label, screens, _o, actions, used_label in USAGE_FEATURES:
+        active |= opened[key]
+        rows.append({"key": key, "feature": label, "opened": len(opened[key]), "opened_pct": pct(len(opened[key])),
+                     "used": len(used[key]) if actions else None, "used_pct": pct(len(used[key])) if actions else None,
+                     "uses": sum(used[key].values()) if actions else None, "used_label": used_label or None})
+    return {"start": start, "end": end, "total_users": total, "active_users": len(active),
+            "inactive_users": total - len(active), "features": rows,
+            "note": "Members only (staff left out). A member counts once per feature. Opened = visited the screen; "
+                    "Used = did the main action."}
+
+
+@router.get("/usage/{key}")
+async def usage_people(key: str, start: Optional[str] = None, end: Optional[str] = None, _: dict = Admin):
+    if key not in _USAGE_KEYS:
+        raise HTTPException(status_code=404, detail={"code": "not_found", "msg": "Unknown feature."})
+    d = db()
+    a, b = _usage_window(start, end)
+    _members, opened, used, last, _ = await _usage(d, a, b)
+    ids = list(opened[key])
+    people = {str(u["_id"]): u async for u in d.users.find({"_id": {"$in": [o for o in (oid(i) for i in ids) if o]}},
+                                                           {"name": 1, "phone": 1})}
+    rows = [{"id": uid, "name": (people.get(uid) or {}).get("name") or "", "phone": (people.get(uid) or {}).get("phone") or "",
+             "uses": used[key].get(uid, 0), "last_used": iso(last.get((key, uid)))} for uid in ids]
+    rows.sort(key=lambda r: (-r["uses"], r["name"]))
+    label = next(f[1] for f in USAGE_FEATURES if f[0] == key)
+    return {"key": key, "feature": label, "items": rows[:2000], "total": len(rows)}
+
+
 # ------------------------------------------------------------------ users ----
 async def _row(d, u: dict) -> dict:
     ep = await plans.effective_plan(d, u)
