@@ -26,8 +26,11 @@ A new member page at `/app/nft-games`, in the ₹2,000 plan and up. The plan is 
 ## What the team does
 
 - **Admin › NFT & Games.** Two lists: Games and NFT collections. Add, edit, hide, delete.
-- An empty list shows **"Load the starter list"**: 3 games (Pixels, Axie Infinity, The Sandbox) and 4 collections (Mad Lads,
-  Solana Monkey Business, Claynosaurz, Pixels Farm Land). The text is a careful summary, not checked line by line with each
+- An empty list shows **"Load the starter list"**: 8 games (Pixels, Axie Infinity, The Sandbox, Gods Unchained,
+  Illuvium, Big Time, Decentraland, Splinterlands) and 10 collections (Mad Lads, Solana Monkey Business, Claynosaurz,
+  Pixels Farm Land, Okay Bears, Famous Fox Federation, DeGods, y00ts, Solana Monkey Business Gen3, Pudgy Penguins). The
+  5 games and 6 collections added on 6 Dec were checked that day: coin and official site on CoinGecko, Solana floors live
+  on Magic Eden. The text is a careful summary, not checked line by line with each
   project. Read every entry once before members see it.
 - For a Solana collection, fill in the **Magic Eden symbol** (the last part of its Magic Eden address) to get a live floor.
 - Every entry is X-Rayed when it is saved, and again every day at 6:30 am (job "NFT & Game Finder: X-Ray every game and collection again").

@@ -4,6 +4,7 @@ import pytest
 
 from conftest import qa_login, run
 
+from features import nftgames
 from growth.clock import utcnow
 from jobs.registry import JOBS, Ctx
 
@@ -56,7 +57,7 @@ def test_games_tab_prices_xray_and_gaming_coins(seeded_client):
     c = seeded_client
     qa_login(c, plan="lite")
     d = c.get("/api/nftgames/games").json()
-    assert [g["name"] for g in d["items"]] == ["Pixels", "Axie Infinity", "The Sandbox"]
+    assert [g["name"] for g in d["items"]] == [g["name"] for g in nftgames.STARTER_GAMES]
     px = d["items"][0]
     assert px["chain"] == "Ronin" and px["platforms"] == ["computer", "browser"] and px["start_cost"] == "free"
     # the game coin's live price in rupees = dollars × today's rate
@@ -101,7 +102,7 @@ def test_nfts_tab_floors_in_sol_and_rupees(seeded_client):
                                                "link": "https://opensea.io/collection/x", "floor": 0.5, "floor_unit": "eth"})
     qa_login(c, plan="lite")
     d = c.get("/api/nftgames/nfts").json()
-    assert d["magic_eden"] == "fake" and len(d["items"]) == 5
+    assert d["magic_eden"] == "fake" and len(d["items"]) == len(nftgames.STARTER_COLLECTIONS) + 1
     lads = next(x for x in d["items"] if x["name"] == "Mad Lads")
     assert lads["floor"]["source"] == "magiceden" and lads["floor"]["unit"] == "SOL" and lads["floor"]["listed"]
     assert lads["link"] == "https://magiceden.io/marketplace/mad_lads" and lads["xray"]["label"] == "safe"
@@ -125,7 +126,7 @@ def test_magic_eden_off_keeps_the_teams_lists(seeded_client, monkeypatch):
     assert any(f["key"] == "NFT_MAGICEDEN" for f in c.get("/api/admin/flags").json()["items"])
     c.post("/api/admin/flags", json={"key": "NFT_MAGICEDEN", "on": False})
     d = c.get("/api/nftgames/nfts").json()
-    assert d["magic_eden"] == "off" and d["trending"] == [] and len(d["items"]) == 4
+    assert d["magic_eden"] == "off" and d["trending"] == [] and len(d["items"]) == len(nftgames.STARTER_COLLECTIONS)
     mine = next(x for x in d["items"] if x["name"] == "Mad Lads")
     assert mine["floor"]["source"] == "team" and mine["floor"]["amount"] == 9.3 and mine["floor"]["inr"]
     # the vendor setting switches it off as well
@@ -205,12 +206,12 @@ def test_hidden_entries_and_starter_list(client, mdb):
     c = client
     qa_login(c, role="admin")
     c.post("/api/admin/games", json={**GAME, "status": "hidden"})
-    assert c.post("/api/admin/nftgames/starter").json() == {"games": 0, "collections": 4}   # games list is not empty
+    assert c.post("/api/admin/nftgames/starter").json() == {"games": 0, "collections": len(nftgames.STARTER_COLLECTIONS)}   # games list is not empty
     assert c.post("/api/admin/nftgames/starter").json() == {"games": 0, "collections": 0}   # never doubled
     assert len(c.get("/api/admin/games").json()["items"]) == 1
     qa_login(c, plan="lite")
     assert c.get("/api/nftgames/games").json()["items"] == []                               # hidden from members
-    assert len(c.get("/api/nftgames/nfts").json()["items"]) == 4
+    assert len(c.get("/api/nftgames/nfts").json()["items"]) == len(nftgames.STARTER_COLLECTIONS)
 
 
 def test_daily_recheck_updates_labels(seeded_client, mdb):
@@ -218,7 +219,8 @@ def test_daily_recheck_updates_labels(seeded_client, mdb):
     from features import nftgames
     run(mdb.games.update_many({}, {"$set": {"xray": {"label": "likely_scam", "score": 90}}}))
     out = run(nftgames.job_recheck(Ctx(mdb, utcnow())))
-    assert out["games"] == 3 and out["collections"] == 4 and len(out["label_changes"]) == 3
+    assert out["games"] == len(nftgames.STARTER_GAMES) and out["collections"] == len(nftgames.STARTER_COLLECTIONS)
+    assert len(out["label_changes"]) == len(nftgames.STARTER_GAMES)
     assert run(mdb.games.find_one({"name": "Pixels"}))["xray"]["label"] != "likely_scam"
 
 
