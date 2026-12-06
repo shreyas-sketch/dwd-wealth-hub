@@ -4,6 +4,7 @@
 //          risk level of the member's plan (like the Airdrop Finder).
 //   NFTs:  collections worth knowing, each with what holders get, a risk note and the floor in its coin and in rupees
 //          (live from Magic Eden for Solana collections, else typed in by the team). Below: trending on Magic Eden.
+import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { AlertTriangle, CheckSquare, ExternalLink, Gamepad2, Globe, Image as ImageIcon, Lightbulb, Monitor, ScanSearch, ShieldCheck, Smartphone, Square } from "lucide-react";
@@ -168,24 +169,36 @@ const TOKEN_RISK = {
   high: { label: "Higher risk", tone: "bear" },
 };
 
+const LEVELS = [["safe", "Safe"], ["moderate", "Moderate"], ["aggressive", "Aggressive"]];
+
+// 8 game coins for each risk level, no coin in two lists. Opens on the member's own plan; the switch shows the others.
 function GameTokens({ t, rate }) {
   const navigate = useNavigate();
-  if (!t || !(t.items || []).length) return null;
+  const [lvl, setLvl] = useState(null);
+  if (!t) return null;
   const me = t.plan_risk;
+  const sets = t.sets || { [t.risk]: { picked: t.picked, items: t.items || [] } };
+  const show = lvl || t.risk;
+  const cur = sets[show] || { items: [] };
+  if (!Object.values(sets).some((x) => (x.items || []).length)) return null;
+  const own = me ? me.risk : null;
   return (
     <Card data-testid="game-tokens">
-      <h2 className="font-bzdisplay text-[20px] font-bold leading-tight">Game coins for your plan</h2>
+      <h2 className="font-bzdisplay text-[20px] font-bold leading-tight">8 game coins for each risk level</h2>
       {me ? (
         <div className="mt-2 rounded-bzcard border-2 border-bz-accent bg-bz-accent-tint px-4 py-3" data-testid="game-tokens-for-you">
-          <p className="flex items-center gap-2 font-semibold text-[15.5px]"><ShieldCheck className="w-5 h-5 text-bz-accent shrink-0" aria-hidden />Picked for your {me.name} plan</p>
-          <p className="text-[14px] mt-1">Your plan{me.goal_name ? ` "${me.goal_name}"` : ""} is {me.name}, so you see {t.picked}. Change your risk level in <Link to="/app/plan" className="font-semibold text-bz-accent">My Crypto Plan</Link> and this list changes with it.</p>
+          <p className="flex items-center gap-2 font-semibold text-[15.5px]"><ShieldCheck className="w-5 h-5 text-bz-accent shrink-0" aria-hidden />Your plan is {me.name}</p>
+          <p className="text-[14px] mt-1">Your plan{me.goal_name ? ` "${me.goal_name}"` : ""} is {me.name}, so we open on the {me.name} list. Change your risk level in <Link to="/app/plan" className="font-semibold text-bz-accent">My Crypto Plan</Link> and this changes with it.</p>
         </div>
       ) : (
-        <p className="text-[14px] mt-2" data-testid="game-tokens-no-plan"><b>Make your crypto plan</b> and we'll pick game coins that fit your risk level. Until then you see {t.picked}. <Link to="/app/plan" className="font-semibold text-bz-accent">Make my plan</Link></p>
+        <p className="text-[14px] mt-2" data-testid="game-tokens-no-plan"><b>Make your crypto plan</b> and we'll open on the list that fits your risk level. <Link to="/app/plan" className="font-semibold text-bz-accent">Make my plan</Link></p>
       )}
-      <p className="text-[13px] text-bz-muted mt-2">Only coins of real crypto games and gaming networks, each on Binance or KuCoin. Prices from CoinGecko, in rupees. Almost every game coin is far below its high: X-Ray a coin before you buy it.</p>
-      <ul className="mt-2 divide-y divide-bz-line">
-        {t.items.map((c) => (
+      <Segmented className="mt-3" label="Risk level" testid="game-tokens-level" value={show} onChange={setLvl}
+        options={LEVELS.map(([v, l]) => ({ value: v, label: own === v ? `${l} (your plan)` : l }))} />
+      <p className="text-[14px] mt-2" data-testid="game-tokens-picked"><b>{LEVELS.find(([v]) => v === show)?.[1]}:</b> {cur.picked}. No coin is in two lists.</p>
+      <p className="text-[13px] text-bz-muted mt-1">Only coins of real crypto games and gaming networks, each on Binance or KuCoin. Prices from CoinGecko, in rupees. Almost every game coin is far below its high: X-Ray a coin before you buy it.</p>
+      <ul className="mt-2 divide-y divide-bz-line" data-testid={`game-tokens-list-${show}`}>
+        {(cur.items || []).map((c) => (
           <li key={c.symbol} className="flex items-center gap-3 py-3" data-testid={`game-token-${c.symbol}`}>
             <CoinBadge symbol={c.symbol} size={34} />
             <span className="min-w-0 flex-1">

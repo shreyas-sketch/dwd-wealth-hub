@@ -238,46 +238,64 @@ def _row(sym, cid, cap, vol=None):
             "volume_24h_usd": cap * 0.1 if vol is None else vol}
 
 
-ROWS = [_row("GOMINING", "gmt-token", 137e6), _row("FLOKI", "floki", 133e6), _row("RLB", "rollbit-coin", 70e6),
-        _row("BEAM", "beam-2", 176e6), _row("MANA", "decentraland", 93e6), _row("AXS", "axie-infinity", 86e6),
-        _row("SAND", "the-sandbox", 80e6), _row("IMX", "immutable-x", 69e6), _row("GALA", "gala", 59e6),
-        _row("ENJ", "enjincoin", 30e6), _row("WEMIX", "wemix-token", 50e6, vol=0.5e6), _row("ONE", "cross-2", 59e6), _row("RON", "ronin", 21e6),
-        _row("YGG", "yield-guild-games", 15e6), _row("ILV", "illuvium", 15e6), _row("BIGTIME", "big-time", 12.6e6),
-        _row("SLP", "smooth-love-potion", 12e6), _row("XAI", "xai-blockchain", 8.8e6), _row("PORTAL", "portal-2", 7.9e6),
-        _row("ALICE", "my-neighbor-alice", 7.5e6), _row("GODS", "gods-unchained", 7.4e6, vol=40_000),
-        _row("TLM", "alien-worlds", 4.9e6), _row("GUN", "gunz", 4.5e6), _row("PIXEL", "pixels", 1.7e6, vol=4.9e6),
-        _row("TINY", "pixels", 0.5e6)]
-BN = {"BEAMX", "MANA", "AXS", "SAND", "IMX", "GALA", "ENJ", "YGG", "ILV", "BIGTIME", "SLP", "XAI", "PORTAL", "ALICE", "TLM",
-      "GUN", "PIXEL", "FLOKI", "ONE", "TINY"}
-KC = {"WEMIX", "MANA", "AXS", "SAND", "IMX", "GALA", "ENJ", "YGG", "ILV", "GODS", "GOMINING", "PIXEL"}
+# CoinGecko's gaming coins on 6 Dec 2026 (market value, 24h trading, USD), plus coins that must never show.
+ROWS = [_row("GOMINING", "gmt-token", 137e6), _row("FLOKI", "floki", 136e6), _row("RLB", "rollbit-coin", 70e6),
+        _row("ONE", "cross-2", 59e6), _row("APE", "apecoin", 36e6),
+        _row("BEAM", "beam-2", 177e6, 8.2e6), _row("MANA", "decentraland", 94e6, 10.8e6), _row("AXS", "axie-infinity", 87e6, 23.5e6),
+        _row("SAND", "the-sandbox", 82e6, 26.3e6), _row("IMX", "immutable-x", 69e6, 5.9e6), _row("SUPER", "superfarm", 60e6, 4.8e6),
+        _row("GALA", "gala", 59e6, 22.2e6), _row("ENJ", "enjincoin", 30.5e6, 3.1e6), _row("WEMIX", "wemix-token", 50e6, 0.4e6),
+        _row("RON", "ronin", 21.8e6, 0.45e6), _row("NOT", "notcoin", 21.6e6, 3.9e6), _row("CATI", "catizen", 20.8e6, 2.4e6),
+        _row("NXPC", "nexpace", 20.7e6, 2.7e6), _row("YGG", "yield-guild-games", 15.9e6, 2.5e6), _row("ILV", "illuvium", 15.6e6, 1.45e6),
+        _row("GMT", "stepn", 12.9e6, 4e6), _row("WAXP", "wax", 12.9e6, 0.93e6), _row("SLP", "smooth-love-potion", 12.6e6, 0.93e6),
+        _row("BIGTIME", "big-time", 12e6, 12.9e6), _row("XAI", "xai-blockchain", 8.9e6, 4.2e6), _row("PORTAL", "portal-2", 8.2e6, 5.9e6),
+        _row("ALICE", "my-neighbor-alice", 7.62e6, 15.7e6), _row("ACE", "endurance", 7.58e6, 1.6e6), _row("GODS", "gods-unchained", 7.5e6, 60_000),
+        _row("WOD", "world-of-dypians", 7.3e6, 0.73e6), _row("NAKA", "nakamoto-games", 6e6, 0.62e6), _row("HMSTR", "hamster-kombat", 5.8e6, 1.9e6),
+        _row("PRIME", "echelon-prime", 5.7e6, 0.17e6), _row("TLM", "alien-worlds", 5e6, 3.2e6), _row("GUN", "gunz", 4.5e6, 2.5e6),
+        _row("MAVIA", "heroes-of-mavia", 4.2e6, 0.83e6), _row("PIXEL", "pixels", 1.8e6, 5e6), _row("TINY", "pixels", 0.5e6)]
+BN = {"BEAMX", "MANA", "AXS", "SAND", "IMX", "SUPER", "GALA", "ENJ", "NOT", "CATI", "NXPC", "YGG", "ILV", "GMT", "WAXP", "SLP",
+      "BIGTIME", "XAI", "PORTAL", "ALICE", "ACE", "HMSTR", "TLM", "GUN", "PIXEL", "FLOKI", "ONE", "APE", "TINY"}
+KC = {"WEMIX", "MANA", "AXS", "SAND", "IMX", "SUPER", "GALA", "ENJ", "NOT", "CATI", "NXPC", "YGG", "ILV", "GMT", "SLP", "BIGTIME",
+      "XAI", "PORTAL", "ALICE", "ACE", "GODS", "WOD", "NAKA", "HMSTR", "TLM", "GUN", "MAVIA", "PIXEL", "GOMINING"}
 
 
-def _syms(risk, **kw):
-    return [r["symbol"] for r in nftgames.pick_tokens(ROWS, BN, KC, risk, **kw)]
+def _syms(risk, rows=ROWS, **kw):
+    return [r["symbol"] for r in nftgames.pick_tokens(rows, BN, KC, risk, **kw)]
 
 
-def test_game_tokens_are_eight_real_game_coins_for_each_risk_level():
-    """6 Dec: like the Airdrop Finder, the coins follow the plan's risk. Never a casino, meme, mining or same-ticker
-    coin; never one off both exchanges (Ronin), too small (TINY) or barely traded (GODS)."""
+def test_game_tokens_are_eight_different_game_coins_for_each_risk_level():
+    """6 Dec: "show 8 for all the risk appetites but they should be unique". Never a casino, meme, mining or
+    same-ticker coin; never one off both exchanges (Ronin), too small (TINY) or barely traded (GODS, PRIME)."""
     safe, moderate, aggressive = _syms("safe"), _syms("moderate"), _syms("aggressive")
     assert all(len(x) == 8 for x in (safe, moderate, aggressive))
-    junk = {"GOMINING", "FLOKI", "RLB", "ONE", "RON", "TINY", "GODS"}
+    assert len(set(safe) | set(moderate) | set(aggressive)) == 24                       # no coin in two lists
+    junk = {"GOMINING", "FLOKI", "RLB", "ONE", "APE", "RON", "TINY", "GODS", "PRIME"}
     assert not junk & (set(safe) | set(moderate) | set(aggressive))
-    assert safe == ["BEAM", "MANA", "AXS", "SAND", "IMX", "GALA", "ENJ", "YGG"]          # 7 low-risk + the largest medium
-    assert moderate == ["BEAM", "MANA", "AXS", "SAND", "YGG", "ILV", "BIGTIME", "SLP"]   # 4 low + 4 medium
-    assert aggressive == ["PIXEL", "PORTAL", "ALICE", "TLM", "GUN", "YGG", "ILV", "BIGTIME"]  # high first (well traded first), then medium
+    assert safe == ["BEAM", "MANA", "AXS", "SAND", "IMX", "SUPER", "GALA", "ENJ"]       # the largest, well traded
+    assert moderate == ["NOT", "CATI", "NXPC", "YGG", "ILV", "GMT", "BIGTIME", "XAI"]   # the next 8
+    # the riskiest, well-traded first; MAVIA (under $1M a day, the smallest of the quiet ones) is left out
+    assert aggressive == ["ALICE", "ACE", "HMSTR", "TLM", "GUN", "PIXEL", "WOD", "NAKA"]
+    assert {r["risk"] for r in nftgames.pick_tokens(ROWS, BN, KC, "safe")} == {"low"}
+    assert {r["risk"] for r in nftgames.pick_tokens(ROWS, BN, KC, "aggressive")} == {"high"}
     by = {r["symbol"]: r for r in nftgames.pick_tokens(ROWS, BN, KC, "safe")}
     assert by["BEAM"]["venues"] == ["Binance"] and by["MANA"]["venues"] == ["Binance", "KuCoin"]  # BEAMX on Binance
-    assert by["MANA"]["risk"] == "low" and by["YGG"]["risk"] == "medium" and by["MANA"]["from_high_pct"] == -98
+    assert by["MANA"]["from_high_pct"] == -98
     assert nftgames.pick_tokens([_row("AXS", "axie-infinity", 86e6) | {"price_usd": 0.4979, "ath_usd": 166}], BN, KC, "safe")[0]["from_high_pct"] == -99
+
+
+def test_game_tokens_stay_unique_when_fewer_than_24_coins_qualify():
+    pool = nftgames.token_pool(ROWS[:-14], BN, KC)                                       # 6 Dec rows down to PORTAL
+    split = nftgames.split_tokens(pool)
+    sizes = [len(split[k]) for k in ("safe", "moderate", "aggressive")]
+    assert sizes[0] == 8 and sum(sizes) == len(pool) and abs(sizes[1] - sizes[2]) <= 1
+    assert len({r["symbol"] for k in split for r in split[k]}) == len(pool)
 
 
 def test_game_tokens_when_exchange_lists_cannot_be_read_and_team_coins():
     assert len(_syms("safe")) == 8
-    assert "RON" in [r["symbol"] for r in nftgames.pick_tokens(ROWS, None, None, "moderate", n=40)]   # check skipped
+    assert "RON" in [r["symbol"] for r in nftgames.token_pool(ROWS, None, None)]       # check skipped
     rows = ROWS + [_row("NEWG", "some-new-game", 9e6)]
-    assert "NEWG" in [r["symbol"] for r in nftgames.pick_tokens(rows, BN | {"NEWG"}, KC, "aggressive", frozenset({"NEWG"}), n=40)]
-    assert "NEWG" not in [r["symbol"] for r in nftgames.pick_tokens(rows, BN | {"NEWG"}, KC, "aggressive", n=40)]
+    assert "NEWG" in [r["symbol"] for r in nftgames.token_pool(rows, BN | {"NEWG"}, KC, frozenset({"NEWG"}))]
+    assert "NEWG" not in [r["symbol"] for r in nftgames.token_pool(rows, BN | {"NEWG"}, KC)]
 
 
 @pytest.mark.parametrize("risk", ["safe", "moderate", "aggressive"])
@@ -288,10 +306,13 @@ def test_games_tab_follows_the_members_plan(seeded_client, risk):
                               "years": 3, "risk": risk})
     t = c.get("/api/nftgames/games").json()["game_tokens"]
     assert t["plan_risk"]["risk"] == risk and t["risk"] == risk and len(t["items"]) == 8
+    assert t["items"] == t["sets"][risk]["items"] and t["picked"] == t["sets"][risk]["picked"]
+    every = [x["symbol"] for lvl in ("safe", "moderate", "aggressive") for x in t["sets"][lvl]["items"]]
+    assert len(every) == 24 and len(set(every)) == 24                                  # all three lists, all different
     levels = [x["risk"] for x in t["items"]]
     if risk == "safe":
-        assert levels[0] == "low" and "high" not in levels
+        assert set(levels) == {"low"}
     if risk == "aggressive":
-        assert levels[0] == "high"
+        assert set(levels) == {"high"}
     from market.fake import GAMING
-    assert {x["symbol"] for x in t["items"]} <= set(GAMING) - {"RON"}
+    assert set(every) <= set(GAMING) - {"RON"}

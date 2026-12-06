@@ -76,12 +76,24 @@ GAMING: dict[str, tuple[str, float, float, int, str, str]] = {
     "TLM": ("Alien Worlds", 0.0011, 0.0049, 1200, "https://alienworlds.io", "alien-worlds"),
     "GUN": ("Gunz", 0.001, 0.0045, 1250, "https://gunbygunz.com", "gunz"),
     "PIXEL": ("Pixels", 0.0022, 0.0017, 1500, "https://www.pixels.xyz", "pixels"),
+    "SUPER": ("SuperVerse", 0.09, 0.060, 395, "https://superverse.co", "superfarm"),
+    "CATI": ("Catizen", 0.055, 0.0208, 620, "https://catizen.ai", "catizen"),
+    "NXPC": ("NEXPACE", 0.3, 0.0207, 625, "https://msu.io", "nexpace"),
+    "NOT": ("Notcoin", 0.0002, 0.0216, 615, "https://notco.in", "notcoin"),
+    "GMT": ("GMT", 0.02, 0.0129, 760, "https://stepn.com", "stepn"),
+    "PORTAL": ("Portal", 0.02, 0.0082, 1020, "https://www.portalgaming.com", "portal-2"),
+    "SLP": ("Smooth Love Potion", 0.0003, 0.0126, 790, "https://axieinfinity.com", "smooth-love-potion"),
+    "ACE": ("Fusionist", 0.12, 0.0076, 1055, "https://fusionist.io", "endurance"),
+    "NAKA": ("Nakamoto Games", 0.07, 0.0060, 1120, "https://nakamoto.games", "nakamoto-games"),
+    "HMSTR": ("Hamster Kombat", 0.0001, 0.0058, 1130, "https://hamsterkombatgame.io", "hamster-kombat"),
+    "WOD": ("World of Dypians", 0.04, 0.0073, 1060, "https://www.worldofdypians.com", "world-of-dypians"),
+    "MAVIA": ("Heroes of Mavia", 0.08, 0.0042, 1260, "https://www.mavia.com", "heroes-of-mavia"),
 }
 # Which sample game coins the sample exchanges list (Beam trades as BEAMX on Binance; Ronin is on neither).
 BINANCE_GAMES = ["BEAMX", "MANA", "AXS", "SAND", "IMX", "GALA", "ENJ", "YGG", "ILV", "BIGTIME", "XAI", "ALICE", "TLM",
-                 "GUN", "PIXEL"]
+                 "GUN", "PIXEL", "SUPER", "CATI", "NXPC", "NOT", "GMT", "PORTAL", "SLP", "ACE", "HMSTR"]
 KUCOIN_GAMES = ["MANA", "AXS", "SAND", "IMX", "GALA", "ENJ", "YGG", "ILV", "BIGTIME", "XAI", "ALICE", "GODS", "TLM",
-                "GUN", "PIXEL"]
+                "GUN", "PIXEL", "SUPER", "CATI", "NXPC", "NOT", "GMT", "PORTAL", "SLP", "ACE", "NAKA", "HMSTR", "WOD", "MAVIA"]
 TRENDING_POOL = ["PEPE", "WIF", "BONK", "FLOKI", "SUI", "TON", "NEAR", "DOGE", "SHIB", "HYPE", "KAITO"]
 
 
