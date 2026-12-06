@@ -6,8 +6,10 @@ Feeds (RSS, live): CoinDesk, Cointelegraph, Decrypt. # NEEDS: confirm feed URLs 
 """
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import re
+import time
 import xml.etree.ElementTree as ET
 from datetime import timedelta
 from email.utils import parsedate_to_datetime
@@ -165,18 +167,54 @@ def _fake_check(text: str) -> dict:
             "summary": "Check whether a known news site reports the same thing before believing it."}
 
 
-@router.post("/check")
-async def check(body: CheckIn, user: dict = Depends(user_dep())):
-    await plans.require(db(), user, "news")
+# Day 3 (6 Dec): slide 36 has members paste a forward, and many paste the same one. The same text (ignoring case
+# and spaces) gets the same AI answer for an hour; members pasting it at the same moment share one AI call.
+CHECK_TTL_S, CHECK_MAX = 3600, 2000
+_checks: dict[str, tuple[float, dict]] = {}
+_checking: dict[str, asyncio.Future] = {}
+
+
+def reset_checks() -> None:
+    _checks.clear()
+    _checking.clear()
+
+
+async def _ai_check(text: str) -> tuple[dict, bool]:
     sys = ("Judge whether a piece of crypto news or a promo is real news or hype, for an Indian beginner. "
            "Look for named sources, verifiable facts, hype words, urgency and coin-shilling. Plain English.")
     try:
-        out = await llm.complete_json(task="news_check", system=sys,
-                                      prompt=f"Text or link:\n{body.text[:3000]}\nReturn "
-                                      '{"verdict": "real|hype|unclear", "reasons": [str], "summary": str}.',
-                                      fake=lambda: _fake_check(body.text))
+        return await llm.complete_json(task="news_check", system=sys,
+                                       prompt=f"Text or link:\n{text[:3000]}\nReturn "
+                                       '{"verdict": "real|hype|unclear", "reasons": [str], "summary": str}.',
+                                       fake=lambda: _fake_check(text)), True
     except llm.LLMError:
-        out = _fake_check(body.text)
+        return _fake_check(text), False                     # AI busy or down: not kept, the next paste tries again
+
+
+async def shared_check(text: str) -> dict:
+    key = hashlib.sha1(" ".join(text.lower().split()).encode()).hexdigest()
+    hit = _checks.get(key)
+    if hit and time.time() - hit[0] < CHECK_TTL_S:
+        return hit[1]
+    fut = _checking.get(key)
+    if fut is None:
+        fut = asyncio.ensure_future(_ai_check(text))
+        _checking[key] = fut
+
+        def _done(f, k=key):
+            _checking.pop(k, None)
+            if not f.cancelled() and f.exception() is None and f.result()[1]:
+                if len(_checks) >= CHECK_MAX:
+                    _checks.pop(next(iter(_checks)))
+                _checks[k] = (time.time(), f.result()[0])
+        fut.add_done_callback(_done)
+    return dict((await asyncio.shield(fut))[0])
+
+
+@router.post("/check")
+async def check(body: CheckIn, user: dict = Depends(user_dep())):
+    await plans.require(db(), user, "news")
+    out = await shared_check(body.text)
     if out.get("verdict") not in ("real", "hype", "unclear"):
         out["verdict"] = "unclear"
     await events.track(db(), "news_checked", user_id=str(user["_id"]))

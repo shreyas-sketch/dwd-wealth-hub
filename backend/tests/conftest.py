@@ -43,6 +43,9 @@ def _reset_caches():
     llm.reset_pools()            # semaphores bind to an event loop; each test gets fresh ones
     from market import live
     live.CG_BUCKET.reset()
+    from features import news, verdicts
+    verdicts.reset_debates()
+    news.reset_checks()
     live._ids.clear()
     from market import twelvedata as td
     td.reset_state()
