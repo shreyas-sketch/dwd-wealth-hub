@@ -111,3 +111,19 @@ def test_event_alerts_day_before(seeded_client, mdb):
     from jobs.registry import Ctx
     res = run(job_alerts(Ctx(mdb, utcnow())))
     assert res["events"] >= 1 and res["sent"] >= 1
+
+
+def test_picks_entered_after_their_monday_keep_that_days_call_and_price(seeded_client):
+    """6 Dec (Day 3): no picks were published for the week of 30 Nov. Picks entered later can carry the Monday's
+    call and price, so "Picked at" and the change since are true; without them, today's call and live price."""
+    c = seeded_client
+    qa_login(c, role="admin")
+    pk = c.post("/api/admin/picks", json={"week_of": "2026-11-30", "published": True, "picks": [
+        {"symbol": "XRP", "reasoning": "Neutral on 30 Nov.", "verdict": "Neutral", "confidence": 55, "price_at_pick_usd": 0.9387},
+        {"symbol": "SOL", "reasoning": "Neutral on 30 Nov."}]}).json()
+    xrp, sol = pk["picks"]
+    assert pk["week_of"] == "2026-11-30" and (xrp["verdict"], xrp["confidence"], xrp["price_at_pick_usd"]) == ("Neutral", 55, 0.9387)
+    assert sol["price_at_pick_usd"] and sol["verdict"] in ("Bullish", "Neutral", "Bearish")
+    assert c.post("/api/admin/picks", json={"picks": [{"symbol": "XRP", "reasoning": "x", "verdict": "Up"}]}).status_code == 422
+    m = c.get("/api/picks/monday").json()
+    assert m["week_of"] == "2026-11-30" and m["picks"][0]["price_at_pick_usd"] == 0.9387 and m["picks"][0]["change_pct"] is not None

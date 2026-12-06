@@ -56,6 +56,11 @@ export default function Verdicts() {
     <Gate feature="verdicts" header={header}>
       <div className="space-y-6">
         {header}
+        {/* Day 3 (6 Dec): Monday Picks first, so the week's two coins are the first thing members see */}
+        <section data-testid="monday-picks-section">
+          <Label>Monday Picks</Label>
+          <MondayPicks />
+        </section>
         <section className="space-y-3">
           <Loadable q={q} what="today's verdicts" lines={6}>
             {(d) => (
@@ -84,10 +89,6 @@ export default function Verdicts() {
         <section>
           <Label>Market Pulse</Label>
           <PulseStrip />
-        </section>
-        <section>
-          <Label>Monday Picks</Label>
-          <MondayPicks />
         </section>
       </div>
     </Gate>
