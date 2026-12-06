@@ -6,7 +6,7 @@ import csv
 import io
 import re
 from datetime import date, datetime, timedelta, timezone
-from typing import Optional
+from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 from fastapi.responses import Response
@@ -506,6 +506,11 @@ async def verdict_accuracy(days: int = Query(90, ge=7, le=365), _: dict = Admin)
 class PickIn(BaseModel):
     symbol: str = Field(..., max_length=15)
     reasoning: str = Field(..., min_length=1, max_length=800)
+    # Optional, for picks entered after their Monday (6 Dec): the call and price on the day of the pick, so
+    # "Picked at" and the change since are true. Left out: today's verdict and live price, as before.
+    verdict: Optional[Literal["Bullish", "Neutral", "Bearish"]] = None
+    confidence: Optional[int] = Field(None, ge=0, le=100)
+    price_at_pick_usd: Optional[float] = Field(None, gt=0)
 
 
 class PicksIn(BaseModel):
@@ -539,9 +544,9 @@ async def save_picks(body: PicksIn, _: dict = Admin):
         info = px.get(s) or await market.search(s)
         if not info:
             raise HTTPException(status_code=400, detail={"code": "not_found", "msg": f"Unknown coin {s}."})
-        out.append({"symbol": s, "name": info.get("name"), "verdict": (v or {}).get("verdict"),
-                    "confidence": (v or {}).get("confidence"), "reasoning": p.reasoning.strip(),
-                    "price_at_pick_usd": info.get("price_usd")})
+        out.append({"symbol": s, "name": info.get("name"), "verdict": p.verdict or (v or {}).get("verdict"),
+                    "confidence": p.confidence if p.confidence is not None else (v or {}).get("confidence"),
+                    "reasoning": p.reasoning.strip(), "price_at_pick_usd": p.price_at_pick_usd or info.get("price_usd")})
     await db().picks.replace_one({"_id": wk}, {"_id": wk, "published": body.published, "picks": out, "updated_at": utcnow()},
                                  upsert=True)
     return {"week_of": wk, "published": body.published, "picks": out}
