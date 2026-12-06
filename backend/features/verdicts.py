@@ -9,9 +9,11 @@ etf_flows {_id: date, date, net_usd_m, note}
 """
 from __future__ import annotations
 
+import asyncio
 import math
 import re
 import statistics
+import time
 from dataclasses import dataclass
 from datetime import date, timedelta
 from typing import Literal, Optional
@@ -473,8 +475,44 @@ def _valid_debate(out) -> Optional[dict]:
     return out
 
 
+# Day 3 (6 Dec) stress test: slide 32 has every member run a Debate in the same two minutes, and each one was a
+# fresh call to the strong model (15–25 s). Every member gets the same debate for a coin on a given day, so it is
+# shared: the first request for a coin calls the AI, members asking at the same moment wait for that one call, and
+# later ones get it at once. An AI debate is kept 2 hours; the rules fallback (AI busy or down) only 5 minutes.
+DEBATE_TTL_S, DEBATE_RULES_TTL_S = 2 * 3600, 300
+_debates: dict[str, tuple[float, dict]] = {}
+_debating: dict[str, asyncio.Future] = {}
+
+
+def reset_debates() -> None:
+    _debates.clear()
+    _debating.clear()
+
+
+async def shared_debate(sym: str) -> dict:
+    hit = _debates.get(sym)
+    if hit and time.time() - hit[0] < (DEBATE_TTL_S if hit[1].get("made_by") == "ai" else DEBATE_RULES_TTL_S):
+        return hit[1]
+    fut = _debating.get(sym)
+    if fut is None:
+        fut = asyncio.ensure_future(debate_for(sym))
+        _debating[sym] = fut
+
+        def _done(f, s=sym):
+            _debating.pop(s, None)
+            if not f.cancelled() and f.exception() is None:
+                _debates[s] = (time.time(), f.result())
+        fut.add_done_callback(_done)
+    return await asyncio.shield(fut)
+
+
 async def debate_for(sym: str) -> dict:
-    hist = await market.history(sym, 150)
+    try:
+        hist = await market.history(sym, 150)
+    except Exception as e:  # noqa: BLE001 — a price source that fails must give a clear message, not a server error
+        log.warning("debate history %s failed: %s", sym, e)
+        raise HTTPException(status_code=503, detail={"code": "prices_unavailable",
+                                                     "msg": "Prices could not be loaded just now. Try again in a minute."})
     if len(hist) < 60:
         raise HTTPException(status_code=404, detail={"code": "no_history", "msg": f"Not enough price history for {sym}."})
     info = await market.search(sym) or {"name": sym}
@@ -510,9 +548,9 @@ async def debate(body: DebateIn, user: dict = Depends(user_dep())):
     plan = await plans.require(db(), user, "debate")
     usage = await plans.consume(db(), user, "debate", plan)
     try:
-        out = await debate_for(body.symbol.upper())
-    except HTTPException:
-        await plans.refund(db(), user, "debate")
+        out = await shared_debate(body.symbol.upper())
+    except Exception:
+        await plans.refund(db(), user, "debate")            # a debate that failed doesn't count against the plan
         raise
     await events.track(db(), "debate_run", user_id=str(user["_id"]), props={"symbol": body.symbol.upper()})
     return {**out, "usage": usage}

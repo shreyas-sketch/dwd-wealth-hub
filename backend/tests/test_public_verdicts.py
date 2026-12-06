@@ -121,3 +121,62 @@ def test_forecast_asks_for_at_most_a_year_and_a_failure_is_not_charged(client, m
     assert r.status_code == 503 and "try again" in r.json()["detail"]["msg"].lower()
     monkeypatch.setattr(market, "history", spy)
     assert client.post("/api/verdicts/forecast", json={"symbol": "BTC", "horizon_days": 7}).json()["usage"]["used"] == 2
+
+
+def test_debates_are_shared_per_coin_and_checks_per_text(monkeypatch):
+    """Day 3 stress test (6 Dec): slide 32 has every member run a Debate at once, each a fresh strong-model call.
+    Members asking about the same coin share one call; the same pasted forward shares one "Real or hype?" call."""
+    import asyncio
+    import time as _t
+    import llm
+    from features import news, verdicts
+    calls = {"debate": 0, "check": 0}
+
+    async def slow_debate(sym):
+        calls["debate"] += 1
+        await asyncio.sleep(0.05)
+        return {"symbol": sym, "made_by": "ai", "bull": [], "bear": [], "chair": {}}
+    monkeypatch.setattr(verdicts, "debate_for", slow_debate)
+
+    async def fake_llm(**kw):
+        calls["check"] += 1
+        await asyncio.sleep(0.05)
+        return {"verdict": "hype", "reasons": ["No named source"], "summary": "Hype."}
+    monkeypatch.setattr(llm, "complete_json", fake_llm)
+
+    async def go():
+        a = await asyncio.gather(*(verdicts.shared_debate("ETH") for _ in range(50)))
+        assert calls["debate"] == 1 and all(x is a[0] for x in a)
+        await verdicts.shared_debate("SOL")
+        assert calls["debate"] == 2
+        await verdicts.shared_debate("ETH")                                  # later: still the shared one
+        assert calls["debate"] == 2
+        verdicts._debates["ETH"] = (_t.time() - verdicts.DEBATE_TTL_S - 1, verdicts._debates["ETH"][1])
+        await verdicts.shared_debate("ETH")                                  # 2 hours on: a fresh debate
+        assert calls["debate"] == 3
+        texts = ["Govt to BAN bitcoin  next month!", "govt to ban bitcoin next month!"] * 20
+        out = await asyncio.gather(*(news.shared_check(t) for t in texts))
+        assert calls["check"] == 1 and all(o["verdict"] == "hype" for o in out)
+        await news.shared_check("Some other forward")
+        assert calls["check"] == 2
+    asyncio.run(go())
+
+
+def test_rules_debate_is_kept_only_briefly_and_a_failed_debate_is_not_charged(client, monkeypatch):
+    import market
+    import time as _t
+    from features import verdicts
+    qa_login(client, plan="lite")
+    d = client.post("/api/verdicts/debate", json={"symbol": "ETH"}).json()
+    assert d["made_by"] == "rules" and d["usage"]["used"] == 1                # QA mode: the rules debate
+    verdicts._debates["ETH"] = (_t.time() - verdicts.DEBATE_RULES_TTL_S - 1, verdicts._debates["ETH"][1])
+
+    async def down(sym, days):
+        raise RuntimeError("coingecko answered 429")
+    monkeypatch.setattr(market, "history", down)
+    r = client.post("/api/verdicts/debate", json={"symbol": "ETH"})          # 5 min on, the rules one is not reused
+    assert r.status_code == 503 and "try again" in r.json()["detail"]["msg"].lower()
+    r = client.post("/api/verdicts/debate", json={"symbol": "XRP"})
+    assert r.status_code == 503
+    monkeypatch.undo()
+    assert client.post("/api/verdicts/debate", json={"symbol": "BNB"}).json()["usage"]["used"] == 2   # failures refunded
