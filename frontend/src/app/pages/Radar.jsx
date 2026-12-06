@@ -1,7 +1,8 @@
 // /app/radar — Early Coin Radar: new listings and trending coins, each auto-X-Rayed.
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Radar as RadarIcon } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { ChevronRight, Radar as RadarIcon } from "lucide-react";
 import { useFeature } from "@/context/AuthContext";
 import { api } from "@/lib/api";
 import { ago, usd, venueName } from "@/lib/format";
@@ -10,11 +11,16 @@ import { CoinBadge, Gate, Move, XrayChip } from "../components/common";
 
 const KIND = { new_listing: { label: "New listing", tone: "gold" }, trending: { label: "Trending", tone: "bull" } };
 
+// Day 3 (slide 35) has members "tap any one coin" and read its X-Ray: the whole card opens the coin's full X-Ray.
 function RadarCard({ r }) {
+  const navigate = useNavigate();
   const k = KIND[r.kind] || { label: r.kind, tone: "muted" };
   const flags = r.xray?.red_flags || [];
+  const open = () => navigate("/app/xray", { state: { xray: r.symbol } });
   return (
-    <Card className="p-4 min-w-0" data-testid={`radar-${r.id || r.symbol}`}>
+    <Card className="p-4 min-w-0 cursor-pointer hover:border-bz-line-strong focus-visible:outline focus-visible:outline-2 focus-visible:outline-bz-accent"
+      data-testid={`radar-${r.id || r.symbol}`} role="button" tabIndex={0} aria-label={`Open the full X-Ray of ${r.name || r.symbol}`}
+      onClick={open} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } }}>
       <div className="flex items-start gap-3">
         <CoinBadge symbol={r.symbol} />
         <div className="min-w-0 flex-1">
@@ -35,7 +41,10 @@ function RadarCard({ r }) {
           {flags.slice(0, 4).map((f, i) => <li key={i} className="flex gap-2"><span className="text-bz-miss" aria-hidden>●</span><span>{f}</span></li>)}
         </ul>
       )}
-      <p className="text-[12px] text-bz-muted mt-2">{r.listed_at ? `Listed ${ago(r.listed_at)}` : r.seen_at ? `Spotted ${ago(r.seen_at)}` : ""}</p>
+      <div className="flex items-center justify-between gap-2 mt-2">
+        <p className="text-[12px] text-bz-muted">{r.listed_at ? `Listed ${ago(r.listed_at)}` : r.seen_at ? `Spotted ${ago(r.seen_at)}` : ""}</p>
+        <span className="inline-flex items-center gap-0.5 text-[13px] font-semibold text-bz-accent">Full X-Ray<ChevronRight className="w-4 h-4" aria-hidden /></span>
+      </div>
     </Card>
   );
 }

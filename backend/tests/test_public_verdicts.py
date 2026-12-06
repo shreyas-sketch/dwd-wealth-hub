@@ -95,3 +95,29 @@ def test_monday_picks(seeded_client):
     qa_login(seeded_client, plan="lite")
     d = seeded_client.get("/api/picks/monday").json()
     assert d["published"] and len(d["picks"]) == 2 and d["picks"][0]["change_pct"] is not None
+
+
+def test_forecast_asks_for_at_most_a_year_and_a_failure_is_not_charged(client, monkeypatch):
+    """6 Dec (Day 3): every forecast on the live site failed. It asked CoinGecko for 400 days of prices; free and
+    demo keys give only 365 (400 is answered 401). Now it asks for 365, and a failure is a clear 503 that is refunded."""
+    import market
+    from features import verdicts
+    asked = []
+    real = market.history
+
+    async def spy(sym, days):
+        asked.append(days)
+        return await real(sym, days)
+    monkeypatch.setattr(market, "history", spy)
+    qa_login(client, plan="lite")
+    f = client.post("/api/verdicts/forecast", json={"symbol": "ETH", "horizon_days": 30}).json()
+    assert len(f["path"]) == 30 and asked and max(asked) <= 365 == verdicts.FORECAST_HISTORY_DAYS
+    assert f["usage"]["used"] == 1
+
+    async def down(sym, days):
+        raise RuntimeError("Client error '401 Unauthorized'")
+    monkeypatch.setattr(market, "history", down)
+    r = client.post("/api/verdicts/forecast", json={"symbol": "SOL", "horizon_days": 7})
+    assert r.status_code == 503 and "try again" in r.json()["detail"]["msg"].lower()
+    monkeypatch.setattr(market, "history", spy)
+    assert client.post("/api/verdicts/forecast", json={"symbol": "BTC", "horizon_days": 7}).json()["usage"]["used"] == 2
