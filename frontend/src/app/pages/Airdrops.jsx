@@ -1,7 +1,7 @@
 // /app/airdrops — live airdrops with a step checklist (tick → POST), X-Ray chip, deadline, reward, link.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { CheckSquare, ExternalLink, Gift, ShieldCheck, Square } from "lucide-react";
+import { CheckSquare, Clock, ExternalLink, Gift, ShieldCheck, Square } from "lucide-react";
 import { useFeature } from "@/context/AuthContext";
 import { api } from "@/lib/api";
 import { daysUntil, hdate, istToday } from "@/lib/format";
@@ -19,6 +19,32 @@ const LEVELS_TEXT = {
   aggressive: "every kind, bigger opportunities first, including ones where you stake or deposit",
 };
 import { Gate, XrayChip } from "../components/common";
+
+// "today, 7:00 am" / "tomorrow, 7:00 am" / "3 Dec, 7:00 am", in India time.
+function whenIst(iso) {
+  if (!iso) return null;
+  const d = new Date(iso);
+  const day = (x) => x.toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+  const today = new Date();
+  const tomorrow = new Date(today.getTime() + 864e5);
+  const yesterday = new Date(today.getTime() - 864e5);
+  const label = day(d) === day(today) ? "today" : day(d) === day(tomorrow) ? "tomorrow" : day(d) === day(yesterday) ? "yesterday"
+    : d.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short" });
+  return `${label}, ${d.toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit" }).toLowerCase()}`;
+}
+
+function ScanLine({ scan }) {
+  if (!scan?.next_at) return null;
+  return (
+    <p className="flex items-start gap-2 text-[14px] text-bz-muted" data-testid="airdrops-next-scan">
+      <Clock className="w-4 h-4 shrink-0 mt-0.5" aria-hidden />
+      <span>
+        We look for new airdrops every day{scan.daily_at ? ` at ${whenIst(scan.next_at).split(", ")[1]}` : ""}. <b className="text-bz-ink">Next scan: {whenIst(scan.next_at)}</b>
+        {scan.last_at ? <> · Last scan: {whenIst(scan.last_at)}</> : null}
+      </span>
+    </p>
+  );
+}
 
 function AirdropCard({ a }) {
   const qc = useQueryClient();
@@ -99,12 +125,13 @@ export default function Airdrops() {
           {(d) => {
             const items = d.items || [];
             const me = d.plan_risk;
-            if (!items.length) return <Empty icon={Gift} title="No live airdrops right now" sub="We add new ones as they open. You'll get an alert in your inbox." />;
+            if (!items.length) return <div className="space-y-3"><ScanLine scan={d.scan} /><Empty icon={Gift} title="No live airdrops right now" sub="We add new ones as they open. You'll get an alert in your inbox." /></div>;
             const mine = me ? items.filter((a) => a.fits) : items;
             const other = me ? items.filter((a) => !a.fits) : [];
             const live = mine.filter((a) => a.status === "live").length;
             return (
               <div className="space-y-4">
+                <ScanLine scan={d.scan} />
                 {me ? (
                   <section className="rounded-bzcard border-2 border-bz-accent bg-bz-accent-tint px-5 py-4" data-testid="airdrops-for-you">
                     <p className="flex items-center gap-2 font-semibold text-[17px]"><ShieldCheck className="w-5 h-5 text-bz-accent shrink-0" aria-hidden />Picked for your {me.name} plan</p>

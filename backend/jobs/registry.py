@@ -94,6 +94,16 @@ def _last_slot(s: tuple, now: datetime) -> datetime:
     return local - timedelta(minutes=s[1])
 
 
+def next_slot(s: tuple, now: datetime) -> datetime:
+    """When the job runs next (IST): the slot after the last one."""
+    last = _last_slot(s, now)
+    if s[0] == "daily":
+        return last + timedelta(days=1)
+    if s[0] == "weekly":
+        return last + timedelta(days=7)
+    return as_utc(now).astimezone(IST) + timedelta(minutes=s[1])
+
+
 async def due(db, now: Optional[datetime] = None) -> list[str]:
     now = now or utcnow()
     out = []
