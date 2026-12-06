@@ -27,6 +27,7 @@ external cron. Brand from `BRAND_NAME` (default "Coinzeye").
 - `goplus` (optional, no key) token security for contracts in X-Ray; fake.
 - `news` RSS (CoinDesk, Cointelegraph, Decrypt); fake items.
 - `p2p` Binance P2P search endpoint + KuCoin P2P (unofficial, best-effort, mark NEEDS verify); fake.
+- `magiceden` Magic Eden's public Solana API (no key): collection floor prices and popular collections for the NFT & Game Finder; fake.
 - `aisensy` WhatsApp (copied channels) for alerts; `email` optional; in-app inbox always.
 - `razorpay` subscriptions (plan ids RAZORPAY_PLAN_LITE / RAZORPAY_PLAN_PRO); fake checkout in QA.
 - `msg91`/aisensy for OTP (copied otp_providers); QA mode: OTP code returned as `dev_code` and also `000000` accepted.
@@ -43,7 +44,7 @@ Limits per IST month (`usage` collection `{_id: uid:YYYY-MM, <feature>: n}`):
 | chart | 0 | 10 | ∞ |
 | ask | 0 | 0 | ∞ (fair use 300) |
 Feature access: free → whatif, xray, verdicts (no details), plan (1, view), paper (view). lite adds verdict_details, pulse,
-watchlist, monday_picks, paper_trade, airdrops, autopilot (BTC monthly), chart, forecast, debate. pro adds ask, baskets, radar,
+watchlist, monday_picks, paper_trade, airdrops, nftgames, autopilot (BTC monthly), chart, forecast, debate. pro adds ask, baskets, radar,
 calendar, p2p, news, autopilot all coins weekly/monthly, plans_max 3.
 `require(db, user, feature)` → 403 locked; `consume(db, user, feature)` → 402 limit. Anonymous X-Ray: 1/day per anon cookie+IP.
 Admin settings collection `settings` `{_id: "app", trial_days, scenario_rates, crash_levels, anon_xray_per_day}`.
@@ -64,6 +65,8 @@ Admin settings collection `settings` `{_id: "app", trial_days, scenario_rates, c
   lump sum + monthly; yearly table. Goal progress from linked portfolio value else paper value. Paper ₹1,00,000, trades at live price,
   daily snapshot job for history. Portfolio from linked exchange balances (`links.adapter(...).balances()`).
 - airdrops: admin CRUD; user step ticks (`airdrop_progress`). X-Ray result stored on save.
+- nftgames: admin CRUD for `games` and `nft_collections`; user step ticks (`game_progress`); X-Ray on save and daily (job `nftgames_recheck`);
+  live floors from Magic Eden (10 min cache), gaming coins from CoinGecko's gaming category (15 min cache). See `docs/NFT_GAME_FINDER.md`.
 - autopilot: `crypto/links.py` + `crypto/dca.py` adapted (gate by plans, INR amounts, min ₹1,000, plan kinds coin|basket),
   daily 10:00 IST job; inbox note per buy and per failure ("top up USDT"). Daily key re-verify 05:30.
 - chart: adapt `chart_vision.py` to crypto/any price chart; fake returns a sample read.

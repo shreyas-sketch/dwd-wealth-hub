@@ -51,6 +51,7 @@ Member app (login required; logged out → `/login?next=…`)
 | `/app/coin/:symbol` | Coin page: verdict, history, Forecast, Debate | `verdicts` (+ `forecast`, `debate`) |
 | `/app/plan` | My Crypto Plan, Paper Money, real portfolio | `plan` |
 | `/app/airdrops` | Airdrop Finder | `airdrops` |
+| `/app/nft-games` (`?tab=nfts`) | NFT & Game Finder: Games and NFTs tabs | `nftgames` |
 | `/app/autopilot` | SIP Autopilot | `autopilot` |
 | `/app/chart` | Chart Reader | `chart` |
 | `/app/ask` | Ask Deepak AI | `ask` |
@@ -65,7 +66,7 @@ Member app (login required; logged out → `/login?next=…`)
 
 Admin (`role: admin`; logged out → `/admin/login`, staff email + password or phone OTP)
 
-`/admin` Pulse · `/admin/webinar` · `/admin/users` · `/admin/airdrops` · `/admin/baskets` · `/admin/events` · `/admin/picks` ·
+`/admin` Pulse · `/admin/webinar` · `/admin/users` · `/admin/airdrops` · `/admin/nft-games` · `/admin/baskets` · `/admin/events` · `/admin/picks` ·
 `/admin/crash-notes` · `/admin/kb` · `/admin/etf-flows` · `/admin/features` · `/admin/settings` · `/admin/vendors` · `/admin/jobs`
 
 ## How gating works

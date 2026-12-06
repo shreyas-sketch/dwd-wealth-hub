@@ -47,6 +47,8 @@ EVENTS: dict[str, str] = {
     "paper_rebalanced": "Paper Money rebalanced to its plan's current split",
     "paper_redeem": "Paper Money Earn product taken out (props.key)",
     "airdrop_step": "Airdrop step ticked (props.airdrop)",
+    "nftgames_viewed": "NFT & Game Finder opened (props.tab games|nfts)",
+    "game_step": "Game step ticked (props.game)",
     "chart_read": "Chart Reader run",
     "ask_asked": "Ask Deepak question",
     "basket_practice": "Basket bought in Paper Money (props.basket)",

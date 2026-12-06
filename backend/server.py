@@ -23,7 +23,7 @@ ROUTER_MODULES = [
     "auth", "accounts.routes", "misc_routes", "notify.service", "billing.routes", "jobs.routes", "admin.routes",
     "features.whatif", "features.xray", "features.verdicts", "features.plan", "features.paper", "features.airdrops",
     "features.autopilot", "features.chart", "features.ask", "features.baskets", "features.radar", "features.calendar",
-    "features.p2p", "features.news",
+    "features.p2p", "features.news", "features.nftgames",
 ]
 
 

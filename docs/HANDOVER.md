@@ -25,6 +25,7 @@ A new, separate app for the DWD crypto funnel. It is built on Bullzeye's code, w
 - Crypto Verdicts, including Pulse, Cycle Meter, watchlist alerts and Monday Picks
 - My Crypto Plan, with Paper Money inside it
 - Airdrop Finder
+- NFT & Game Finder (added 5 Dec; `docs/NFT_GAME_FINDER.md`)
 - SIP Autopilot
 - Chart Reader
 
@@ -40,7 +41,7 @@ A new, separate app for the DWD crypto funnel. It is built on Bullzeye's code, w
 - Pulse KPIs
 - Webinar report, with a Day 3 CSV of people who signed up but didn't pay
 - Users: grant a plan, extend a trial, revoke
-- Content editors: airdrops, baskets, events, Monday Picks, crash notes, knowledge base, ETF flows
+- Content editors: airdrops, NFT & games, baskets, events, Monday Picks, crash notes, knowledge base, ETF flows
 - Features (on/off switches), Settings, Vendors, and Jobs with "Run now"
 
 ## 2. Reused from Bullzeye
@@ -98,6 +99,7 @@ cd ../backend && python ../scripts/qa_server.py     # http://localhost:8765, sam
    - GoPlus (contract checks)
    - RSS news feeds
 5. **P2P rates.** The Binance and KuCoin P2P endpoints are the ones their own web pages use, not documented APIs. Test them from the server. If they block servers, set `P2P_MODE=off`.
+5a. **Magic Eden (NFT & Game Finder).** Check from the server that floor prices load on the NFTs tab. The trending list was empty at Magic Eden on 5 Dec, so that block may not show. If Magic Eden blocks the server, switch off Admin › Features › "Magic Eden live data" (or set `MAGICEDEN_MODE=off`); the team's lists still show.
 6. **ETF flows.** There's no data feed. The team types them in under Admin › ETF flows.
 7. **Token unlocks.** No vendor is wired in. Unlocks go in by hand under Admin › Events until a vendor is chosen.
 8. **Exchange keys.**
@@ -117,6 +119,7 @@ cd ../backend && python ../scripts/qa_server.py     # http://localhost:8765, sam
   - Crash notes for the 20%, 30% and 40% falls
   - The live baskets
   - Weekly airdrops
+  - Games and NFT collections (Admin › NFT & Games), checked weekly
   - Monday Picks
   - Events
 - **Settings:** trial days, scenario rates for the plan, crash levels.

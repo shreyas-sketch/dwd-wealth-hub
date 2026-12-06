@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import {
-  ArrowLeftRight, Bell, CalendarDays, CandlestickChart, CreditCard, Gift, Home, LayoutGrid, Layers, Lock, LogOut, Menu,
+  ArrowLeftRight, Bell, CalendarDays, CandlestickChart, CreditCard, Gamepad2, Gift, Home, LayoutGrid, Layers, Lock, LogOut, Menu,
   MessageCircle, Newspaper, Radar, Repeat, ScanSearch, Scale, Shield, Target, User, X,
 } from "lucide-react";
 import { api } from "@/lib/api";
@@ -24,6 +24,7 @@ export const NAV_MAIN = [
   { to: "/app/verdicts", key: "verdicts", label: "Crypto Verdicts", sub: "Daily call on the top coins", icon: Scale, feature: "verdicts" },
   { to: "/app/plan", key: "plan", label: "My Crypto Plan", sub: "Goal plan + paper money", icon: Target, feature: "plan" },
   { to: "/app/airdrops", key: "airdrops", label: "Airdrop Finder", sub: "Free tokens, checked for scams", icon: Gift, feature: "airdrops" },
+  { to: "/app/nft-games", key: "nftgames", label: "NFT & Game Finder", sub: "Games and NFTs, checked first", icon: Gamepad2, feature: "nftgames" },
   { to: "/app/autopilot", key: "autopilot", label: "SIP Autopilot", sub: "Auto-buy every week or month", icon: Repeat, feature: "autopilot" },
   { to: "/app/chart", key: "chart", label: "Chart Reader", sub: "Upload a chart, get a read", icon: CandlestickChart, feature: "chart" },
 ];
@@ -47,7 +48,7 @@ const iconBtn = "w-10 h-10 grid place-items-center rounded-full border border-bz
 
 // Three densities of the same item:
 //   "full"    phone/tablet drawer: label + one-line description (room to explain each tool to a beginner)
-//   "compact" computer sidebar: one line, so all 16 items fit a 900px-tall screen without scrolling
+//   "compact" computer sidebar: one line, so all 17 items fit a 900px-tall screen without scrolling
 //   "rail"    tablet icon rail: icon only; the name shows on hover/focus and is the accessible name
 function NavItem({ item, onGo, locked, badge, density = "full" }) {
   const { to, key, label, sub, icon: Icon, end } = item;

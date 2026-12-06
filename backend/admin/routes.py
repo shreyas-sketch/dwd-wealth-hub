@@ -20,6 +20,7 @@ from core import flags
 from core.deps import admin_dep
 from core.vendors import REQUIRED_KEYS, vendor_mode
 from features import airdrops as airdrops_f
+from features import nftgames as nftgames_f
 from features import ask as ask_f
 from features import baskets as baskets_f
 from features import calendar as calendar_f
@@ -36,6 +37,7 @@ Admin = Depends(admin_dep())
 FEATURE_EVENTS = {"whatif_run": "What If", "xray_run": "Coin X-Ray", "verdicts_viewed": "Crypto Verdicts",
                   "forecast_run": "Forecast", "debate_run": "Debate", "plan_saved": "My Crypto Plan",
                   "paper_started": "Paper Money", "paper_trade": "Paper trades", "airdrop_step": "Airdrop Finder",
+                  "nftgames_viewed": "NFT & Game Finder", "game_step": "Game steps",
                   "dca_plan_saved": "SIP Autopilot", "chart_read": "Chart Reader", "ask_asked": "Ask Deepak AI",
                   "basket_practice": "Baskets (practice)", "basket_invest": "Baskets (real)", "radar_viewed": "Coin Radar",
                   "calendar_viewed": "Events Calendar", "p2p_viewed": "P2P Rates", "news_viewed": "News Decoder",
@@ -393,6 +395,57 @@ async def delete_airdrop(airdrop_id: str, _: dict = Admin):
     await db().airdrops.delete_one({"_id": airdrop_id})
     await db().airdrop_progress.delete_many({"airdrop_id": airdrop_id})
     return {"ok": True}
+
+
+# ------------------------------------------------------------------ content: NFT & games ----
+@router.get("/games")
+async def list_games(_: dict = Admin):
+    return {"items": [nftgames_f.game_public(g) async for g in db().games.find({}).sort("created_at", 1)]}
+
+
+@router.post("/games")
+async def create_game(body: nftgames_f.GameIn, _: dict = Admin):
+    return await nftgames_f.save_game(body)
+
+
+@router.put("/games/{game_id}")
+async def update_game(game_id: str, body: nftgames_f.GameIn, _: dict = Admin):
+    return await nftgames_f.save_game(body, game_id)
+
+
+@router.delete("/games/{game_id}")
+async def delete_game(game_id: str, _: dict = Admin):
+    await db().games.delete_one({"_id": game_id})
+    await db().game_progress.delete_many({"game_id": game_id})
+    return {"ok": True}
+
+
+@router.get("/nft-collections")
+async def list_collections(_: dict = Admin):
+    return {"items": [nftgames_f.collection_public(c) async for c in db().nft_collections.find({}).sort("created_at", 1)],
+            "magic_eden": nftgames_f.magic_eden_mode()}
+
+
+@router.post("/nft-collections")
+async def create_collection(body: nftgames_f.CollectionIn, _: dict = Admin):
+    return await nftgames_f.save_collection(body)
+
+
+@router.put("/nft-collections/{collection_id}")
+async def update_collection(collection_id: str, body: nftgames_f.CollectionIn, _: dict = Admin):
+    return await nftgames_f.save_collection(body, collection_id)
+
+
+@router.delete("/nft-collections/{collection_id}")
+async def delete_collection(collection_id: str, _: dict = Admin):
+    await db().nft_collections.delete_one({"_id": collection_id})
+    return {"ok": True}
+
+
+@router.post("/nftgames/starter")
+async def nftgames_starter(_: dict = Admin):
+    """Fill the empty lists with the starter games and collections (a list with entries is left alone)."""
+    return await nftgames_f.load_starter()
 
 
 # ------------------------------------------------------------------ content: baskets ----

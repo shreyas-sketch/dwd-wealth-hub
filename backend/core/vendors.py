@@ -26,10 +26,11 @@ REQUIRED_KEYS: dict[str, tuple[str, ...]] = {
     "goplus": (),
     "news": (),
     "p2p": (),
+    "magiceden": (),          # NFT floors and trending collections (NFT & Game Finder)
     "unlocks": ("TOKEN_UNLOCKS_API_KEY",),
 }
 
-KEYLESS = {"market", "goplus", "news", "p2p"}
+KEYLESS = {"market", "goplus", "news", "p2p", "magiceden"}
 
 
 class VendorModeError(RuntimeError):

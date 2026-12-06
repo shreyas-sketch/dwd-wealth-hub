@@ -6,7 +6,7 @@
 // The halving dial stays the signature of the logged-in Today screen, so each screen spends its boldness once.
 import { Link } from "react-router-dom";
 import {
-  ArrowLeftRight, CalendarDays, CandlestickChart, Gift, Layers, MessageCircle, Newspaper, Radar, Repeat, ScanSearch, Scale, Target,
+  ArrowLeftRight, CalendarDays, CandlestickChart, Gamepad2, Gift, Layers, MessageCircle, Newspaper, Radar, Repeat, ScanSearch, Scale, Target,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import brand from "@/brand";
@@ -32,6 +32,7 @@ const TIERS = [
     items: [
       { icon: Repeat, t: "SIP Autopilot", d: "Buys Bitcoin every month from your own exchange account." },
       { icon: Gift, t: "Airdrop Finder", d: "Free-token airdrops, each checked for scams, with simple steps." },
+      { icon: Gamepad2, t: "NFT & Game Finder", d: "Crypto games and NFT collections, each checked, with prices in rupees." },
       { icon: CandlestickChart, t: "Chart Reader", d: "Send a chart screenshot, get the trend and the levels to watch." },
     ],
   },

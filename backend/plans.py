@@ -36,6 +36,7 @@ FEATURE_MIN: dict[str, str] = {
     "whatif": "free", "xray": "free", "verdicts": "free", "plan": "free",
     "verdict_details": "lite", "forecast": "lite", "debate": "lite", "pulse": "lite", "watchlist": "lite",
     "monday_picks": "lite", "paper_trade": "lite", "airdrops": "lite", "autopilot": "lite", "chart": "lite",
+    "nftgames": "lite",
     "ask": "pro", "baskets": "pro", "radar": "pro", "calendar": "pro", "p2p": "pro", "news": "pro",
 }
 FEATURE_NAMES = {
@@ -44,7 +45,7 @@ FEATURE_NAMES = {
     "monday_picks": "Monday Crypto Picks", "plan": "My Crypto Plan", "paper_trade": "Paper Money trades",
     "airdrops": "Airdrop Finder", "autopilot": "SIP Autopilot", "chart": "Chart Reader", "ask": "Ask Deepak AI",
     "baskets": "Crypto Baskets", "radar": "Early Coin Radar", "calendar": "Crypto Events Calendar",
-    "p2p": "P2P Rate Finder", "news": "News Decoder",
+    "p2p": "P2P Rate Finder", "news": "News Decoder", "nftgames": "NFT & Game Finder",
 }
 
 # Monthly limits (None = unlimited). Metered features only.
@@ -74,7 +75,7 @@ CATALOG = [
         "Coin X-Ray with Scam Check: 30 checks a month",
         "Crypto Verdicts: Market Pulse, Bitcoin Cycle Meter, watchlist alerts, Monday Picks; 10 Forecasts + 10 Debates a month",
         "My Crypto Plan (up to 5 plans) + ₹1 lakh Paper Money, with your KuCoin/Binance holdings",
-        "Airdrop Finder", "SIP Autopilot: BTC, monthly", "Chart Reader: 10 charts a month"]},
+        "Airdrop Finder", "NFT & Game Finder", "SIP Autopilot: BTC, monthly", "Chart Reader: 10 charts a month"]},
     {"id": "pro", "name": "₹5,000 plan", "price_inr": 5000, "gst_pct": 18, "gst_inr": 900, "total_inr": 5900, "period": "month", "features": [
         "Everything in ₹2,000, without limits",
         "SIP Autopilot: BTC, ETH, SOL, XRP — weekly or monthly", "Ask Deepak AI", "Crypto Baskets",
