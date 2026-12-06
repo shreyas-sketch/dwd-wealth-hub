@@ -16,6 +16,8 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from typing import Literal, Optional
 
+import logging
+
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
@@ -30,6 +32,8 @@ from core.vendors import vendor_mode
 from crypto.fx import usd_inr
 from features import DISCLAIMER
 from growth import events
+
+log = logging.getLogger("verdicts")
 from growth.clock import IST, utcnow
 from notify.service import alert
 from state import db
@@ -405,8 +409,18 @@ def statistical_path(last: float, drift: float, vol: float, horizon: int, kronos
     return out
 
 
+# CoinGecko's free and demo keys serve only the last 365 days of prices: 400 was answered 401, and every forecast
+# failed with a server error (found 6 Dec 2026, before the Day 3 demo). 365 days is plenty for the trend and swings.
+FORECAST_HISTORY_DAYS = 365
+
+
 async def forecast_for(sym: str, horizon: int) -> dict:
-    hist = await market.history(sym, 400)
+    try:
+        hist = await market.history(sym, FORECAST_HISTORY_DAYS)
+    except Exception as e:  # noqa: BLE001 — a price source that fails must give a clear message, not a server error
+        log.warning("forecast history %s failed: %s", sym, e)
+        raise HTTPException(status_code=503, detail={"code": "prices_unavailable",
+                                                     "msg": "Prices could not be loaded just now. Try again in a minute."})
     if len(hist) < 60:
         raise HTTPException(status_code=404, detail={"code": "no_history", "msg": f"Not enough price history for {sym}."})
     closes = [p for _, p in hist]
@@ -429,8 +443,8 @@ async def forecast(body: ForecastIn, user: dict = Depends(user_dep())):
     usage = await plans.consume(db(), user, "forecast", plan)
     try:
         out = await forecast_for(body.symbol.upper(), body.horizon_days)
-    except HTTPException:
-        await plans.refund(db(), user, "forecast")
+    except Exception:
+        await plans.refund(db(), user, "forecast")          # a forecast that failed doesn't count against the plan
         raise
     await events.track(db(), "forecast_run", user_id=str(user["_id"]), props={"symbol": body.symbol.upper(), "horizon": body.horizon_days})
     return {**out, "usage": usage}
