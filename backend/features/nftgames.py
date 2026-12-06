@@ -362,6 +362,36 @@ def _floor(c: dict, live: Optional[dict], px: dict, rate: float) -> Optional[dic
     return {**f, "inr": smart_round(f["amount"] * usd * rate) if usd else None}
 
 
+# ---------------------------------------------------------------- collection risk ----
+# 6 Dec 2026: every collection showed "Link X-Ray: Looks safe · 7". That checked only the link, and every link goes to
+# Magic Eden or OpenSea, so all scored the same. The collection's own risk now comes from how it trades on Magic Eden:
+# how much changed hands this week, about how many sold, and how many are on sale against that (weeks to sell them).
+NFT_LOW_INR, NFT_HIGH_INR = 10e5, 2e5           # weekly trading: ₹10 lakh+ is busy, under ₹2 lakh is thin
+NFT_LOW_SOL, NFT_HIGH_SOL = 180, 36            # the same in SOL, when the rupee rate is missing (SOL ≈ ₹5,500)
+NFT_MAX_WEEKS = 4                              # more than 4 weeks of listings: sellers queue
+
+
+def rate_collection(f: Optional[dict], sol_inr: Optional[float]) -> Optional[dict]:
+    """Lower / medium / higher risk for a collection with live Magic Eden numbers; None without them (OpenSea, or a
+    floor the team typed in)."""
+    if not f or f.get("source") != "magiceden" or not f.get("amount") or f.get("volume_7d") is None:
+        return None
+    vol, listed = float(f["volume_7d"]), f.get("listed")
+    sold = int(round(vol / f["amount"]))
+    weeks = round(listed / sold, 1) if sold and listed is not None else None
+    vol_inr = vol * sol_inr if sol_inr else None
+    busy = vol_inr >= NFT_LOW_INR if vol_inr is not None else vol >= NFT_LOW_SOL
+    thin = vol_inr < NFT_HIGH_INR if vol_inr is not None else vol < NFT_HIGH_SOL
+    if thin or sold < 3:
+        risk = "high"
+    elif busy and weeks is not None and weeks <= NFT_MAX_WEEKS:
+        risk = "low"
+    else:
+        risk = "medium"
+    return {"risk": risk, "sold_week": sold, "listed": listed, "weeks_of_listings": weeks,
+            "volume_7d_inr": smart_round(vol_inr) if vol_inr else None}
+
+
 # ---------------------------------------------------------------- member API ----
 @router.get("/nftgames/games")
 async def games(user: dict = Depends(user_dep())):
@@ -388,8 +418,12 @@ async def nfts(user: dict = Depends(user_dep())):
     trend = await trending()
     units = {"SOL"} | {(c.get("floor_unit") or "SOL") for c in rows if c.get("floor")}
     rate, px = await asyncio.gather(_rate(), _prices(sorted(units)))
-    items = [_withhold({**collection_public(c), "floor": _floor(c, f, px, rate)}, c.get("xray")) for c, f in zip(rows, floors)]
     sol_usd = (px.get("SOL") or {}).get("price_usd")
+    sol_inr = sol_usd * rate if sol_usd else None
+    items = []
+    for c, f in zip(rows, floors):
+        floor = _floor(c, f, px, rate)
+        items.append(_withhold({**collection_public(c), "floor": floor, "rating": rate_collection(floor, sol_inr)}, c.get("xray")))
     for t in trend:
         t["floor_inr"] = smart_round(t["floor_sol"] * sol_usd * rate) if sol_usd else None
     await events.track(db(), "nftgames_viewed", user_id=str(user["_id"]), props={"tab": "nfts"})

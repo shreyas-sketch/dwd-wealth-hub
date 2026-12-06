@@ -231,13 +231,47 @@ function Floor({ f }) {
   );
 }
 
+// A collection's own risk, from how it trades on Magic Eden (not the link check, which every marketplace link passes).
+const NFT_RISK = {
+  low: { label: "Lower risk: trades often", tone: "bull" },
+  medium: { label: "Medium risk", tone: "gold" },
+  high: { label: "Higher risk: few buyers", tone: "bear" },
+};
+
+function Rating({ r }) {
+  if (!r) return <Chip tone="muted">Risk not rated: no live sales data</Chip>;
+  const k = NFT_RISK[r.risk];
+  return k ? <Chip tone={k.tone}>{k.label}</Chip> : null;
+}
+
+// ₹28 L · ₹3.7 Cr · ₹38,500
+const lakhs = (v) => (v >= 1e7 ? `₹${(v / 1e7).toFixed(1)} Cr` : v >= 1e5 ? `₹${(v / 1e5).toFixed(1)} L` : inr(v));
+
+function ratingLine(r) {
+  if (!r) return null;
+  const w = r.weeks_of_listings;
+  const weeks = w == null ? null : w < 1 ? "under a week" : `about ${Math.round(w)} week${Math.round(w) === 1 ? "" : "s"}`;
+  return [
+    `About ${Number(r.sold_week).toLocaleString("en-IN")} sold this week`,
+    r.volume_7d_inr ? `${lakhs(r.volume_7d_inr)} traded` : null,
+    weeks ? `${Number(r.listed).toLocaleString("en-IN")} on sale: ${weeks} of sales` : null,
+  ].filter(Boolean).join(" · ");
+}
+
 function CollectionCard({ c }) {
   const x = c.xray && XRAY[c.xray.label];
+  // The link check only says whether the link is a real marketplace. A good one is a plain "checked" chip, not a score.
+  const linkOk = c.xray?.label === "safe";
   return (
     <Card data-testid={`nft-${c.id}`}>
       <h3 className="text-[18px] font-semibold">{c.name}</h3>
       <p className="text-[13px] text-bz-muted">{[c.chain, c.marketplace !== "other" ? `on ${c.marketplace_name}` : null].filter(Boolean).join(" · ")}</p>
-      {x && <div className="flex flex-wrap gap-2 mt-3"><Chip tone={x.tone}>Link X-Ray: {x.label}{c.xray.score != null ? ` · ${c.xray.score}` : ""}</Chip></div>}
+      <div className="flex flex-wrap gap-2 mt-3" data-testid="nft-rating">
+        <Rating r={c.rating} />
+        {linkOk ? <Chip tone="muted">Link checked: real {c.marketplace !== "other" ? c.marketplace_name : "marketplace"} page</Chip>
+          : x && <Chip tone={x.tone}>Link X-Ray: {x.label}{c.xray.score != null ? ` · ${c.xray.score}` : ""}</Chip>}
+      </div>
+      {c.rating && <p className="text-[13px] text-bz-muted mt-1.5">{ratingLine(c.rating)}</p>}
       <Floor f={c.floor} />
       <div className="mt-3"><Fact label="What holders get">{c.holders_get}</Fact></div>
       {c.description && <p className="text-[14.5px] text-bz-muted mt-1.5">{c.description}</p>}
