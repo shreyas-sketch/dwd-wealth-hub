@@ -316,3 +316,27 @@ def test_games_tab_follows_the_members_plan(seeded_client, risk):
         assert set(levels) == {"high"}
     from market.fake import GAMING
     assert set(every) <= set(GAMING) - {"RON"}
+def test_each_collection_gets_its_own_risk_from_how_it_trades():
+    """6 Dec: every collection showed "Link X-Ray: Looks safe · 7" (the link check, the same for every Magic Eden
+    link). Real numbers from Magic Eden that day, SOL at about ₹5,500."""
+    def f(floor, listed, vol):
+        return {"amount": floor, "unit": "SOL", "source": "magiceden", "listed": listed, "volume_7d": vol}
+    lads = nftgames.rate_collection(f(9.05, 159, 510.4), 5500)
+    assert lads["risk"] == "low" and lads["sold_week"] == 56 and lads["weeks_of_listings"] == 2.8
+    assert lads["volume_7d_inr"] == pytest.approx(510.4 * 5500, rel=0.01)
+    assert nftgames.rate_collection(f(3.35, 520, 216), 5500)["risk"] == "medium"      # Okay Bears: 8 weeks of listings
+    assert nftgames.rate_collection(f(0.79, 422, 67), 5500)["risk"] == "medium"       # y00ts: ₹3.7 lakh a week
+    assert nftgames.rate_collection(f(0.36, 969, 7), 5500)["risk"] == "high"          # thin: ₹38,500 a week
+    assert nftgames.rate_collection(f(25, 12, 62), 5500)["risk"] == "high"            # only ~2 sold
+    assert nftgames.rate_collection(f(9.05, 159, 510.4), None)["risk"] == "low"       # no rupee rate: SOL rule
+    assert nftgames.rate_collection({"amount": 0.05, "unit": "ETH", "source": "team"}, 5500) is None
+    assert nftgames.rate_collection(None, 5500) is None
+
+
+def test_nfts_tab_rates_each_collection(seeded_client):
+    c = seeded_client
+    qa_login(c, plan="lite")
+    items = c.get("/api/nftgames/nfts").json()["items"]
+    me = [x for x in items if x["me_symbol"]]
+    assert me and all(x["rating"] and x["rating"]["risk"] in ("low", "medium", "high") for x in me)
+    assert all(x["rating"] is None for x in items if not x["me_symbol"])          # OpenSea: not rated
