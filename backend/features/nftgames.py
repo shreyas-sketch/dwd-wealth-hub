@@ -66,39 +66,102 @@ _SYMBOL = re.compile(r"^[A-Za-z0-9_\-]{1,80}$")
 PLATFORMS = ("phone", "computer", "browser")
 MARKETPLACES = {"magiceden": "Magic Eden", "opensea": "OpenSea", "tensor": "Tensor", "other": "Other"}
 
-# "Today's biggest gaming coins" shows only these, plus the coins of games the team lists. CoinGecko's "gaming" group
-# is broad: on 6 Dec 2026 its top 10 had a crypto casino's token (RLB), a meme coin (FLOKI), Bitcoin mining (GOMINING)
-# and a GPS network (GEOD). Every one below was in its top 250 that day, so one CoinGecko call still covers them.
-GAME_COINS = frozenset({
-    "AXS", "SLP",            # Axie Infinity
-    "SAND",                  # The Sandbox
-    "MANA",                  # Decentraland
-    "IMX",                   # Immutable (games chain: Gods Unchained, Illuvium)
-    "RON",                   # Ronin (games chain: Axie, Pixels)
-    "BEAM",                  # Beam (games chain)
-    "GALA",                  # Gala Games
-    "ENJ",                   # Enjin (game items)
-    "ILV",                   # Illuvium
-    "GODS",                  # Gods Unchained
-    "PIXEL",                 # Pixels
-    "BIGTIME",               # Big Time
-    "PRIME",                 # Parallel
-    "YGG",                   # Yield Guild Games
-    "ALICE",                 # My Neighbor Alice
-    "GHST",                  # Aavegotchi
-    "ATLAS",                 # Star Atlas
-    "MAVIA",                 # Heroes of Mavia
-    "TLM",                   # Alien Worlds
-    "GUN",                   # Off The Grid
-})
+# ---------------------------------------------------------------- game tokens for the member's plan ----
+# 8 game coins picked for the risk level of the member's plan, like the Airdrop Finder. Only real games and gaming
+# networks: CoinGecko's "gaming" group is broad (6 Dec 2026, its top 10 had a casino token RLB, the meme coin FLOKI,
+# Bitcoin mining GOMINING and a GPS network GEOD). Keyed by CoinGecko id, not ticker, so a same-ticker coin can't slip
+# in. Every one was in CoinGecko's top 250 gaming coins that day, so one CoinGecko call covers them.
+GAME_TOKENS: dict[str, str] = {
+    "beam-2": "A blockchain made for games",
+    "decentraland": "Decentraland's virtual world",
+    "axie-infinity": "Axie Infinity's main coin",
+    "the-sandbox": "The Sandbox's virtual world",
+    "immutable-x": "A blockchain for games such as Gods Unchained",
+    "gala": "Gala Games' coin",
+    "enjincoin": "A network for game items",
+    "ronin": "The blockchain behind Axie Infinity and Pixels",
+    "wemix-token": "A game platform from the Korean studio Wemade",
+    "catizen": "A cat game played inside Telegram",
+    "nexpace": "MapleStory Universe's coin, from Nexon",
+    "yield-guild-games": "A guild of players across many games",
+    "illuvium": "Illuvium's coin",
+    "big-time": "Big Time's coin",
+    "wax": "A blockchain for games and NFTs",
+    "stepn": "STEPN, an app that pays you to walk",
+    "smooth-love-potion": "Axie Infinity's reward coin",
+    "xai-blockchain": "A blockchain made for games",
+    "portal-2": "A hub for many crypto games",
+    "endurance": "Fusionist, a robot strategy game",
+    "my-neighbor-alice": "My Neighbor Alice, a farming game",
+    "gods-unchained": "Gods Unchained's coin",
+    "echelon-prime": "The Parallel card game's coin",
+    "alien-worlds": "Alien Worlds' coin",
+    "gunz": "Off The Grid's coin",
+    "heroes-of-mavia": "Heroes of Mavia's coin",
+    "pixels": "Pixels' coin",
+}
+# Exchange tickers that differ from CoinGecko's (Binance lists Beam as BEAMX).
+EXCHANGE_TICKERS = {"BEAM": ("BEAM", "BEAMX")}
 GAMING_POOL = 240            # how many of CoinGecko's gaming coins to look through (one call, up to 250)
+TOKENS_SHOWN = 8
+# Risk of one game coin, from its size and trading (USD). Game coins were all under $200M on 6 Dec 2026.
+LOW_CAP, LOW_VOL, MEDIUM_CAP = 25e6, 1e6, 8e6
+MIN_CAP, MIN_VOL = 1e6, 2e5  # smaller or quieter than this is too hard to buy and sell: not shown at all
+TOKEN_RISK_TEXT = {
+    "safe": "the largest, most traded game coins",
+    "moderate": "4 of the largest game coins and 4 mid-size ones",
+    "aggressive": "smaller game coins: bigger swings both ways",
+}
 
 
-def game_coins(rows: list[dict], team_coins: set[str], n: int = 10) -> list[dict]:
-    """The n largest real game coins among CoinGecko's gaming coins: the known list plus the team's own games."""
-    keep = GAME_COINS | {c.upper() for c in team_coins if c}
-    picked = [r for r in rows if (r.get("symbol") or "").upper() in keep and r.get("price_usd")]
-    return sorted(picked, key=lambda r: r.get("market_cap_usd") or 0, reverse=True)[:n]
+def token_risk(r: dict) -> str:
+    cap, vol = r.get("market_cap_usd") or 0, r.get("volume_24h_usd") or 0
+    if cap >= LOW_CAP and vol >= LOW_VOL:
+        return "low"
+    return "medium" if cap >= MEDIUM_CAP else "high"
+
+
+def pick_tokens(rows: list[dict], binance: Optional[set], kucoin: Optional[set], risk: str,
+                team_coins: frozenset = frozenset(), n: int = TOKENS_SHOWN) -> list[dict]:
+    """The n game coins for one risk level. A coin must be a known game coin (or a team-listed game's coin), be on
+    Binance or KuCoin with a USDT pair, and be big and traded enough to sell. Safe: largest and safest first.
+    Moderate: 4 low-risk + 4 medium. Aggressive: the smaller, riskier ones first. When the exchange lists can't be
+    read (None), that check is skipped rather than showing nothing."""
+    pool = []
+    for r in rows:
+        sym = (r.get("symbol") or "").upper()
+        if not (r.get("id") in GAME_TOKENS or sym in team_coins) or not r.get("price_usd"):
+            continue
+        if (r.get("market_cap_usd") or 0) < MIN_CAP or (r.get("volume_24h_usd") or 0) < MIN_VOL:
+            continue
+        tickers = EXCHANGE_TICKERS.get(sym, (sym,))
+        venues = [name for name, lst in (("Binance", binance), ("KuCoin", kucoin)) if lst is not None and any(t in lst for t in tickers)]
+        if (binance is not None or kucoin is not None) and not venues:
+            continue
+        ath = r.get("ath_usd")
+        pool.append({**r, "symbol": sym, "risk": token_risk(r), "venues": venues,
+                     "what": GAME_TOKENS.get(r.get("id")),
+                     # int() rounds toward zero: 99.6% down reads "99% below", not "100%" (worthless)
+                     "from_high_pct": int((r["price_usd"] / ath - 1) * 100) if ath else None})
+    # Largest first, but a coin that trades under $1M a day goes to the end of its group (6 Dec: WEMIX, big but
+    # $0.5M a day on one exchange, came first among the medium ones and so showed on Safe plans).
+    pool.sort(key=lambda r: ((r.get("volume_24h_usd") or 0) < LOW_VOL, -(r.get("market_cap_usd") or 0)))
+    by = {lvl: [r for r in pool if r["risk"] == lvl] for lvl in ("low", "medium", "high")}
+    if risk == "safe":
+        order = by["low"] + by["medium"] + by["high"]
+    elif risk == "aggressive":
+        order = by["high"] + by["medium"] + by["low"]
+    else:                                                           # moderate, and members without a plan
+        first = by["low"][:4] + by["medium"][:4]
+        order = first + [r for r in by["low"][4:] + by["medium"][4:] + by["high"] if r not in first]
+    return order[:n]
+
+
+async def _listing(venue: str) -> Optional[set]:
+    try:
+        return set(await market.listings(venue))
+    except Exception:  # noqa: BLE001 — an exchange list we can't read must not empty the section
+        return None
 
 
 GAME_TIPS = [
@@ -369,15 +432,28 @@ async def games(user: dict = Depends(user_dep())):
     uid = str(user["_id"])
     rows = [g async for g in db().games.find({"status": {"$ne": "hidden"}}).sort("created_at", 1)]
     prog = {p["game_id"]: p.get("done_steps", []) async for p in db().game_progress.find({"user_id": uid})}
-    rate, px, top = await asyncio.gather(_rate(), _prices([g.get("coin") for g in rows]), market.category_top("gaming", GAMING_POOL))
+    from features.airdrops import member_risk
+    rate, px, top, bn, kc, me = await asyncio.gather(
+        _rate(), _prices([g.get("coin") for g in rows]), market.category_top("gaming", GAMING_POOL),
+        _listing("binance"), _listing("kucoin"), member_risk(uid))
+    # A game coin the price lookup missed (e.g. just after a restart) takes its price from the gaming list.
+    by_sym = {(r.get("symbol") or "").upper(): r for r in top}
+    for g in rows:
+        sym = (g.get("coin") or "").upper()
+        if sym and sym not in px and sym in by_sym:
+            px[sym] = by_sym[sym]
     order = {"free": 0, "tokens": 1, "nft": 2}
     items = [game_public(g, prog.get(g["_id"], []), _money(px.get((g.get("coin") or "").upper()), rate)) for g in rows]
     items.sort(key=lambda x: order.get(x["start_cost"], 3))               # free to start first; stable within a group
-    coins = [{"symbol": r["symbol"], "name": r.get("name"), "rank": r.get("rank"),
-              "market_cap_usd": r.get("market_cap_usd"), **(_money(r, rate) or {})}
-             for r in game_coins(top, {g.get("coin") for g in rows})]
+    risk = me["risk"] if me else "moderate"
+    team = frozenset((g.get("coin") or "").upper() for g in rows if g.get("coin"))
+    tokens = [{"symbol": r["symbol"], "name": r.get("name"), "what": r.get("what"), "risk": r["risk"],
+               "venues": r["venues"], "from_high_pct": r.get("from_high_pct"), "market_cap_usd": r.get("market_cap_usd"),
+               "volume_24h_usd": r.get("volume_24h_usd"), **(_money(r, rate) or {})}
+              for r in pick_tokens(top, bn, kc, risk, team)]
     await events.track(db(), "nftgames_viewed", user_id=uid, props={"tab": "games"})
-    return {"items": items, "gaming_coins": coins, "usd_inr": round(rate, 2), "tips": GAME_TIPS, "as_of": iso(utcnow())}
+    return {"items": items, "game_tokens": {"plan_risk": me, "risk": risk, "picked": TOKEN_RISK_TEXT[risk], "items": tokens},
+            "usd_inr": round(rate, 2), "tips": GAME_TIPS, "as_of": iso(utcnow())}
 
 
 @router.get("/nftgames/nfts")

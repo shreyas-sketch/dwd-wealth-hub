@@ -66,10 +66,10 @@ def test_games_tab_prices_xray_and_gaming_coins(seeded_client):
     assert px["link_verified"] is True and px["xray_site"] is None
     assert px["xray_coin"]["label"] in ("safe", "risky") and px["xray"] == px["xray_coin"]
     assert len(px["steps"]) == 5 and px["done_steps"] == []
-    coins = d["gaming_coins"]
-    assert coins[0]["symbol"] == "IMX" and len(coins) == 8
-    assert [x["market_cap_usd"] for x in coins] == sorted((x["market_cap_usd"] for x in coins), reverse=True)
-    assert all(x["inr"] and x["usd"] for x in coins)
+    t = d["game_tokens"]                                   # no plan yet: the Moderate mix
+    assert t["plan_risk"] is None and t["risk"] == "moderate" and len(t["items"]) == 8
+    assert all(x["inr"] and x["usd"] and x["venues"] for x in t["items"])
+    assert "RON" not in {x["symbol"] for x in t["items"]}  # Ronin: on neither exchange in the sample
     assert any("seed phrase" in t for t in d["tips"])
 
 
@@ -233,12 +233,65 @@ async def test_gaming_category_live_adapter():
     assert rows[0]["symbol"] == "IMX" and rows[0]["price_usd"] == 0.52 and "category=gaming" in seen[0]
 
 
-def test_gaming_coins_leave_out_casino_meme_and_mining_coins():
-    """6 Dec: CoinGecko's "gaming" group had RLB (casino), FLOKI (meme), GOMINING and GEOD in its top 10."""
-    rows = [{"symbol": s, "price_usd": 1.0, "market_cap_usd": cap} for s, cap in
-            [("GOMINING", 900), ("FLOKI", 800), ("GEOD", 700), ("MANA", 600), ("RLB", 500), ("AXS", 400),
-             ("ONE", 300), ("SPS", 200), ("NEWGAME", 100), ("SAND", 50), ("PIXEL", 0)]]
-    assert [r["symbol"] for r in nftgames.game_coins(rows, set())] == ["MANA", "AXS", "SAND", "PIXEL"]
-    # a coin of a game the team lists is shown too
-    assert [r["symbol"] for r in nftgames.game_coins(rows, {"newgame", None})] == ["MANA", "AXS", "NEWGAME", "SAND", "PIXEL"]
-    assert len(nftgames.game_coins([{**rows[3], "symbol": "AXS"}] * 15, set())) == 10
+def _row(sym, cid, cap, vol=None):
+    return {"id": cid, "symbol": sym, "price_usd": 1.0, "ath_usd": 50.0, "market_cap_usd": cap,
+            "volume_24h_usd": cap * 0.1 if vol is None else vol}
+
+
+ROWS = [_row("GOMINING", "gmt-token", 137e6), _row("FLOKI", "floki", 133e6), _row("RLB", "rollbit-coin", 70e6),
+        _row("BEAM", "beam-2", 176e6), _row("MANA", "decentraland", 93e6), _row("AXS", "axie-infinity", 86e6),
+        _row("SAND", "the-sandbox", 80e6), _row("IMX", "immutable-x", 69e6), _row("GALA", "gala", 59e6),
+        _row("ENJ", "enjincoin", 30e6), _row("WEMIX", "wemix-token", 50e6, vol=0.5e6), _row("ONE", "cross-2", 59e6), _row("RON", "ronin", 21e6),
+        _row("YGG", "yield-guild-games", 15e6), _row("ILV", "illuvium", 15e6), _row("BIGTIME", "big-time", 12.6e6),
+        _row("SLP", "smooth-love-potion", 12e6), _row("XAI", "xai-blockchain", 8.8e6), _row("PORTAL", "portal-2", 7.9e6),
+        _row("ALICE", "my-neighbor-alice", 7.5e6), _row("GODS", "gods-unchained", 7.4e6, vol=40_000),
+        _row("TLM", "alien-worlds", 4.9e6), _row("GUN", "gunz", 4.5e6), _row("PIXEL", "pixels", 1.7e6, vol=4.9e6),
+        _row("TINY", "pixels", 0.5e6)]
+BN = {"BEAMX", "MANA", "AXS", "SAND", "IMX", "GALA", "ENJ", "YGG", "ILV", "BIGTIME", "SLP", "XAI", "PORTAL", "ALICE", "TLM",
+      "GUN", "PIXEL", "FLOKI", "ONE", "TINY"}
+KC = {"WEMIX", "MANA", "AXS", "SAND", "IMX", "GALA", "ENJ", "YGG", "ILV", "GODS", "GOMINING", "PIXEL"}
+
+
+def _syms(risk, **kw):
+    return [r["symbol"] for r in nftgames.pick_tokens(ROWS, BN, KC, risk, **kw)]
+
+
+def test_game_tokens_are_eight_real_game_coins_for_each_risk_level():
+    """6 Dec: like the Airdrop Finder, the coins follow the plan's risk. Never a casino, meme, mining or same-ticker
+    coin; never one off both exchanges (Ronin), too small (TINY) or barely traded (GODS)."""
+    safe, moderate, aggressive = _syms("safe"), _syms("moderate"), _syms("aggressive")
+    assert all(len(x) == 8 for x in (safe, moderate, aggressive))
+    junk = {"GOMINING", "FLOKI", "RLB", "ONE", "RON", "TINY", "GODS"}
+    assert not junk & (set(safe) | set(moderate) | set(aggressive))
+    assert safe == ["BEAM", "MANA", "AXS", "SAND", "IMX", "GALA", "ENJ", "YGG"]          # 7 low-risk + the largest medium
+    assert moderate == ["BEAM", "MANA", "AXS", "SAND", "YGG", "ILV", "BIGTIME", "SLP"]   # 4 low + 4 medium
+    assert aggressive == ["PIXEL", "PORTAL", "ALICE", "TLM", "GUN", "YGG", "ILV", "BIGTIME"]  # high first (well traded first), then medium
+    by = {r["symbol"]: r for r in nftgames.pick_tokens(ROWS, BN, KC, "safe")}
+    assert by["BEAM"]["venues"] == ["Binance"] and by["MANA"]["venues"] == ["Binance", "KuCoin"]  # BEAMX on Binance
+    assert by["MANA"]["risk"] == "low" and by["YGG"]["risk"] == "medium" and by["MANA"]["from_high_pct"] == -98
+    assert nftgames.pick_tokens([_row("AXS", "axie-infinity", 86e6) | {"price_usd": 0.4979, "ath_usd": 166}], BN, KC, "safe")[0]["from_high_pct"] == -99
+
+
+def test_game_tokens_when_exchange_lists_cannot_be_read_and_team_coins():
+    assert len(_syms("safe")) == 8
+    assert "RON" in [r["symbol"] for r in nftgames.pick_tokens(ROWS, None, None, "moderate", n=40)]   # check skipped
+    rows = ROWS + [_row("NEWG", "some-new-game", 9e6)]
+    assert "NEWG" in [r["symbol"] for r in nftgames.pick_tokens(rows, BN | {"NEWG"}, KC, "aggressive", frozenset({"NEWG"}), n=40)]
+    assert "NEWG" not in [r["symbol"] for r in nftgames.pick_tokens(rows, BN | {"NEWG"}, KC, "aggressive", n=40)]
+
+
+@pytest.mark.parametrize("risk", ["safe", "moderate", "aggressive"])
+def test_games_tab_follows_the_members_plan(seeded_client, risk):
+    c = seeded_client
+    qa_login(c, plan="lite")
+    c.post("/api/plan", json={"goal_name": "Bike", "target_inr": 200000, "lump_sum_inr": 20000, "monthly_inr": 5000,
+                              "years": 3, "risk": risk})
+    t = c.get("/api/nftgames/games").json()["game_tokens"]
+    assert t["plan_risk"]["risk"] == risk and t["risk"] == risk and len(t["items"]) == 8
+    levels = [x["risk"] for x in t["items"]]
+    if risk == "safe":
+        assert levels[0] == "low" and "high" not in levels
+    if risk == "aggressive":
+        assert levels[0] == "high"
+    from market.fake import GAMING
+    assert {x["symbol"] for x in t["items"]} <= set(GAMING) - {"RON"}

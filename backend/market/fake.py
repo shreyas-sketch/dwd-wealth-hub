@@ -56,17 +56,32 @@ KUCOIN_LIST = BINANCE_LIST + ["KCS", "ONDO", "JUP"]
 NEW_POOL = [("KAITO", "Kaito"), ("BERA", "Berachain"), ("HYPE", "Hyperliquid"), ("MOVE", "Movement"),
             ("PENGU", "Pudgy Penguins"), ("VIRTUAL", "Virtuals Protocol"), ("USUAL", "Usual"), ("ME", "Magic Eden"),
             ("LAYER", "Solayer"), ("ANIME", "Animecoin")]
-# Game coins for the NFT & Game Finder: name, price now, mcap (bn USD), rank, official site. SAMPLE numbers.
-GAMING: dict[str, tuple[str, float, float, int, str]] = {
-    "IMX": ("Immutable", 0.52, 1.02, 62, "https://www.immutable.com"),
-    "SAND": ("The Sandbox", 0.21, 0.52, 95, "https://www.sandbox.game"),
-    "GALA": ("Gala", 0.011, 0.5, 98, "https://gala.com"),
-    "MANA": ("Decentraland", 0.24, 0.46, 105, "https://decentraland.org"),
-    "RON": ("Ronin", 0.48, 0.33, 135, "https://roninchain.com"),
-    "AXS": ("Axie Infinity", 1.9, 0.31, 140, "https://axieinfinity.com"),
-    "BEAM": ("Beam", 0.0052, 0.26, 160, "https://onbeam.com"),
-    "PIXEL": ("Pixels", 0.021, 0.07, 420, "https://www.pixels.xyz"),
+# Game coins for the NFT & Game Finder: name, price now, mcap (bn USD), rank, official site, CoinGecko id.
+# SAMPLE numbers, shaped like 6 Dec 2026 (every game coin under $200M), so each risk level has coins.
+GAMING: dict[str, tuple[str, float, float, int, str, str]] = {
+    "BEAM": ("Beam", 0.0031, 0.176, 300, "https://onbeam.com", "beam-2"),
+    "MANA": ("Decentraland", 0.048, 0.093, 330, "https://decentraland.org", "decentraland"),
+    "AXS": ("Axie Infinity", 0.49, 0.086, 340, "https://axieinfinity.com", "axie-infinity"),
+    "SAND": ("The Sandbox", 0.027, 0.080, 350, "https://www.sandbox.game", "the-sandbox"),
+    "IMX": ("Immutable", 0.075, 0.069, 370, "https://www.immutable.com", "immutable-x"),
+    "GALA": ("Gala", 0.0011, 0.059, 390, "https://gala.com", "gala"),
+    "ENJ": ("Enjin Coin", 0.015, 0.031, 520, "https://enjin.io", "enjincoin"),
+    "RON": ("Ronin", 0.028, 0.021, 600, "https://roninchain.com", "ronin"),
+    "YGG": ("Yield Guild Games", 0.017, 0.0154, 700, "https://yieldguild.io", "yield-guild-games"),
+    "ILV": ("Illuvium", 1.84, 0.0153, 710, "https://illuvium.io", "illuvium"),
+    "BIGTIME": ("Big Time", 0.0042, 0.0126, 800, "https://bigtime.gg", "big-time"),
+    "XAI": ("Xai", 0.004, 0.0088, 1000, "https://xai.games", "xai-blockchain"),
+    "ALICE": ("My Neighbor Alice", 0.08, 0.0075, 1050, "https://www.myneighboralice.com", "my-neighbor-alice"),
+    "GODS": ("Gods Unchained", 0.016, 0.0074, 1190, "https://godsunchained.com", "gods-unchained"),
+    "TLM": ("Alien Worlds", 0.0011, 0.0049, 1200, "https://alienworlds.io", "alien-worlds"),
+    "GUN": ("Gunz", 0.001, 0.0045, 1250, "https://gunbygunz.com", "gunz"),
+    "PIXEL": ("Pixels", 0.0022, 0.0017, 1500, "https://www.pixels.xyz", "pixels"),
 }
+# Which sample game coins the sample exchanges list (Beam trades as BEAMX on Binance; Ronin is on neither).
+BINANCE_GAMES = ["BEAMX", "MANA", "AXS", "SAND", "IMX", "GALA", "ENJ", "YGG", "ILV", "BIGTIME", "XAI", "ALICE", "TLM",
+                 "GUN", "PIXEL"]
+KUCOIN_GAMES = ["MANA", "AXS", "SAND", "IMX", "GALA", "ENJ", "YGG", "ILV", "BIGTIME", "XAI", "ALICE", "GODS", "TLM",
+                "GUN", "PIXEL"]
 TRENDING_POOL = ["PEPE", "WIF", "BONK", "FLOKI", "SUI", "TON", "NEAR", "DOGE", "SHIB", "HYPE", "KAITO"]
 
 
@@ -150,7 +165,7 @@ class FakeMarket:
         genesis = {"BTC": "2009-01-03", "ETH": "2015-07-30", "SOL": "2020-03-16", "XRP": "2012-06-02"}.get(
             symbol, "2019-01-01" if symbol in BASE else "2021-03-01" if symbol in GAMING
             else (_today() - timedelta(days=40)).isoformat())
-        return {"id": symbol.lower(), "symbol": symbol, "name": name, "rank": rank, "price_usd": px,
+        return {"id": GAMING[symbol][5] if symbol in GAMING else symbol.lower(), "symbol": symbol, "name": name, "rank": rank, "price_usd": px,
                 "market_cap_usd": mcap, "volume_24h_usd": mcap * vol_ratio,
                 "change_24h": round((px / prev - 1) * 100, 2) if prev else 0.0, "ath_usd": ath,
                 "chain": {"SOL": "solana", "BONK": "solana", "WIF": "solana", "PEPE": "ethereum", "SHIB": "ethereum",
@@ -235,7 +250,7 @@ class FakeMarket:
         return out
 
     async def listings(self, venue: str) -> list[str]:
-        base = list(BINANCE_LIST if venue == "binance" else KUCOIN_LIST)
+        base = list(BINANCE_LIST + BINANCE_GAMES if venue == "binance" else KUCOIN_LIST + KUCOIN_GAMES)
         # One or two "new" listings appear every few days (sample data).
         days = (_today() - date(2026, 1, 1)).days
         k = (days // 3) % len(NEW_POOL)
