@@ -61,6 +61,11 @@ export default function Verdicts() {
           <Label>Monday Picks</Label>
           <MondayPicks />
         </section>
+        {/* Market Pulse, Fear and Greed and the Bitcoin Cycle Meter (slide 29) sat below all 10 coin cards, ~5 screens down */}
+        <section>
+          <Label>Market Pulse</Label>
+          <PulseStrip />
+        </section>
         <section className="space-y-3">
           <Loadable q={q} what="today's verdicts" lines={6}>
             {(d) => (
@@ -85,10 +90,6 @@ export default function Verdicts() {
               </>
             )}
           </Loadable>
-        </section>
-        <section>
-          <Label>Market Pulse</Label>
-          <PulseStrip />
         </section>
       </div>
     </Gate>
