@@ -67,7 +67,7 @@ function AirdropCard({ a }) {
     <Card data-testid={`airdrop-${a.id}`}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h3 className="text-[18px] font-semibold">{a.name}</h3>
+          <h3 className="text-[18px] font-medium">{a.name}</h3>
           <p className="text-[13px] text-bz-muted">{[a.coin, a.chain].filter(Boolean).join(" · ")}</p>
         </div>
         <Chip tone={a.status === "live" ? "bull" : "muted"}>{a.status === "live" ? "Live" : "Ended"}</Chip>
@@ -82,7 +82,7 @@ function AirdropCard({ a }) {
       </div>
       {a.reward && <p className="text-[15px] mt-3"><b>Reward:</b> {a.reward}</p>}
       <p className={`text-[15px] ${a.reward ? "mt-1" : "mt-3"}`} data-testid="airdrop-cost"><b>Cost:</b> {a.cost || "See the steps below."} <span className="text-bz-muted">Never pay to receive an airdrop.</span></p>
-      {a.description && <p className="text-[14.5px] text-bz-muted mt-1.5">{a.description}</p>}
+      {a.description && <p className="text-[14px] text-bz-muted mt-1.5">{a.description}</p>}
       {steps.length > 0 && (
         <div className="mt-4">
           <div className="flex items-center justify-between mb-1.5"><Label className="mb-0">Steps</Label><span className="text-[12px] text-bz-muted tabular">{done.size} of {steps.length} done</span></div>
@@ -104,7 +104,7 @@ function AirdropCard({ a }) {
         </div>
       )}
       {a.link && (
-        <a href={a.link} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-bz-accent min-h-[40px]">
+        <a href={a.link} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-bz-ink underline decoration-bz-gold decoration-2 underline-offset-4 hover:decoration-bz-ink min-h-[40px]">
           Open the airdrop page <ExternalLink className="w-3.5 h-3.5" aria-hidden />
         </a>
       )}
@@ -113,7 +113,7 @@ function AirdropCard({ a }) {
 }
 
 export default function Airdrops() {
-  const header = <PageHeader eyebrow={["Airdrop", "_Finder"]} title="Free tokens," accent="checked first." sub="Projects give away tokens to early users. We list the live ones, X-Ray each for scams, and give you the steps." />;
+  const header = <PageHeader title="Airdrop Finder" sub="Projects give away tokens to early users. We list the live ones, X-Ray each for scams, and give you the steps." />;
   const can = useFeature("airdrops");
   const q = useQuery({ queryKey: ["airdrops"], queryFn: async () => (await api.get("/airdrops")).data, enabled: can });
   return (
@@ -134,20 +134,20 @@ export default function Airdrops() {
                 <ScanLine scan={d.scan} />
                 {me ? (
                   <section className="rounded-bzcard border-2 border-bz-accent bg-bz-accent-tint px-5 py-4" data-testid="airdrops-for-you">
-                    <p className="flex items-center gap-2 font-semibold text-[17px]"><ShieldCheck className="w-5 h-5 text-bz-accent shrink-0" aria-hidden />Picked for your {me.name} plan</p>
-                    <p className="text-[14.5px] mt-1">Your plan{me.goal_name ? ` "${me.goal_name}"` : ""} is {me.name}, so you see {LEVELS_TEXT[me.risk]}. <b>{live}</b> live {live === 1 ? "airdrop matches" : "airdrops match"} you.</p>
-                    <p className="text-[13px] text-bz-muted mt-1.5">Change your risk level in <Link to="/app/plan" className="font-semibold text-bz-accent">My Crypto Plan</Link> and this list changes with it.</p>
+                    <p className="flex items-center gap-2 font-medium text-[16px]"><ShieldCheck className="w-5 h-5 text-bz-accent shrink-0" aria-hidden />Picked for your {me.name} plan</p>
+                    <p className="text-[14px] mt-1">Your plan{me.goal_name ? ` "${me.goal_name}"` : ""} is {me.name}, so you see {LEVELS_TEXT[me.risk]}. <b>{live}</b> live {live === 1 ? "airdrop matches" : "airdrops match"} you.</p>
+                    <p className="text-[13px] text-bz-muted mt-1.5">Change your risk level in <Link to="/app/plan" className="font-medium text-bz-ink underline decoration-bz-gold decoration-2 underline-offset-4 hover:decoration-bz-ink">My Crypto Plan</Link> and this list changes with it.</p>
                   </section>
                 ) : (
-                  <Card inset data-testid="airdrops-no-plan"><p className="text-[14.5px]"><b>Make your crypto plan</b> and we'll pick the airdrops that fit your risk level. <Link to="/app/plan" className="font-semibold text-bz-accent">Make my plan</Link></p></Card>
+                  <Card inset data-testid="airdrops-no-plan"><p className="text-[14px]"><b>Make your crypto plan</b> and we'll pick the airdrops that fit your risk level. <Link to="/app/plan" className="font-medium text-bz-ink underline decoration-bz-gold decoration-2 underline-offset-4 hover:decoration-bz-ink">Make my plan</Link></p></Card>
                 )}
                 {mine.length ? (me?.risk === "safe" && mine.some((a) => a.risk !== "low") ? (
                   <>
                     {mine.some((a) => a.risk === "low") && <div className="grid gap-3 md:grid-cols-2 items-start">{mine.filter((a) => a.risk === "low").map((a) => <AirdropCard key={a.id} a={a} />)}</div>}
                     <section data-testid="airdrops-safe-testnets" className="space-y-3 pt-2">
                       <div>
-                        <h2 className="font-bzdisplay text-[20px] font-bold">Needs a wallet: use a new, empty one</h2>
-                        <p className="text-[14.5px] text-bz-muted mt-1 max-w-[65ch]">These cost nothing: you use free test tokens. But you connect a wallet, so make a new one just for this and never put real coins in it.</p>
+                        <h2 className="font-bzdisplay text-[18px] font-medium">Needs a wallet: use a new, empty one</h2>
+                        <p className="text-[14px] text-bz-muted mt-1 max-w-[65ch]">These cost nothing: you use free test tokens. But you connect a wallet, so make a new one just for this and never put real coins in it.</p>
                       </div>
                       <div className="grid gap-3 md:grid-cols-2 items-start">{mine.filter((a) => a.risk !== "low").map((a) => <AirdropCard key={a.id} a={a} />)}</div>
                     </section>

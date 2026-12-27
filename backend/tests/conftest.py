@@ -40,6 +40,7 @@ def _reset_caches():
     from features import ask
     ask.reset_kb_cache()
     import llm
+    llm.reset_account()
     llm.reset_pools()            # semaphores bind to an event loop; each test gets fresh ones
     from market import live
     live.CG_BUCKET.reset()

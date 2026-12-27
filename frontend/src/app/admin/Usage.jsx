@@ -30,7 +30,7 @@ function Share({ count, pct }) {
   if (count == null) return <span className="text-bz-muted">—</span>;
   return (
     <span className="inline-block min-w-[110px] text-right">
-      <span className="tabular font-semibold">{n(count)}</span>
+      <span className="tabular font-medium">{n(count)}</span>
       <span className="text-bz-muted tabular"> · {pct}%</span>
       <span className="block h-1.5 mt-1 rounded-full bg-bz-inset overflow-hidden" aria-hidden>
         <span className="block h-full bg-bz-accent" style={{ width: `${Math.min(100, pct || 0)}%` }} />
@@ -95,7 +95,7 @@ export default function Usage() {
                 <Card data-testid="usage-table">
                   <AdminH>Out of {n(total)} members</AdminH>
                   <Table rows={(d.features || []).map((r) => ({ ...r, id: r.key }))} onRow={(r) => setPick(r)} cols={[
-                    { key: "feature", label: "Feature", render: (r) => <span className="font-semibold">{r.feature}</span> },
+                    { key: "feature", label: "Feature", render: (r) => <span className="font-medium">{r.feature}</span> },
                     { key: "opened", label: "Opened it", right: true, render: (r) => <Share count={r.opened} pct={r.opened_pct} /> },
                     { key: "used", label: "Used it", right: true, render: (r) => <Share count={r.used} pct={r.used_pct} /> },
                     { key: "used_label", label: "Used means", wrap: true, render: (r) => <span className="text-bz-muted">{r.used_label || "Opening is the use"}</span> },

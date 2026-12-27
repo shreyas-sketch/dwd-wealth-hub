@@ -38,7 +38,7 @@ function dayHeading(iso) {
 function DaySection({ date, evs }) {
   return (
     <section data-testid={`cal-${date}`}>
-      <h2 className="font-bzmono text-[11px] uppercase tracking-[0.2em] text-bz-gold-deep mb-2">{dayHeading(date)}</h2>
+      <h2 className="text-[14px] font-medium mb-2">{dayHeading(date)}</h2>
       <div className="space-y-2">
         {evs.map((e) => {
           const k = KIND[e.kind] || { label: e.kind, icon: CalendarDays };
@@ -49,7 +49,7 @@ function DaySection({ date, evs }) {
                 <span className="w-10 h-10 rounded-full bg-bz-inset grid place-items-center shrink-0"><Icon className="w-5 h-5 text-bz-gold" strokeWidth={1.75} aria-hidden /></span>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-start justify-between gap-2">
-                    <p className="text-[15.5px] font-semibold">{e.title}</p>
+                    <p className="text-[15px] font-medium">{e.title}</p>
                     {e.yours && <Chip tone="solid">Yours</Chip>}
                   </div>
                   <div className="flex flex-wrap gap-1.5 mt-1.5">
@@ -71,7 +71,7 @@ function DaySection({ date, evs }) {
 export default function Calendar() {
   const can = useFeature("calendar");
   const q = useQuery({ queryKey: ["calendar"], queryFn: async () => (await api.get("/calendar", { params: { days: 60 } })).data, enabled: can });
-  const header = <PageHeader eyebrow={["Events", "_Calendar"]} title="Dates that" accent="move prices." sub="Token unlocks, exchange listings, network upgrades and big economy news for the next 60 days. Coins you follow are marked Yours." />;
+  const header = <PageHeader title="Events Calendar" sub="Token unlocks, exchange listings, network upgrades and big economy news for the next 60 days. Coins you follow are marked Yours." />;
   return (
     <Gate feature="calendar" header={header}>
       <div className="space-y-5">
@@ -89,7 +89,7 @@ export default function Calendar() {
                 {group(soon).map(([date, evs]) => <DaySection key={date} date={date} evs={evs} />)}
                 {later.length > 0 && (
                   <div className="space-y-5" data-testid="cal-later">
-                    <h2 className="font-bzdisplay text-[18px] font-bold pt-2">Further ahead</h2>
+                    <h2 className="font-bzdisplay text-[18px] font-medium pt-2">Further ahead</h2>
                     {group(later).map(([date, evs]) => <DaySection key={date} date={date} evs={evs} />)}
                   </div>
                 )}

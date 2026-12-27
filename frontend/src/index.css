@@ -2,68 +2,72 @@
 @tailwind components;
 @tailwind utilities;
 
-/* ==== Coinzeye theme tokens: "saffron on neel" ====
-   Neel (indigo ink) for text, buttons and the one hero panel; saffron (Bitcoin orange) for the brand and the
-   cycle hand; jade = price up / positive, rose = price down. Token names stay --bz-* so every screen follows.
-   The page is a cool, faintly blue paper, not white and not cream. */
+/* ==== Coinzeye theme tokens ====
+   A near-black frame (`shell`) around a neutral grey work area with white cards. Black is the button colour and
+   the logo's orange (`gold`) is the only brand colour. Green and red are kept for up/down and safe/scam, nothing else.
+   Token names stay --bz-* so every screen follows. */
 :root,
 [data-theme="light"] {
-  --bz-bg: #f5f6fb;
-  --bz-panel: #eceef7;
+  --bz-shell: #191815;
+  --bz-bg: #f3f3f1;
+  --bz-panel: #ffffff;
   --bz-card: #ffffff;
-  --bz-ink: #1b1f4a;
-  --bz-muted: #5c6189;
-  --bz-line: #e1e3f0;
-  --bz-line-strong: #c9cce2;
-  --bz-inset: #eceef7;
-  --bz-accent: #0f8a6c;
-  --bz-accent-deep: #0b6b54;
-  --bz-accent-tint: #e2f4ef;
+  --bz-ink: #1c1b18;
+  --bz-muted: #68665f;
+  --bz-line: #e9e8e4;
+  --bz-line-strong: #d6d4ce;
+  --bz-inset: #f5f5f3;
+  --bz-accent: #157a48;
+  --bz-accent-deep: #0f6239;
+  --bz-accent-tint: #e4f4ea;
   --bz-on-accent: #ffffff;
-  --bz-miss: #d0435c;
-  --bz-miss-tint: #fbe8ec;
-  --bz-gold: #f2900d;
-  --bz-gold-deep: #a85a07;
-  --bz-gold-tint: #fdf0dd;
-  --bz-btn: #1b1f4a;
+  --bz-miss: #c9314b;
+  --bz-miss-tint: #fcebee;
+  --bz-gold: #f08a0b;
+  --bz-gold-deep: #9c5400;
+  --bz-gold-tint: #fdf0de;
+  --bz-on-gold: #1c1b18;
+  --bz-btn: #1c1b18;
   --bz-on-btn: #ffffff;
-  --bz-hero: #1b1f4a;
-  --bz-hero-ink: #f5f6fb;
-  --bz-hero-muted: #aeb2d6;
-  --bz-hero-line: rgba(245, 246, 251, 0.16);
-  --bz-scrim: rgba(27, 31, 74, 0.45);
+  --bz-hero: #1f1e1a;
+  --bz-hero-ink: #ffffff;
+  --bz-hero-muted: #aeaca4;
+  --bz-hero-line: rgba(255, 255, 255, 0.13);
+  --bz-scrim: rgba(20, 19, 16, 0.5);
   --card-shadow: none;
-  --focus-ring: 0 0 0 3px rgba(242, 144, 13, 0.45);
+  --focus-ring: 0 0 0 2px var(--bz-bg), 0 0 0 4px #f08a0b;
   color-scheme: light;
 }
 
 [data-theme="dark"] {
-  --bz-bg: #12142e;
-  --bz-panel: #171a3a;
-  --bz-card: #1b1e40;
-  --bz-ink: #ecedfa;
-  --bz-muted: #a3a7c8;
-  --bz-line: #2a2e57;
-  --bz-line-strong: #3a3f6e;
-  --bz-inset: #22264d;
-  --bz-accent: #38d3a6;
-  --bz-accent-deep: #7ee5c6;
-  --bz-accent-tint: rgba(56, 211, 166, 0.13);
-  --bz-on-accent: #12142e;
-  --bz-miss: #ff6f86;
-  --bz-miss-tint: rgba(255, 111, 134, 0.13);
-  --bz-gold: #ffa53a;
-  --bz-gold-deep: #ffb85e;
-  --bz-gold-tint: rgba(255, 165, 58, 0.13);
-  --bz-btn: #ecedfa;
-  --bz-on-btn: #12142e;
-  --bz-hero: #252a63;
-  --bz-hero-ink: #ecedfa;
-  --bz-hero-muted: #b0b4dc;
-  --bz-hero-line: rgba(236, 237, 250, 0.16);
-  --bz-scrim: rgba(6, 7, 20, 0.65);
+  --bz-shell: #0e0d0c;
+  --bz-bg: #181715;
+  --bz-panel: #211f1d;
+  --bz-card: #232220;
+  --bz-ink: #f4f3f0;
+  --bz-muted: #a9a69e;
+  --bz-line: #34322e;
+  --bz-line-strong: #4a4742;
+  --bz-inset: #2c2a27;
+  --bz-accent: #52c98a;
+  --bz-accent-deep: #86dcae;
+  --bz-accent-tint: rgba(82, 201, 138, 0.14);
+  --bz-on-accent: #10110e;
+  --bz-miss: #ff7d8e;
+  --bz-miss-tint: rgba(255, 125, 142, 0.14);
+  --bz-gold: #ff9f2e;
+  --bz-gold-deep: #ffb661;
+  --bz-gold-tint: rgba(255, 159, 46, 0.14);
+  --bz-on-gold: #1c1b18;
+  --bz-btn: #f4f3f0;
+  --bz-on-btn: #1c1b18;
+  --bz-hero: #0e0d0c;
+  --bz-hero-ink: #f4f3f0;
+  --bz-hero-muted: #a9a69e;
+  --bz-hero-line: rgba(255, 255, 255, 0.14);
+  --bz-scrim: rgba(0, 0, 0, 0.65);
   --card-shadow: none;
-  --focus-ring: 0 0 0 3px rgba(255, 165, 58, 0.5);
+  --focus-ring: 0 0 0 2px var(--bz-bg), 0 0 0 4px #ff9f2e;
   color-scheme: dark;
 }
 
@@ -75,8 +79,8 @@ body,
 
 body {
   margin: 0;
-  font-family: "Mukta", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  font-size: 16px;
+  font-family: "Figtree", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 15px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -106,15 +110,31 @@ input[type="number"] {
   -moz-appearance: textfield;
 }
 
-/* Sticky top bar: the page shows faintly through it while scrolling. */
-.cz-bar {
-  background-color: var(--bz-bg);
+b,
+strong {
+  font-weight: 600;
 }
-@supports (backdrop-filter: blur(1px)) {
-  .cz-bar {
-    background-color: color-mix(in srgb, var(--bz-bg) 82%, transparent);
-    backdrop-filter: saturate(1.4) blur(12px);
-  }
+.font-bzdisplay {
+  letter-spacing: -0.02em;
+}
+
+/* The frame's inner corner: hangs under the sticky top bar, so the work area keeps its rounded corner on scroll. */
+.cz-corner::after,
+.cz-corner-r::before {
+  content: "";
+  position: absolute;
+  top: 100%;
+  width: 24px;
+  height: 24px;
+  pointer-events: none;
+}
+.cz-corner::after {
+  left: 0;
+  background: radial-gradient(circle at 100% 100%, transparent 23.5px, var(--bz-shell) 24px);
+}
+.cz-corner-r::before {
+  right: 0;
+  background: radial-gradient(circle at 0 100%, transparent 23.5px, var(--bz-shell) 24px);
 }
 
 .tabular {
@@ -154,6 +174,10 @@ input[type="number"] {
     background: var(--bz-inset);
     border-radius: 10px;
     animation: cz-pulse 1.4s ease-in-out infinite;
+  }
+  /* The part of a bar still to fill. */
+  .cz-hatch {
+    background: repeating-linear-gradient(-45deg, var(--bz-line-strong) 0 1.5px, transparent 1.5px 5px), var(--bz-inset);
   }
   .no-scrollbar::-webkit-scrollbar { display: none; }
   .no-scrollbar { scrollbar-width: none; }

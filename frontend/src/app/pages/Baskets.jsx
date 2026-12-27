@@ -31,7 +31,7 @@ function PracticeSheet({ b, onClose }) {
     <Sheet open onClose={onClose} title={`Practise ${b.name}`}>
       {done ? (
         <div className="space-y-3">
-          <p className="text-[16px] font-semibold text-bz-accent">Done. {inr(amount)} of paper money is now in {b.name}.</p>
+          <p className="text-[16px] font-medium text-bz-accent">Done. {inr(amount)} of paper money is now in {b.name}.</p>
           <p className="text-[14px] text-bz-muted">Paper Money value: {inr(done.value_inr)}.</p>
           <Link to="/app/plan" className="block"><Button className="w-full">See my Paper Money</Button></Link>
         </div>
@@ -75,7 +75,7 @@ function InvestSheet({ b, onClose }) {
     <Sheet open onClose={onClose} title={`Invest in ${b.name}`}>
       {done ? (
         <div className="space-y-3" data-testid="basket-invest-done">
-          <p className="text-[16px] font-semibold text-bz-accent">Orders placed for {inr(done.total_inr)}.</p>
+          <p className="text-[16px] font-medium text-bz-accent">Orders placed for {inr(done.total_inr)}.</p>
           <ul className="divide-y divide-bz-line text-[14px]">
             {(done.orders || []).map((o, i) => (
               <li key={`${o.symbol}-${i}`} className="py-2 flex justify-between gap-2">
@@ -99,8 +99,8 @@ function InvestSheet({ b, onClose }) {
           </Field>
           {short && (
             <div className="rounded-bzbtn border border-bz-miss bg-bz-miss-tint px-3.5 py-3 text-[14px]" role="alert" data-testid="basket-short-usdt">
-              <p className="font-semibold text-bz-miss">Not enough USDT in your {venueName(v)} account.</p>
-              <p className="mt-1">{short.msg || "Add USDT to your exchange, then try again."} Use the <Link to="/app/p2p" className="font-semibold text-bz-accent">P2P Rate Finder</Link> to buy USDT at a good rate.</p>
+              <p className="font-medium text-bz-miss">Not enough USDT in your {venueName(v)} account.</p>
+              <p className="mt-1">{short.msg || "Add USDT to your exchange, then try again."} Use the <Link to="/app/p2p" className="font-medium text-bz-ink underline decoration-bz-gold decoration-2 underline-offset-4 hover:decoration-bz-ink">P2P Rate Finder</Link> to buy USDT at a good rate.</p>
             </div>
           )}
           {err && <p className="text-sm text-bz-miss" role="alert">{err}</p>}
@@ -134,7 +134,7 @@ function AutopilotSheet({ b, onClose }) {
     <Sheet open onClose={onClose} title={`Autopilot: ${b.name}`}>
       {done ? (
         <div className="space-y-3">
-          <p className="text-[16px] font-semibold text-bz-accent">Autopilot on: {inr(amount)} into {b.name}.</p>
+          <p className="text-[16px] font-medium text-bz-accent">Autopilot on: {inr(amount)} into {b.name}.</p>
           <Link to="/app/autopilot" className="block"><Button className="w-full">See my autopilots</Button></Link>
         </div>
       ) : ap.isLoading ? <p className="text-sm text-bz-muted">Loading your exchanges…</p> : !linked.length ? (
@@ -160,19 +160,19 @@ function BasketCard({ b, onAction }) {
     <Card data-testid={`basket-${b.id}`}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h3 className="font-bzserif text-[22px] font-semibold leading-tight">{b.name}</h3>
+          <h3 className="font-bzdisplay text-[18px] font-medium leading-tight">{b.name}</h3>
           {b.theme && <p className="text-[13px] text-bz-muted mt-0.5">{b.theme}</p>}
         </div>
         {b.min_inr != null && <Chip tone="gold">Min {inr(b.min_inr)}</Chip>}
       </div>
       {b.description && <p className="text-[15px] mt-3">{b.description}</p>}
       <div className="mt-4"><WeightBar items={b.coins} valueKey="weight_pct" /></div>
-      {b.risk_note && <p className="text-[13.5px] mt-3 rounded-bzbtn bg-bz-miss-tint px-3 py-2"><b className="text-bz-miss">Risk:</b> {b.risk_note}</p>}
-      {b.change_note && <p className="text-[13.5px] mt-2 rounded-bzbtn bg-bz-gold-tint px-3 py-2"><b className="text-bz-gold-deep">Latest change{b.changed_at ? ` (${sdate(b.changed_at)})` : ""}:</b> {b.change_note}</p>}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 mt-4">
-        <Button variant="quiet" onClick={() => onAction("practice", b)} data-testid={`basket-practice-${b.id}`}>Practice</Button>
-        <Button onClick={() => onAction("invest", b)} data-testid={`basket-invest-${b.id}`}>Invest now</Button>
-        <Button variant="secondary" onClick={() => onAction("autopilot", b)} data-testid={`basket-autopilot-${b.id}`}>Monthly autopilot</Button>
+      {b.risk_note && <p className="text-[13px] mt-3 rounded-bzbtn bg-bz-miss-tint px-3 py-2"><b className="text-bz-miss">Risk:</b> {b.risk_note}</p>}
+      {b.change_note && <p className="text-[13px] mt-2 rounded-bzbtn bg-bz-gold-tint px-3 py-2"><b className="text-bz-gold-deep">Latest change{b.changed_at ? ` (${sdate(b.changed_at)})` : ""}:</b> {b.change_note}</p>}
+      <div className="flex flex-col sm:flex-row gap-2 mt-4">
+        <Button className="flex-1 whitespace-nowrap !px-3 !text-[14px]" variant="quiet" onClick={() => onAction("practice", b)} data-testid={`basket-practice-${b.id}`}>Practice</Button>
+        <Button className="flex-1 whitespace-nowrap !px-3 !text-[14px]" onClick={() => onAction("invest", b)} data-testid={`basket-invest-${b.id}`}>Invest now</Button>
+        <Button className="flex-1 whitespace-nowrap !px-3 !text-[14px]" variant="secondary" onClick={() => onAction("autopilot", b)} data-testid={`basket-autopilot-${b.id}`}>Monthly autopilot</Button>
       </div>
     </Card>
   );
@@ -182,7 +182,7 @@ export default function Baskets() {
   const can = useFeature("baskets");
   const q = useQuery({ queryKey: ["baskets"], queryFn: async () => (await api.get("/baskets")).data, enabled: can });
   const [act, setAct] = useState(null);
-  const header = <PageHeader eyebrow={["Crypto", "_Baskets"]} title="Ready-made" accent="coin groups." sub="Each basket is a small group of coins around one idea, with set weights. Practise it, buy it once, or buy it every month." />;
+  const header = <PageHeader title="Crypto Baskets" sub="Each basket is a small group of coins around one idea, with set weights. Practise it, buy it once, or buy it every month." />;
   return (
     <Gate feature="baskets" header={header}>
       <div className="space-y-4">

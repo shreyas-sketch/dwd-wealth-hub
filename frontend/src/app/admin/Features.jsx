@@ -35,12 +35,12 @@ export default function AdminFeatures() {
                   {fs.map((f) => (
                     <li key={f.key} className="flex items-start justify-between gap-4 py-3" data-testid={`flag-${f.key}`}>
                       <div className="min-w-0">
-                        <div className="font-semibold">{f.label || f.key}</div>
+                        <div className="font-medium">{f.label || f.key}</div>
                         {f.description && <p className="text-sm text-bz-muted mt-0.5">{f.description}</p>}
                         <p className="text-xs text-bz-muted mt-1.5 flex items-center gap-2 flex-wrap">
                           <Chip tone={f.source === "admin" ? "gold" : "muted"}>{SOURCE[f.source] || f.source || "—"}</Chip>
                           <span className="font-bzmono">{f.key}</span>
-                          {f.source === "admin" && <button type="button" className="text-bz-accent font-semibold" onClick={() => set(f.key, null)}>Back to default</button>}
+                          {f.source === "admin" && <button type="button" className="text-bz-ink underline decoration-bz-gold decoration-2 underline-offset-4 hover:decoration-bz-ink font-medium" onClick={() => set(f.key, null)}>Back to default</button>}
                         </p>
                       </div>
                       <button type="button" role="switch" aria-checked={!!f.on} aria-label={f.label || f.key} disabled={busy === f.key} onClick={() => set(f.key, !f.on)}

@@ -89,9 +89,9 @@ function VenueRow({ v, onLink }) {
     <li className="py-3 flex items-start justify-between gap-3" data-testid={`venue-${v.venue}`}>
       <div className="min-w-0">
         <div className="flex items-center gap-2 flex-wrap">
-          <span className="text-[16px] font-semibold">{venueName(v.venue)}</span>
+          <span className="text-[16px] font-medium">{venueName(v.venue)}</span>
           {v.linked ? <Chip tone={ok ? "bull" : "bear"}>{ok ? "Linked" : v.status || "Problem"}</Chip> : <Chip>Not linked</Chip>}
-          {v.key_tail && <span className="font-bzmono text-[12px] text-bz-muted">key …{v.key_tail}</span>}
+          {v.key_tail && <span className="text-[12px] text-bz-muted">key …{v.key_tail}</span>}
         </div>
         {v.reason && <p className="text-[13px] text-bz-miss mt-1">{v.reason}</p>}
         {v.linked && <div className="mt-1"><Balance venue={v.venue} /></div>}
@@ -138,8 +138,8 @@ function NewPlan({ d }) {
       </Field>
       <ScheduleFields value={sch} onChange={setSch} frequencies={freqs} />
       {err && <p className="text-sm text-bz-miss" role="alert">{err}</p>}
-      {ok && <p className="text-sm text-bz-accent font-semibold" role="status">{ok}</p>}
-      <Button type="submit" className="w-full" loading={busy} disabled={!linked.length} data-testid="dca-create">Start my autopilot</Button>
+      {ok && <p className="text-sm text-bz-accent font-medium" role="status">{ok}</p>}
+      <Button type="submit" className="w-full sm:w-auto" loading={busy} disabled={!linked.length} data-testid="dca-create">Start my autopilot</Button>
     </form>
   );
 }
@@ -148,7 +148,7 @@ export default function Autopilot() {
   const can = useFeature("autopilot");
   const q = useQuery({ queryKey: ["autopilot"], queryFn: async () => (await api.get("/autopilot")).data, enabled: can });
   const [link, setLink] = useState(null);
-  const header = <PageHeader eyebrow={["SIP", "_Autopilot"]} title="Buy a little," accent="every month." sub="Set an amount once. We buy for you from your own exchange account, on the day you pick. No timing the market." />;
+  const header = <PageHeader title="SIP Autopilot" sub="Set an amount once. We buy for you from your own exchange account, on the day you pick. No timing the market." />;
   return (
     <Gate feature="autopilot" header={header}>
       <div className="space-y-5">
@@ -168,7 +168,7 @@ export default function Autopilot() {
                 <Card>
                   <Label>Your exchanges</Label>
                   <ul className="divide-y divide-bz-line">{venues.map((v) => <VenueRow key={v.venue} v={v} onLink={setLink} />)}</ul>
-                  {!anyLinked && choices.length > 0 && <Button className="w-full mt-3" onClick={() => setLink(choices[0])} data-testid="link-open">Link {choices.length === 1 ? `your ${venueName(choices[0])} account` : "an exchange"}</Button>}
+                  {!anyLinked && choices.length > 0 && <Button className="w-full sm:w-auto mt-4" onClick={() => setLink(choices[0])} data-testid="link-open">Link {choices.length === 1 ? `your ${venueName(choices[0])} account` : "an exchange"}</Button>}
                   {!choices.length && <p className="text-[14px] text-bz-muted mt-3">Linking an exchange is paused right now. Your plans are safe.</p>}
                 </Card>
                 {d.enabled === false && <Card inset><p className="text-[14px]">Autopilot buys are paused for maintenance. Your plans are safe and will resume.</p></Card>}
@@ -176,9 +176,9 @@ export default function Autopilot() {
                   <Card>
                     <Label>All autopilots</Label>
                     <div className="grid grid-cols-3 gap-2 mb-4">
-                      <div className="rounded-bzbtn bg-bz-inset px-3 py-2.5"><div className="text-[11px] text-bz-muted font-bzmono uppercase tracking-[0.12em]">Put in</div><div className="font-semibold tabular">{inr(invested)}</div></div>
-                      <div className="rounded-bzbtn bg-bz-inset px-3 py-2.5"><div className="text-[11px] text-bz-muted font-bzmono uppercase tracking-[0.12em]">Worth</div><div className="font-semibold tabular">{inr(value)}</div></div>
-                      <div className="rounded-bzbtn bg-bz-inset px-3 py-2.5"><div className="text-[11px] text-bz-muted font-bzmono uppercase tracking-[0.12em]">Return</div><div className={`font-semibold tabular ${value >= invested ? "text-bz-accent" : "text-bz-miss"}`}>{invested ? `${value >= invested ? "+" : ""}${(((value - invested) / invested) * 100).toFixed(1)}%` : "—"}</div></div>
+                      <div className="rounded-bzbtn bg-bz-inset px-3 py-2.5"><div className="text-[12px] text-bz-muted ">Put in</div><div className="font-medium tabular">{inr(invested)}</div></div>
+                      <div className="rounded-bzbtn bg-bz-inset px-3 py-2.5"><div className="text-[12px] text-bz-muted ">Worth</div><div className="font-medium tabular">{inr(value)}</div></div>
+                      <div className="rounded-bzbtn bg-bz-inset px-3 py-2.5"><div className="text-[12px] text-bz-muted ">Return</div><div className={`font-medium tabular ${value >= invested ? "text-bz-accent" : "text-bz-miss"}`}>{invested ? `${value >= invested ? "+" : ""}${(((value - invested) / invested) * 100).toFixed(1)}%` : "—"}</div></div>
                     </div>
                     <div className="space-y-3">{plans.map((p) => <DcaPlanCard key={p.id} p={p} />)}</div>
                   </Card>

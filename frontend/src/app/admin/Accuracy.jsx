@@ -13,20 +13,20 @@ const range = (r) => (r?.[0] == null ? "" : `${r[0]}–${r[1]}%`);
 function Edge({ v }) {
   if (v == null) return <span className="text-bz-muted">—</span>;
   const cls = v >= 5 ? "text-bz-accent" : v <= -5 ? "text-bz-miss" : "text-bz-muted";
-  return <span className={`font-semibold tabular ${cls}`}>{signed(v, " pts")}</span>;
+  return <span className={`font-medium tabular ${cls}`}>{signed(v, " pts")}</span>;
 }
 
 function Horizon({ h }) {
   return (
     <div className="space-y-5">
-      <p className="text-[17px] max-w-[70ch]" data-testid="accuracy-headline">
+      <p className="text-[16px] max-w-[70ch]" data-testid="accuracy-headline">
         {h.calls ? (
           <>Over {h.horizon_days} days the verdicts were right <b className="tabular">{pctOr(h.hit_rate_pct)}</b> of the time
             {h.range_pct?.[0] != null && <> (likely between {range(h.range_pct)})</>}, across <b className="tabular">{h.calls.toLocaleString("en-IN")}</b> calls.</>
         ) : <>No verdicts are old enough to score at {h.horizon_days} days yet.</>}
       </p>
       {h.calls > 0 && !h.enough_data && (
-        <p className="rounded-bzbtn bg-bz-gold-tint text-bz-gold-deep px-3.5 py-2.5 text-[15px] font-semibold" role="status">
+        <p className="rounded-bzbtn bg-bz-gold-tint text-bz-gold-deep px-3.5 py-2.5 text-[15px] font-medium" role="status">
           Fewer than 30 calls so far. Treat these numbers as luck until more verdicts are scored.
         </p>
       )}

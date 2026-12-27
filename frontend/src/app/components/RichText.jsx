@@ -13,7 +13,7 @@ export function inline(text, keyBase = "i") {
   const parts = s.split(/(\*\*[^*]+\*\*|__[^_]+__)/g);
   return parts.map((p, i) => {
     const m = p.match(/^\*\*([^*]+)\*\*$/) || p.match(/^__([^_]+)__$/);
-    if (m) return <strong key={`${keyBase}${i}`} className="font-semibold">{m[1]}</strong>;
+    if (m) return <strong key={`${keyBase}${i}`} className="font-medium">{m[1]}</strong>;
     return <Fragment key={`${keyBase}${i}`}>{p.replace(/(^|\s)\*(\S[^*]*\S|\S)\*(?=\s|[.,!?]|$)/g, "$1$2")}</Fragment>;
   });
 }
@@ -44,7 +44,7 @@ export default function RichText({ text, className = "" }) {
   return (
     <div className={`space-y-2.5 ${className}`}>
       {blocks(text).map((b, i) => {
-        if (b.type === "h") return <p key={i} className="font-semibold">{inline(b.lines[0], `h${i}`)}</p>;
+        if (b.type === "h") return <p key={i} className="font-medium">{inline(b.lines[0], `h${i}`)}</p>;
         if (b.type === "ul") return (
           <ul key={i} className="list-disc pl-5 space-y-1">{b.lines.map((l, j) => <li key={j}>{inline(l, `u${i}${j}`)}</li>)}</ul>
         );

@@ -17,7 +17,7 @@ function PlanTabs({ plans, sel, setSel }) {
     <div className="flex gap-1.5 overflow-x-auto no-scrollbar -mx-1 px-1" role="tablist" aria-label="Your plans">
       {plans.map((p) => (
         <button key={p.id} type="button" role="tab" aria-selected={sel === p.id} onClick={() => setSel(p.id)}
-          className={`shrink-0 min-h-[44px] px-4 rounded-bzbtn text-[14px] font-semibold border ${sel === p.id ? "bg-bz-ink text-bz-bg border-bz-ink" : "bg-bz-inset border-bz-line"}`}>
+          className={`shrink-0 min-h-[44px] px-4 rounded-bzbtn text-[14px] font-medium border ${sel === p.id ? "bg-bz-ink text-bz-bg border-bz-ink" : "bg-bz-inset border-bz-line"}`}>
           {p.goal_name || "Plan"}
         </button>
       ))}
@@ -58,7 +58,7 @@ export default function MyPlan() {
     catch (e) { setErr(apiError(e)); }
   };
 
-  const header = <PageHeader eyebrow={["My", "_Crypto plan"]} title="Your goal," accent="in rupees." sub="Tell us the goal. We show a simple monthly plan, what it could become in bad, average and good years, and let you practise it with paper money." />;
+  const header = <PageHeader title="My Crypto Plan" sub="Tell us the goal. We show a simple monthly plan, what it could become in bad, average and good years, and let you practise it with paper money." />;
   return (
     <Gate feature="plan" header={header}>
       <div className="space-y-6">
@@ -98,7 +98,7 @@ export default function MyPlan() {
 
         <section className="space-y-3">
           <div>
-            <h2 className="font-bzdisplay text-[25px] font-bold leading-tight">Paper Money</h2>
+            <h2 className="font-bzdisplay text-[24px] font-medium leading-tight">Paper Money</h2>
             <p className="text-[15px] text-bz-muted mt-0.5">Practise your plan with pretend money before using real money.</p>
           </div>
           <PaperSection selectedPlan={current} />
@@ -106,7 +106,7 @@ export default function MyPlan() {
 
         <section className="space-y-3">
           <div>
-            <h2 className="font-bzdisplay text-[25px] font-bold leading-tight">Your real portfolio</h2>
+            <h2 className="font-bzdisplay text-[24px] font-medium leading-tight">Your real portfolio</h2>
             <p className="text-[15px] text-bz-muted mt-0.5">What you actually hold on your linked exchange.</p>
           </div>
           <PortfolioSection />

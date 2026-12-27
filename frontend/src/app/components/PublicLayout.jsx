@@ -20,9 +20,9 @@ export default function PublicLayout({ children, wide = false }) {
           <div className="flex items-center gap-2">
             <ThemeToggle />
             {user ? (
-              <Link to="/app" data-testid="open-app" className="inline-flex items-center h-11 px-5 rounded-full bg-bz-btn text-bz-on-btn text-[15px] font-semibold">Open app</Link>
+              <Link to="/app" data-testid="open-app" className="inline-flex items-center h-11 px-5 rounded-full bg-bz-btn text-bz-on-btn text-[15px] font-medium">Open app</Link>
             ) : (
-              <Link to="/login" data-testid="header-login" className="inline-flex items-center h-11 px-5 rounded-full bg-bz-btn text-bz-on-btn text-[15px] font-semibold hover:opacity-90">Log in or sign up</Link>
+              <Link to="/login" data-testid="header-login" className="inline-flex items-center h-11 px-5 rounded-full bg-bz-btn text-bz-on-btn text-[15px] font-medium hover:opacity-90">Log in or sign up</Link>
             )}
           </div>
         </div>

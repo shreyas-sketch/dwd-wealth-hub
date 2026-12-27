@@ -147,7 +147,7 @@ def _effort() -> str:
 async def _call_text(*, model: str, max_tokens: int, system: str, content) -> str:
     extra = {"output_config": {"effort": _effort()}} if _effort() else None
     # output_config goes through extra_body: the pinned SDK (anthropic 0.51) predates the named parameter.
-    resp = await _client().messages.create(model=MODELS[model](), max_tokens=max_tokens, system=system,
+    resp = await _create(model=MODELS[model](), max_tokens=max_tokens, system=system,
                                            messages=[{"role": "user", "content": content}], extra_body=extra)
     stop = getattr(resp, "stop_reason", None)
     if stop == "max_tokens":
@@ -195,6 +195,63 @@ def _client():
         key = (os.environ.get("ANTHROPIC_API_KEY") or "").strip().strip("\"'").strip()
         _CLIENT["c"] = anthropic.AsyncAnthropic(api_key=key, max_retries=1)
     return _CLIENT["c"]
+
+
+# ---- Is the whole AI account refused? (27 Dec) ---------------------------------------------------------------
+# The key was rejected for 17 days and nobody noticed: every feature quietly used its backup answer and News Decoder
+# emptied. A refused account is saved in Mongo (`ai_status`), so all workers and restarts agree, and every admin page
+# shows it until an AI call works again. Never stores the key.
+#   ai_status {_id: "account", problem: null|"key_rejected"|"no_credit", since, checked_at}
+ACCOUNT_SAVE_S = 60                      # at most one write a minute per worker while nothing changes
+_ACCOUNT: dict = {"problem": None, "saved_at": 0.0}
+
+
+def account_problem(e: Exception) -> Optional[str]:
+    """Why every AI call will fail, or None when only this call did (busy, bad input, model error)."""
+    if getattr(e, "status_code", None) == 401 or type(e).__name__ == "AuthenticationError":
+        return "key_rejected"
+    if "credit balance is too low" in str(e).lower():
+        return "no_credit"
+    return None
+
+
+def account_down() -> bool:
+    """This worker's last answer from the AI account was a refusal."""
+    return _ACCOUNT["problem"] is not None
+
+
+def reset_account() -> None:
+    _ACCOUNT.update(problem=None, saved_at=0.0)
+
+
+async def _note_account(problem: Optional[str]) -> None:
+    import time
+    if problem == _ACCOUNT["problem"] and time.time() - _ACCOUNT["saved_at"] < ACCOUNT_SAVE_S:
+        return
+    _ACCOUNT.update(problem=problem, saved_at=time.time())
+    try:
+        from growth.clock import utcnow
+        from state import db
+        now = utcnow()
+        old = await db().ai_status.find_one({"_id": "account"}) or {}
+        since = old.get("since") if old.get("problem") == problem else now
+        await db().ai_status.update_one({"_id": "account"}, {"$set": {
+            "problem": problem, "since": since if problem else None, "checked_at": now}}, upsert=True)
+    except Exception:  # noqa: BLE001 — bookkeeping must never break an AI call
+        log.warning("could not save the AI account status", exc_info=True)
+
+
+async def _create(**kw):
+    """Every Anthropic call goes through here, so a refused account is noticed whichever feature hits it."""
+    try:
+        resp = await _client().messages.create(**kw)
+    except Exception as e:
+        problem = account_problem(e)
+        if problem:
+            await _note_account(problem)
+        raise
+    await _note_account(None)
+    return resp
 
 
 def _parse(text: str) -> dict:
@@ -299,8 +356,8 @@ async def research_json(*, task: str, system: str, prompt: str,
     text_parts: list[str] = []
 
     async def one():
-        return await _client().messages.create(model=model, max_tokens=16000, system=system, messages=messages,
-                                               tools=tools, extra_body=extra_body, extra_headers=extra_headers)
+        return await _create(model=model, max_tokens=16000, system=system, messages=messages, tools=tools,
+                             extra_body=extra_body, extra_headers=extra_headers)
     try:
         for _ in range(max_continuations + 1):
             resp = await asyncio.wait_for(one(), timeout=_env_num("LLM_RESEARCH_TIMEOUT_S", 300))

@@ -9,7 +9,7 @@ import { Button, Card, ErrorCard, Sheet, Skeleton } from "../components/ui";
 export function AdminH({ children, right = null }) {
   return (
     <div className="flex items-baseline justify-between gap-3 mb-3">
-      <h2 className="font-bzdisplay text-[20px] font-bold leading-tight">{children}</h2>
+      <h2 className="font-bzdisplay text-[18px] font-medium leading-tight">{children}</h2>
       {right}
     </div>
   );
@@ -31,7 +31,7 @@ export function Table({ cols, rows, empty = "Nothing here yet.", onRow }) {
       <table className="min-w-full text-sm">
         <thead>
           <tr className="text-left text-bz-muted">
-            {cols.map((c) => <th key={c.key} scope="col" className={`text-[13px] font-semibold px-4 py-2.5 border-b-2 border-bz-line-strong whitespace-nowrap ${c.right ? "text-right" : ""}`}>{c.label}</th>)}
+            {cols.map((c) => <th key={c.key} scope="col" className={`text-[13px] font-medium px-4 py-2.5 border-b-2 border-bz-line-strong whitespace-nowrap ${c.right ? "text-right" : ""}`}>{c.label}</th>)}
           </tr>
         </thead>
         <tbody>
@@ -57,7 +57,7 @@ export function Kpi({ label, value, sub, tone }) {
   return (
     <div className="bg-bz-card px-4 py-3.5 min-w-0">
       <div className="text-[14px] text-bz-muted truncate">{label}</div>
-      <div className={`font-bzdisplay text-[25px] font-bold leading-tight mt-0.5 tabular truncate ${tone === "gold" ? "text-bz-gold-deep" : tone === "up" ? "text-bz-accent" : ""}`}>{value ?? "—"}</div>
+      <div className={`font-bzdisplay text-[24px] font-medium leading-tight mt-0.5 tabular truncate ${tone === "gold" ? "text-bz-gold-deep" : tone === "up" ? "text-bz-accent" : ""}`}>{value ?? "—"}</div>
       {sub && <div className="text-[13px] text-bz-muted truncate">{sub}</div>}
     </div>
   );
@@ -130,4 +130,4 @@ export function CrudPage({ path, title, cols, empty, blank, toForm = (x) => x, t
   );
 }
 
-export const textareaCls = "w-full rounded-bzbtn border border-bz-line-strong bg-bz-card px-3.5 py-2.5 text-[15px] outline-none focus:border-bz-accent resize-y";
+export const textareaCls = "w-full rounded-bzbtn border border-bz-line-strong bg-bz-card px-3.5 py-2.5 text-[15px] outline-none focus:border-bz-ink resize-y";

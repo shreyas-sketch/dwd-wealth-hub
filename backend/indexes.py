@@ -39,6 +39,7 @@ INDEXES = [
     ("job_runs", [("name", 1), ("at", -1)], {}),
     ("news", [("published_at", -1)], {}),
     ("radar_items", [("seen_at", -1)], {}),
+    ("radar_items", [("kind", 1), ("seen_at", -1)], {}),
     ("crypto_events", [("date", 1)], {}),
     ("crypto_plans", [("user_id", 1), ("created_at", 1)], {}),
     ("paper_history", [("user_id", 1), ("date", 1)], {}),

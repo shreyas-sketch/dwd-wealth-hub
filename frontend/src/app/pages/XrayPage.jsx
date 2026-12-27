@@ -27,7 +27,7 @@ function HistoryList() {
           return (
             <li key={`${h.at}-${i}`} className="py-3 flex items-start justify-between gap-3">
               <span className="min-w-0">
-                <span className="block text-[15px] font-semibold break-words line-clamp-2">{h.query}</span>
+                <span className="block text-[15px] font-medium break-words line-clamp-2">{h.query}</span>
                 <span className="block text-[12px] text-bz-muted mt-0.5">{KIND[h.kind] || h.kind}{h.at ? ` · ${ago(h.at)}` : ""}</span>
               </span>
               <span className="flex flex-col items-end gap-1 shrink-0">
@@ -56,15 +56,15 @@ export default function XrayPage() {
   }, [location.key]); // eslint-disable-line react-hooks/exhaustive-deps
   const { plan, refreshMe } = useAuth();
   const [checked, setChecked] = useState(false);     // after a check, the result shows the up-to-date usage line
-  const header = <PageHeader eyebrow={["Coin", "_X-Ray"]} title="Is it safe," accent="or a scam?" sub="Paste a coin name, contract address, link or a message you got. You get a plain answer in seconds." />;
+  const header = <PageHeader title="Coin X-Ray" sub="Paste a coin name, contract address, link or a message you got. You get a plain answer in seconds." />;
   return (
     <Gate feature="xray" header={header}>
       <div className="space-y-5">
         {header}
-        <Card>
-          <XrayBox key={seed.n} initialQuery={seed.q} autoFocus={!seed.q} onDone={() => { setChecked(true); refreshMe(); }} />
+        <div>
+          <XrayBox panel key={seed.n} initialQuery={seed.q} autoFocus={!seed.q} onDone={() => { setChecked(true); refreshMe(); }} />
           {!checked && <UsageLine usage={plan?.limits?.xray} what="checks" className="mt-3" />}
-        </Card>
+        </div>
         <HistoryList />
       </div>
     </Gate>

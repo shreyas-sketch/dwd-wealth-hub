@@ -24,7 +24,7 @@ function Details({ result, ms }) {
   if (result == null || typeof result !== "object") return null;
   return (
     <span className="block mt-0.5">
-      <button type="button" className="text-[12px] text-bz-accent font-semibold" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
+      <button type="button" className="text-[12px] text-bz-ink underline decoration-bz-gold decoration-2 underline-offset-4 hover:decoration-bz-ink font-medium" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
         {open ? "Hide details" : "Details"}
       </button>
       {open && (
@@ -59,7 +59,7 @@ export default function AdminJobs() {
       {(d) => (
         <Card className="px-0 sm:px-5 py-2">
           <Table rows={asList(d)} empty="No jobs registered." cols={[
-            { key: "name", label: "Job", wrap: true, render: (r) => <span><b>{r.label || r.name}</b>{r.label && <span className="block font-bzmono text-[11px] text-bz-muted">{r.name}</span>}</span> },
+            { key: "name", label: "Job", wrap: true, render: (r) => <span><b>{r.label || r.name}</b>{r.label && <span className="block font-bzmono text-[12px] text-bz-muted">{r.name}</span>}</span> },
             { key: "schedule", label: "Schedule", wrap: true },
             { key: "last", label: "Last run", wrap: true, render: (r) => (r.last ? (
               <span className="block max-w-[340px]" data-testid={`job-last-${r.name}`}>

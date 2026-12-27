@@ -52,7 +52,7 @@ function ChartResult({ r }) {
         </div>
         <div className="flex items-start gap-3 mt-3">
           <Icon className={`w-8 h-8 shrink-0 ${t.cls}`} strokeWidth={1.75} aria-hidden />
-          <p className="font-bzserif text-[22px] sm:text-[24px] font-semibold leading-snug">{r.summary || "Here's the read."}</p>
+          <p className="font-bzdisplay text-[18px] sm:text-[24px] font-medium leading-snug">{r.summary || "Here's the read."}</p>
         </div>
       </Card>
       <div className="grid gap-3 sm:grid-cols-2">
@@ -138,7 +138,7 @@ export default function ChartReader() {
     }
   };
 
-  const header = <PageHeader eyebrow={["Chart", "_Reader"]} title="Send a chart," accent="get a read." sub="Take a screenshot of any crypto price chart from your exchange or app. We tell you the trend, the floors and ceilings, and what to watch." />;
+  const header = <PageHeader title="Chart Reader" sub="Take a screenshot of any crypto price chart from your exchange or app. We tell you the trend, the floors and ceilings, and what to watch." />;
   return (
     <Gate feature="chart" header={header}>
       <div className="space-y-4">
@@ -146,13 +146,13 @@ export default function ChartReader() {
         <Card className="space-y-3">
           <label className="block border-2 border-dashed border-bz-line-strong rounded-bzcard p-6 text-center cursor-pointer hover:bg-bz-inset" data-testid="chart-drop">
             <ImagePlus className="w-8 h-8 mx-auto text-bz-gold" strokeWidth={1.6} aria-hidden />
-            <span className="block text-[15px] font-semibold mt-2">{file ? file.name : "Choose a chart screenshot"}</span>
+            <span className="block text-[15px] font-medium mt-2">{file ? file.name : "Choose a chart screenshot"}</span>
             <span className="block text-[13px] text-bz-muted mt-1">PNG or JPG screenshot or photo (big photos are shrunk for you). Candles, bars or a price line.</span>
             <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" data-testid="chart-file" onChange={(e) => pick(e.target.files?.[0])} />
           </label>
           {preview && <img src={preview} alt="Your chart" className="max-h-72 mx-auto rounded-bzbtn border border-bz-line" />}
           <Field label="Which coin? (optional)"><Input value={symbol} onChange={(e) => setSymbol(e.target.value)} placeholder="e.g. BTC" maxLength={15} data-testid="chart-symbol" /></Field>
-          <Button className="w-full" disabled={!file || state.status === "waiting"} loading={state.status === "loading"} onClick={read} data-testid="chart-submit">Read my chart</Button>
+          <Button className="w-full sm:w-auto" disabled={!file || state.status === "waiting"} loading={state.status === "loading"} onClick={read} data-testid="chart-submit">Read my chart</Button>
           <p className="text-[12px] text-bz-muted">The image is read and not kept.</p>
         </Card>
         {state.status === "loading" && <Card><Spinner label="Reading your chart. This takes up to 30 seconds" /></Card>}

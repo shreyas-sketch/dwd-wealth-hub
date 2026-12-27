@@ -75,10 +75,10 @@ export function DcaPlanCard({ p, basketName }) {
   const active = p.status === "active";
   const title = p.kind === "basket" ? (basketName || "Basket") : p.coin;
   return (
-    <div className="rounded-bzcard border border-bz-line bg-bz-card p-4" data-testid={`dca-plan-${p.id}`}>
+    <div className="rounded-bzcard bg-bz-card p-4" data-testid={`dca-plan-${p.id}`}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-[17px] font-semibold">{inr(p.amount_inr)} into {title}</p>
+          <p className="text-[16px] font-medium">{inr(p.amount_inr)} into {title}</p>
           <p className="text-[13px] text-bz-muted">{scheduleText(p)} · {venueName(p.venue)}{p.kind === "basket" ? " · basket" : ""}</p>
         </div>
         <Chip tone={active ? "bull" : "muted"}>{active ? "Active" : "Paused"}</Chip>
@@ -92,7 +92,7 @@ export function DcaPlanCard({ p, basketName }) {
       </div>
       {(p.recent || []).length > 0 && (
         <details className="mt-3">
-          <summary className="cursor-pointer text-[13px] font-semibold text-bz-muted py-1">Recent buys</summary>
+          <summary className="cursor-pointer text-[13px] font-medium text-bz-muted py-1">Recent buys</summary>
           <ul className="mt-1 divide-y divide-bz-line text-[13px]">
             {p.recent.map((r, i) => (
               <li key={`${r.at}-${i}`} className="py-1.5 flex justify-between gap-2">

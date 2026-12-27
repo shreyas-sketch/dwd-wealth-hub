@@ -26,8 +26,8 @@ function MondayPicks() {
               <Card key={p.symbol} data-testid={`pick-${p.symbol}`}>
                 <div className="flex items-start justify-between gap-2">
                   <Link to={`/app/coin/${p.symbol}`} className="min-w-0">
-                    <span className="block text-[18px] font-semibold">{p.name || p.symbol}</span>
-                    <span className="font-bzmono text-[11px] uppercase tracking-[0.14em] text-bz-muted">{p.symbol}</span>
+                    <span className="block text-[18px] font-medium">{p.name || p.symbol}</span>
+                    <span className="text-[12px] text-bz-muted">{p.symbol}</span>
                   </Link>
                   <VerdictChip v={p.verdict} conf={p.confidence} />
                 </div>
@@ -51,7 +51,7 @@ export default function Verdicts() {
   const details = useFeature("verdict_details");
   const wl = useWatchlist();
   const q = useQuery({ queryKey: ["verdicts-today"], queryFn: async () => (await api.get("/verdicts/today")).data });
-  const header = <PageHeader eyebrow={["Crypto", "_Verdicts"]} title="Today's call on" accent="the top coins." sub="Every morning each of the top 10 coins gets a Bullish, Neutral or Bearish call, with how sure it is and the reasons." />;
+  const header = <PageHeader title="Crypto Verdicts" sub="Every morning each of the top 10 coins gets a Bullish, Neutral or Bearish call, with how sure it is and the reasons." />;
   return (
     <Gate feature="verdicts" header={header}>
       <div className="space-y-6">
@@ -84,7 +84,7 @@ export default function Verdicts() {
                   </div>
                 )}
                 {!details && (d.coins || []).length > 0 && (
-                  <Card inset><p className="text-[14.5px]">Want the reasons behind each call? Bull points, bear points and the chair's call come with the <Link to="/app/plans?plan=lite&from=verdict_details" className="font-semibold text-bz-accent">₹2,000 plan</Link>.</p></Card>
+                  <Card inset><p className="text-[14px]">Want the reasons behind each call? Bull points, bear points and the chair's call come with the <Link to="/app/plans?plan=lite&from=verdict_details" className="font-medium text-bz-ink underline decoration-bz-gold decoration-2 underline-offset-4 hover:decoration-bz-ink">₹2,000 plan</Link>.</p></Card>
                 )}
                 <Disclaimer text={d.disclaimer} />
               </>

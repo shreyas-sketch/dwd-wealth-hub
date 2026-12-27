@@ -3,13 +3,13 @@ import brand from "@/brand";
 import PublicLayout from "../components/PublicLayout";
 import { Card, PageHeader } from "../components/ui";
 
-function LegalPage({ eyebrow, title, accent, children }) {
+function LegalPage({ title, accent, children }) {
   return (
     <PublicLayout>
       <div className="px-4 md:px-8 py-8 sm:py-12 max-w-[760px] mx-auto">
-        <PageHeader eyebrow={["Legal", `_${eyebrow}`]} title={title} accent={accent} />
+        <PageHeader title={accent ? `${title} ${accent}` : title} />
         <Card inset className="mb-6"><p className="text-[14px]">Placeholder text. The final version will be published before launch.</p></Card>
-        <div className="space-y-5 text-[16px] leading-relaxed [&_h2]:font-bzserif [&_h2]:text-[22px] [&_h2]:font-semibold [&_h2]:mt-8 [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:space-y-1.5">
+        <div className="space-y-5 text-[16px] leading-relaxed [&_h2]:font-bzdisplay [&_h2]:text-[20px] [&_h2]:font-medium [&_h2]:mt-8 [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:space-y-1.5">
           {children}
         </div>
       </div>
@@ -38,7 +38,7 @@ const RISK = (
 
 export function Terms() {
   return (
-    <LegalPage eyebrow="Terms" title="Terms of" accent="use.">
+    <LegalPage title="Terms of" accent="use.">
       <p>By using {brand.name} you agree to these terms.</p>
       <h2>The service</h2>
       <p>{brand.name} gives you tools to learn about crypto: coin checks, daily verdicts, forecasts, a goal planner with practice money, and, if you link your own exchange, automatic buys from your own account. We never hold your money or your coins.</p>
@@ -55,7 +55,7 @@ export function Terms() {
 
 export function Privacy() {
   return (
-    <LegalPage eyebrow="Privacy" title="Privacy" accent="policy.">
+    <LegalPage title="Privacy" accent="policy.">
       <h2>What we collect</h2>
       <ul>
         <li>Your mobile number (to log you in) and, if you add them, your name and email.</li>
@@ -76,7 +76,7 @@ export function Privacy() {
 
 export function Disclosures() {
   return (
-    <LegalPage eyebrow="Disclosures" title="Risk" accent="disclosures.">
+    <LegalPage title="Risk" accent="disclosures.">
       {RISK}
       <h2>About AI answers</h2>
       <p>Many screens are written by AI models from market data and our teaching material. AI can be wrong or out of date. Always check before you act.</p>

@@ -20,7 +20,7 @@ export function VerdictChip({ v, conf }) {
 export function Move({ v, className = "", decimals = 1 }) {
   if (v === null || v === undefined || Number.isNaN(Number(v))) return <span className={`text-bz-muted ${className}`}>—</span>;
   const n = Number(v);
-  return <span className={`${n > 0 ? "text-bz-accent" : n < 0 ? "text-bz-miss" : "text-bz-muted"} font-semibold tabular ${className}`}>{pct(n, decimals)}</span>;
+  return <span className={`${n > 0 ? "text-bz-accent" : n < 0 ? "text-bz-miss" : "text-bz-muted"} font-medium tabular ${className}`}>{pct(n, decimals)}</span>;
 }
 
 // X-Ray label: safe / risky / likely_scam, plus unknown (a site we don't know, nothing else wrong).
@@ -41,7 +41,7 @@ export function XrayChip({ label, score }) {
 export function CoinBadge({ symbol, size = 36 }) {
   const s = String(symbol || "?").toUpperCase();
   return (
-    <span className="inline-grid place-items-center rounded-full bg-bz-gold-tint text-bz-gold-deep font-bzdisplay font-bold shrink-0"
+    <span className="inline-grid place-items-center rounded-full bg-bz-inset border border-bz-line text-bz-ink font-medium shrink-0"
       style={{ width: size, height: size, fontSize: size * 0.3 }} aria-hidden>
       {s.slice(0, s.length > 4 ? 3 : 4)}
     </span>
@@ -78,7 +78,7 @@ export function LockCard({ feature, planNeeded, kind = "locked", used, limit, pe
       <div className="flex items-start gap-3">
         <span className="w-10 h-10 rounded-full bg-bz-gold-tint text-bz-gold-deep grid place-items-center shrink-0"><Lock className="w-5 h-5" aria-hidden /></span>
         <div className="min-w-0">
-          <p className="font-bzdisplay text-[22px] font-bold leading-tight">{info.name}</p>
+          <p className="font-bzdisplay text-[18px] font-medium leading-tight">{info.name}</p>
           {isLimit ? (
             <p className="text-[15px] mt-1.5">
               {used != null && limit != null ? `You've used ${used} of ${limit} ${periodWord(period)}.` : msg || (period === "day" ? "You've reached today's limit." : "You've reached this month's limit.")}
@@ -87,7 +87,7 @@ export function LockCard({ feature, planNeeded, kind = "locked", used, limit, pe
           ) : (
             <>
               <p className="text-[15px] mt-1.5 text-bz-muted">{info.what}</p>
-              <p className="text-[15px] mt-2 font-semibold">Included in the {planNeededLabel(need)}.</p>
+              <p className="text-[15px] mt-2 font-medium">Included in the {planNeededLabel(need)}.</p>
             </>
           )}
         </div>
@@ -154,7 +154,7 @@ export function WatchStar({ symbol, watched, wl }) {
 
 export function BackLink({ to, children }) {
   return (
-    <Link to={to} className="inline-flex items-center gap-1.5 text-[15px] font-semibold text-bz-muted hover:text-bz-ink min-h-[40px]">
+    <Link to={to} className="inline-flex items-center gap-1.5 text-[15px] font-medium text-bz-muted hover:text-bz-ink min-h-[40px]">
       <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M15 6l-6 6 6 6" /></svg>
       {children}
     </Link>

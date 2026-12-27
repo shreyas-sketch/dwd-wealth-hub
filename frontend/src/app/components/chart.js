@@ -2,7 +2,7 @@
 export const AXIS_TICK = { fontSize: 11, fill: "var(--bz-muted)" };
 export const TOOLTIP = {
   contentStyle: {
-    background: "var(--bz-card)", border: "1px solid var(--bz-line)", borderRadius: 10,
+    background: "var(--bz-card)", border: "1px solid var(--bz-line)", borderRadius: 12,
     color: "var(--bz-ink)", fontSize: 13, boxShadow: "var(--card-shadow)",
   },
   labelStyle: { color: "var(--bz-muted)", fontSize: 12, marginBottom: 4 },
@@ -18,4 +18,4 @@ export const C = {
   ink: "var(--bz-ink)",
 };
 // Distinct fills for stacked weight bars (allocation, baskets).
-export const SERIES = ["var(--bz-gold)", "var(--bz-accent)", "#5B7FD6", "#9B6BD6", "#2BA6B5", "#D65B8F", "var(--bz-muted)"];
+export const SERIES = ["var(--bz-gold)", "var(--bz-ink)", "#ffc95c", "#a9a69e", "#b3540a", "#d8d5cd", "#6f6c65"];

@@ -18,7 +18,7 @@ export default function WeightBar({ items = [], labelKey = "symbol", valueKey = 
         {rows.map((i, n) => (
           <li key={`${i[labelKey]}-${n}`} className="inline-flex items-center gap-1.5">
             <span className="w-2.5 h-2.5 rounded-[3px]" style={{ background: SERIES[n % SERIES.length] }} aria-hidden />
-            <span className="font-semibold">{i[labelKey]}</span>
+            <span className="font-medium">{i[labelKey]}</span>
             <span className="text-bz-muted tabular">{Number(i[valueKey])}%</span>
           </li>
         ))}

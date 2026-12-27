@@ -23,12 +23,11 @@ export default function Login() {
   useEffect(() => { if (user) nav(next, { replace: true }); }, [user]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const legal = (
-    <span>By continuing you agree to the <Link to="/terms" className="text-bz-accent">Terms</Link>, <Link to="/privacy" className="text-bz-accent">Privacy policy</Link> and <Link to="/disclosures" className="text-bz-accent">Risk disclosures</Link>. Crypto is unregulated in India and risky.</span>
+    <span>By continuing you agree to the <Link to="/terms" className="text-bz-ink underline decoration-bz-gold decoration-2 underline-offset-4 hover:decoration-bz-ink">Terms</Link>, <Link to="/privacy" className="text-bz-ink underline decoration-bz-gold decoration-2 underline-offset-4 hover:decoration-bz-ink">Privacy policy</Link> and <Link to="/disclosures" className="text-bz-ink underline decoration-bz-gold decoration-2 underline-offset-4 hover:decoration-bz-ink">Risk disclosures</Link>. Crypto is unregulated in India and risky.</span>
   );
   const code = step.s === "code";
   return (
     <AuthShell
-      eyebrow={code ? "Verify" : "Log in or sign up"}
       title={code ? "Enter the code." : "Log in with your mobile number."}
       subtitle={code ? `Sent by ${step.ch?.channel === "whatsapp" ? "WhatsApp" : "SMS"} to ${step.ch?.sent_to || "your number"}.` : `We'll send a 6-digit code. ${newAccountLine(trialDays)}`}
       footer={legal}

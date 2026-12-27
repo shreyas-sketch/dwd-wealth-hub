@@ -5,7 +5,7 @@ import { PageHeader } from "../components/ui";
 export default function AppPlans() {
   return (
     <div>
-      <PageHeader eyebrow={["Plans", "_Upgrade"]} title="Pick your" accent="plan." sub="Free, ₹2,000 a month, or ₹5,000 a month for everything." />
+      <PageHeader title="Plans" sub="Free, ₹2,000 a month, or ₹5,000 a month for everything." />
       <PlansView inShell />
     </div>
   );

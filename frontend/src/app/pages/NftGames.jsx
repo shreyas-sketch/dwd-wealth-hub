@@ -41,7 +41,7 @@ function Fact({ label, children }) {
 function RiskNote({ children }) {
   if (!children) return null;
   return (
-    <p className="mt-3 flex items-start gap-2 rounded-bzbtn bg-bz-gold-tint px-3 py-2.5 text-[14.5px]">
+    <p className="mt-3 flex items-start gap-2 rounded-bzbtn bg-bz-gold-tint px-3 py-2.5 text-[14px]">
       <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-bz-gold-deep" aria-hidden />
       <span><b>Risk:</b> {children}</span>
     </p>
@@ -51,7 +51,7 @@ function RiskNote({ children }) {
 function OutLink({ href, children }) {
   if (!href) return null;
   return (
-    <a href={href} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-bz-accent min-h-[40px]">
+    <a href={href} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-bz-ink underline decoration-bz-gold decoration-2 underline-offset-4 hover:decoration-bz-ink min-h-[40px]">
       {children} <ExternalLink className="w-3.5 h-3.5" aria-hidden />
     </a>
   );
@@ -64,7 +64,7 @@ function Never({ children }) {
 
 function Blocked({ show }) {
   if (!show) return null;
-  return <p className="mt-3 text-[14px] text-bz-miss font-semibold" data-testid="link-blocked">We removed the link: Coin X-Ray marks it as a likely scam. Do not open it from anywhere else either.</p>;
+  return <p className="mt-3 text-[14px] text-bz-miss font-medium" data-testid="link-blocked">We removed the link: Coin X-Ray marks it as a likely scam. Do not open it from anywhere else either.</p>;
 }
 
 function Tips({ title, tips }) {
@@ -72,7 +72,7 @@ function Tips({ title, tips }) {
   return (
     <Card inset data-testid="nftgames-tips">
       <Label className="flex items-center gap-1.5"><Lightbulb className="w-3.5 h-3.5" aria-hidden /> {title}</Label>
-      <ul className="space-y-1.5 text-[14.5px] list-disc pl-5">{tips.map((t, i) => <li key={i}>{t}</li>)}</ul>
+      <ul className="space-y-1.5 text-[14px] list-disc pl-5">{tips.map((t, i) => <li key={i}>{t}</li>)}</ul>
     </Card>
   );
 }
@@ -97,7 +97,7 @@ function GameCard({ g }) {
     <Card data-testid={`game-${g.id}`}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h3 className="text-[18px] font-semibold">{g.name}</h3>
+          <h3 className="text-[18px] font-medium">{g.name}</h3>
           <p className="text-[13px] text-bz-muted">{[g.genre, g.chain].filter(Boolean).join(" · ")}</p>
         </div>
         <Chip tone={start.tone}>{start.label}</Chip>
@@ -117,13 +117,13 @@ function GameCard({ g }) {
             <CoinBadge symbol={g.coin} size={32} />
             <span className="min-w-0">
               <span className="block text-[13px] text-bz-muted">Game coin</span>
-              <span className="block text-[15px] font-semibold truncate">{g.coin}</span>
+              <span className="block text-[15px] font-medium truncate">{g.coin}</span>
             </span>
           </span>
           {g.price ? (
             <span className="text-right">
-              <span className="block font-bzdisplay text-[20px] font-bold leading-tight tabular">{inrPrice(g.price.inr)}</span>
-              <span className="block text-[12.5px] text-bz-muted">today <Move v={g.price.change_24h} /></span>
+              <span className="block font-bzdisplay text-[18px] font-medium leading-tight tabular">{inrPrice(g.price.inr)}</span>
+              <span className="block text-[12px] text-bz-muted">today <Move v={g.price.change_24h} /></span>
             </span>
           ) : <span className="text-[13px] text-bz-muted">Price not available right now</span>}
         </div>
@@ -132,7 +132,7 @@ function GameCard({ g }) {
         <Fact label="Cost to start">{g.cost_note || start.label}</Fact>
         <Fact label="How you earn">{g.earn}</Fact>
       </div>
-      {g.description && <p className="text-[14.5px] text-bz-muted mt-1.5">{g.description}</p>}
+      {g.description && <p className="text-[14px] text-bz-muted mt-1.5">{g.description}</p>}
       <RiskNote>{g.risk_note}</RiskNote>
       {steps.length > 0 && (
         <div className="mt-4">
@@ -184,14 +184,14 @@ function GameTokens({ t, rate }) {
   const own = me ? me.risk : null;
   return (
     <Card data-testid="game-tokens">
-      <h2 className="font-bzdisplay text-[20px] font-bold leading-tight">8 game coins for each risk level</h2>
+      <h2 className="font-bzdisplay text-[18px] font-medium leading-tight">8 game coins for each risk level</h2>
       {me ? (
         <div className="mt-2 rounded-bzcard border-2 border-bz-accent bg-bz-accent-tint px-4 py-3" data-testid="game-tokens-for-you">
-          <p className="flex items-center gap-2 font-semibold text-[15.5px]"><ShieldCheck className="w-5 h-5 text-bz-accent shrink-0" aria-hidden />Your plan is {me.name}</p>
-          <p className="text-[14px] mt-1">Your plan{me.goal_name ? ` "${me.goal_name}"` : ""} is {me.name}, so we open on the {me.name} list. Change your risk level in <Link to="/app/plan" className="font-semibold text-bz-accent">My Crypto Plan</Link> and this changes with it.</p>
+          <p className="flex items-center gap-2 font-medium text-[15px]"><ShieldCheck className="w-5 h-5 text-bz-accent shrink-0" aria-hidden />Your plan is {me.name}</p>
+          <p className="text-[14px] mt-1">Your plan{me.goal_name ? ` "${me.goal_name}"` : ""} is {me.name}, so we open on the {me.name} list. Change your risk level in <Link to="/app/plan" className="font-medium text-bz-ink underline decoration-bz-gold decoration-2 underline-offset-4 hover:decoration-bz-ink">My Crypto Plan</Link> and this changes with it.</p>
         </div>
       ) : (
-        <p className="text-[14px] mt-2" data-testid="game-tokens-no-plan"><b>Make your crypto plan</b> and we'll open on the list that fits your risk level. <Link to="/app/plan" className="font-semibold text-bz-accent">Make my plan</Link></p>
+        <p className="text-[14px] mt-2" data-testid="game-tokens-no-plan"><b>Make your crypto plan</b> and we'll open on the list that fits your risk level. <Link to="/app/plan" className="font-medium text-bz-ink underline decoration-bz-gold decoration-2 underline-offset-4 hover:decoration-bz-ink">Make my plan</Link></p>
       )}
       <Segmented className="mt-3" label="Risk level" testid="game-tokens-level" value={show} onChange={setLvl}
         options={LEVELS.map(([v, l]) => ({ value: v, label: own === v ? `${l} (your plan)` : l }))} />
@@ -202,20 +202,20 @@ function GameTokens({ t, rate }) {
           <li key={c.symbol} className="flex items-center gap-3 py-3" data-testid={`game-token-${c.symbol}`}>
             <CoinBadge symbol={c.symbol} size={34} />
             <span className="min-w-0 flex-1">
-              <span className="block text-[15px] font-semibold truncate">{c.name || c.symbol} <span className="text-bz-muted font-normal">{c.symbol}</span></span>
-              {c.what && <span className="block text-[12.5px] text-bz-muted truncate">{c.what}</span>}
+              <span className="block text-[15px] font-medium truncate">{c.name || c.symbol} <span className="text-bz-muted font-normal">{c.symbol}</span></span>
+              {c.what && <span className="block text-[12px] text-bz-muted truncate">{c.what}</span>}
               <span className="mt-1 flex flex-wrap gap-1.5">
                 {TOKEN_RISK[c.risk] && <Chip tone={TOKEN_RISK[c.risk].tone}>{TOKEN_RISK[c.risk].label}</Chip>}
                 {(c.venues || []).length > 0 && <Chip tone="muted">On {c.venues.join(" and ")}</Chip>}
               </span>
-              <span className="block text-[12.5px] text-bz-muted mt-1">
+              <span className="block text-[12px] text-bz-muted mt-1">
                 {c.market_cap_usd && rate ? `Size ${size(c.market_cap_usd * rate)}` : ""}
                 {c.from_high_pct != null ? `${c.market_cap_usd && rate ? " · " : ""}${Math.abs(c.from_high_pct)}% below its high` : ""}
               </span>
             </span>
             <span className="text-right shrink-0">
-              <span className="block text-[15px] font-semibold tabular">{inrPrice(c.inr)}</span>
-              <Move v={c.change_24h} className="text-[12.5px]" />
+              <span className="block text-[15px] font-medium tabular">{inrPrice(c.inr)}</span>
+              <Move v={c.change_24h} className="text-[12px]" />
             </span>
             <button type="button" onClick={() => navigate("/app/xray", { state: { xray: c.symbol } })} aria-label={`X-Ray ${c.symbol}`} title="X-Ray this coin"
               className="w-10 h-10 grid place-items-center rounded-full border border-bz-line text-bz-muted hover:text-bz-ink hover:bg-bz-inset shrink-0">
@@ -249,7 +249,7 @@ function GamesTab({ q }) {
 const amount = (v) => (v == null ? "—" : Number(v).toLocaleString("en-IN", { maximumFractionDigits: Number(v) >= 100 ? 0 : Number(v) >= 1 ? 2 : 4 }));
 
 function Floor({ f }) {
-  if (!f) return <p className="mt-3 text-[14.5px] text-bz-muted">Floor price: see today's price on the marketplace.</p>;
+  if (!f) return <p className="mt-3 text-[14px] text-bz-muted">Floor price: see today's price on the marketplace.</p>;
   const live = f.source === "magiceden";
   const meta = live
     ? ["Live from Magic Eden", f.listed != null ? `${Number(f.listed).toLocaleString("en-IN")} on sale` : null,
@@ -259,10 +259,10 @@ function Floor({ f }) {
     <div className="mt-3 rounded-bzbtn border border-bz-line px-3.5 py-2.5" data-testid="nft-floor">
       <div className="text-[13px] text-bz-muted">Lowest price to buy one (the floor)</div>
       <div className="flex flex-wrap items-baseline gap-x-2.5 mt-0.5">
-        <span className="font-bzdisplay text-[22px] font-bold leading-tight tabular">{amount(f.amount)} {f.unit}</span>
-        {f.inr != null && <span className="text-[15px] font-semibold text-bz-muted tabular">about {inr(f.inr)}</span>}
+        <span className="font-bzdisplay text-[18px] font-medium leading-tight tabular">{amount(f.amount)} {f.unit}</span>
+        {f.inr != null && <span className="text-[15px] font-medium text-bz-muted tabular">about {inr(f.inr)}</span>}
       </div>
-      <div className="text-[12.5px] text-bz-muted mt-0.5">{meta}</div>
+      <div className="text-[12px] text-bz-muted mt-0.5">{meta}</div>
     </div>
   );
 }
@@ -300,7 +300,7 @@ function CollectionCard({ c }) {
   const linkOk = c.xray?.label === "safe";
   return (
     <Card data-testid={`nft-${c.id}`}>
-      <h3 className="text-[18px] font-semibold">{c.name}</h3>
+      <h3 className="text-[18px] font-medium">{c.name}</h3>
       <p className="text-[13px] text-bz-muted">{[c.chain, c.marketplace !== "other" ? `on ${c.marketplace_name}` : null].filter(Boolean).join(" · ")}</p>
       <div className="flex flex-wrap gap-2 mt-3" data-testid="nft-rating">
         <Rating r={c.rating} />
@@ -310,7 +310,7 @@ function CollectionCard({ c }) {
       {c.rating && <p className="text-[13px] text-bz-muted mt-1.5">{ratingLine(c.rating)}</p>}
       <Floor f={c.floor} />
       <div className="mt-3"><Fact label="What holders get">{c.holders_get}</Fact></div>
-      {c.description && <p className="text-[14.5px] text-bz-muted mt-1.5">{c.description}</p>}
+      {c.description && <p className="text-[14px] text-bz-muted mt-1.5">{c.description}</p>}
       <RiskNote>{c.risk_note}</RiskNote>
       <OutLink href={c.link}>Open on {c.marketplace !== "other" ? c.marketplace_name : "the marketplace"}</OutLink>
       <Blocked show={c.link_blocked} />
@@ -322,17 +322,17 @@ function Trending({ rows }) {
   if (!(rows || []).length) return null;
   return (
     <Card data-testid="nft-trending">
-      <h2 className="font-bzdisplay text-[20px] font-bold leading-tight">Trending on Magic Eden today</h2>
+      <h2 className="font-bzdisplay text-[18px] font-medium leading-tight">Trending on Magic Eden today</h2>
       <p className="text-[14px] text-bz-muted mt-1">The collections people are trading most today. Trending does not mean safe, and we have not checked these.</p>
       <ul className="mt-3 divide-y divide-bz-line">
         {rows.map((t, i) => (
           <li key={t.symbol}>
             <a href={t.link} target="_blank" rel="noopener noreferrer" className="flex items-center gap-3 py-2.5 min-h-[52px] hover:bg-bz-inset">
               <span className="w-5 text-[13px] text-bz-muted tabular text-right shrink-0">{i + 1}</span>
-              <span className="min-w-0 flex-1 text-[15px] font-semibold truncate">{t.name}</span>
+              <span className="min-w-0 flex-1 text-[15px] font-medium truncate">{t.name}</span>
               <span className="text-right shrink-0">
-                <span className="block text-[15px] font-semibold tabular">{amount(t.floor_sol)} SOL</span>
-                {t.floor_inr != null && <span className="block text-[12.5px] text-bz-muted tabular">about {inr(t.floor_inr)}</span>}
+                <span className="block text-[15px] font-medium tabular">{amount(t.floor_sol)} SOL</span>
+                {t.floor_inr != null && <span className="block text-[12px] text-bz-muted tabular">about {inr(t.floor_inr)}</span>}
               </span>
               <ExternalLink className="w-3.5 h-3.5 text-bz-muted shrink-0" aria-hidden />
             </a>
@@ -370,7 +370,7 @@ export default function NftGames() {
   const can = useFeature("nftgames");
   const games = useQuery({ queryKey: ["nftgames", "games"], queryFn: async () => (await api.get("/nftgames/games")).data, enabled: can && tab === "games", staleTime: 60_000 });
   const nfts = useQuery({ queryKey: ["nftgames", "nfts"], queryFn: async () => (await api.get("/nftgames/nfts")).data, enabled: can && tab === "nfts", staleTime: 60_000 });
-  const header = <PageHeader eyebrow="NFT & Game Finder" title="Games and NFTs," accent="checked first." sub="Crypto games you can play to earn, and NFT collections worth knowing. Each one is checked with Coin X-Ray, and every price is in rupees." />;
+  const header = <PageHeader title="NFT & Game Finder" sub="Crypto games you can play to earn, and NFT collections worth knowing. Each one is checked with Coin X-Ray, and every price is in rupees." />;
   return (
     <Gate feature="nftgames" header={header}>
       <div className="space-y-4">

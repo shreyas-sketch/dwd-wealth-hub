@@ -18,8 +18,8 @@ function Form({ value: v, onChange }) {
       <Field label="Description"><textarea className={textareaCls} rows={3} value={v.description} onChange={set("description")} /></Field>
       <div>
         <div className="flex items-center justify-between mb-1.5">
-          <span className="text-[14px] font-semibold text-bz-muted">Coins and weights</span>
-          <span className={`text-[13px] font-semibold tabular ${total === 100 ? "text-bz-accent" : "text-bz-miss"}`} data-testid="basket-weight-sum">Total {total}%{total === 100 ? "" : " (must be 100)"}</span>
+          <span className="text-[14px] font-medium text-bz-muted">Coins and weights</span>
+          <span className={`text-[13px] font-medium tabular ${total === 100 ? "text-bz-accent" : "text-bz-miss"}`} data-testid="basket-weight-sum">Total {total}%{total === 100 ? "" : " (must be 100)"}</span>
         </div>
         <div className="space-y-2">
           {v.coins.map((c, i) => (
@@ -40,7 +40,7 @@ function Form({ value: v, onChange }) {
       <Field label="Change note" hint="Shown to holders when you change the coins or weights."><textarea className={textareaCls} rows={2} value={v.change_note} onChange={set("change_note")} /></Field>
       <label className="flex items-center gap-3 min-h-[44px] cursor-pointer">
         <input type="checkbox" checked={v.auto_rule === "top5"} onChange={(e) => onChange({ ...v, auto_rule: e.target.checked ? "top5" : null })} className="w-5 h-5 accent-[var(--bz-accent)]" data-testid="basket-auto-top5" />
-        <span className="font-semibold">Refresh automatically</span><span className="text-sm text-bz-muted">On the first Monday of each month, the coins become the 5 largest on both Binance and KuCoin (35/20/15/15/15, no meme coins). Holders are told what changed.</span>
+        <span className="font-medium">Refresh automatically</span><span className="text-sm text-bz-muted">On the first Monday of each month, the coins become the 5 largest on both Binance and KuCoin (35/20/15/15/15, no meme coins). Holders are told what changed.</span>
       </label>
     </div>
   );

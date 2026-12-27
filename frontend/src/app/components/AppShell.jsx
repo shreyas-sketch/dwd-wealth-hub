@@ -15,7 +15,7 @@ import { captureAttribution, track } from "@/lib/attribution";
 import { daysUntil, hdate } from "@/lib/format";
 import brand from "@/brand";
 import Logo, { LogoMark } from "./Logo";
-import { PlanChip } from "./common";
+import { PLAN_LABEL } from "@/lib/features";
 import { Spinner } from "./ui";
 
 export const NAV_MAIN = [
@@ -44,7 +44,8 @@ const NAV_ACCOUNT = [
 const BAR = [NAV_MAIN[0], NAV_MAIN[1], NAV_MAIN[2], NAV_MAIN[3]];
 const RAIL = NAV_MAIN;
 
-const iconBtn = "w-10 h-10 grid place-items-center rounded-full border border-bz-line text-bz-muted hover:text-bz-ink hover:bg-bz-inset";
+// Everything in the frame (sidebar, rail, top bar, drawer, bottom bar) sits on the near-black shell in both themes.
+const iconBtn = "w-10 h-10 grid place-items-center rounded-full bg-white/[0.07] text-bz-hero-ink hover:bg-white/[0.14]";
 
 // Three densities of the same item:
 //   "full"    phone/tablet drawer: label + one-line description (room to explain each tool to a beginner)
@@ -55,29 +56,28 @@ function NavItem({ item, onGo, locked, badge, density = "full" }) {
   if (density === "rail") {
     return (
       <NavLink to={to} end={end} onClick={onGo} data-testid={`rail-${key}`} aria-label={locked ? `${label} (not on your plan)` : label}
-        className={({ isActive }) => `group relative w-12 h-12 grid place-items-center rounded-[14px] ${isActive ? "bg-bz-card border border-bz-line text-bz-gold" : "text-bz-muted hover:text-bz-ink hover:bg-bz-inset"}`}>
+        className={({ isActive }) => `group relative w-12 h-12 grid place-items-center rounded-[14px] ${isActive ? "bg-white/[0.1] text-bz-gold" : "text-bz-hero-muted hover:text-bz-hero-ink hover:bg-white/[0.06]"}`}>
         <Icon className="w-5 h-5" strokeWidth={1.75} aria-hidden />
         {locked && <Lock className="absolute bottom-1.5 right-1.5 w-2.5 h-2.5" aria-hidden />}
-        <span role="tooltip" className="pointer-events-none absolute left-[calc(100%+10px)] top-1/2 -translate-y-1/2 whitespace-nowrap rounded-[8px] bg-bz-btn text-bz-on-btn text-[13px] font-semibold px-2.5 py-1 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 z-50">{label}</span>
+        <span role="tooltip" className="pointer-events-none absolute left-[calc(100%+10px)] top-1/2 -translate-y-1/2 whitespace-nowrap rounded-[8px] bg-bz-hero-ink text-bz-shell text-[13px] font-medium px-2.5 py-1 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 z-50">{label}</span>
       </NavLink>
     );
   }
   const compact = density === "compact";
   return (
     <NavLink to={to} end={end} onClick={onGo} data-testid={`nav-${key}`} title={compact ? sub : undefined}
-      className={({ isActive }) => `relative flex items-center gap-3 px-3 rounded-[10px] ${compact ? "py-1.5 min-h-[38px]" : "py-2.5 min-h-[48px]"} ${isActive ? "bg-bz-card border border-bz-line" : "border border-transparent hover:bg-bz-inset"}`}>
+      className={({ isActive }) => `relative flex items-center gap-3 px-3 rounded-[10px] ${compact ? "py-1.5 min-h-[38px]" : "py-2.5 min-h-[48px]"} ${isActive ? "bg-white/[0.1]" : "hover:bg-white/[0.06]"}`}>
       {({ isActive }) => (
         <>
-          {isActive && <span aria-hidden className="absolute -left-px top-2 bottom-2 w-[3px] rounded-r-full bg-bz-gold" />}
-          <Icon className={`w-[18px] h-[18px] shrink-0 ${isActive ? "text-bz-gold" : "text-bz-muted"}`} strokeWidth={1.75} aria-hidden />
+          <Icon className={`w-[18px] h-[18px] shrink-0 ${isActive ? "text-bz-gold" : "text-bz-hero-muted"}`} strokeWidth={1.75} aria-hidden />
           <span className="min-w-0 flex-1">
-            <span className="flex items-center gap-1.5 text-[15px] font-semibold leading-tight">
-              <span className={`truncate ${isActive ? "text-bz-ink" : "text-bz-muted"}`}>{label}</span>
-              {locked && <Lock className="w-3 h-3 shrink-0 text-bz-muted" aria-label="Locked on your plan" />}
+            <span className="flex items-center gap-1.5 text-[15px] font-medium leading-tight">
+              <span className={`truncate ${isActive ? "text-bz-hero-ink" : "text-bz-hero-muted"}`}>{label}</span>
+              {locked && <Lock className="w-3 h-3 shrink-0 text-bz-hero-muted" aria-label="Locked on your plan" />}
             </span>
-            {!compact && <span className="block text-[13px] text-bz-muted truncate leading-snug">{sub}</span>}
+            {!compact && <span className="block text-[13px] text-bz-hero-muted truncate leading-snug">{sub}</span>}
           </span>
-          {badge ? <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-bz-gold text-[#1b1f4a] text-[12px] font-bold grid place-items-center">{badge}</span> : null}
+          {badge ? <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-bz-gold text-bz-on-gold text-[12px] font-semibold grid place-items-center">{badge}</span> : null}
         </>
       )}
     </NavLink>
@@ -85,7 +85,7 @@ function NavItem({ item, onGo, locked, badge, density = "full" }) {
 }
 
 function GroupLabel({ children, compact }) {
-  return <div className={`px-3 ${compact ? "pt-4" : "pt-5"} pb-1 text-[13px] font-semibold text-bz-muted`}>{children}</div>;
+  return <div className={`px-3 ${compact ? "pt-4" : "pt-5"} pb-1 text-[12px] font-medium text-bz-hero-muted`}>{children}</div>;
 }
 
 function useNavState(user, plan) {
@@ -98,19 +98,32 @@ function initialOf(user) {
   return (user?.name || user?.phone || "?").replace(/^\+91/, "").slice(0, 1).toUpperCase();
 }
 
+// The member's plan at the foot of the menu; the upgrade button shows until they pay for the top plan.
+function PlanBox({ plan, onGo }) {
+  if (!plan) return null;
+  const trialDays = plan.source === "trial" ? daysUntil(plan.trial_ends_at) : null;
+  const pass = plan.source === "event" && plan.event_pass_until;
+  const top = plan.plan === "pro" && !trialDays && trialDays !== 0 && !pass;
+  return (
+    <div className="mt-3 rounded-[16px] bg-white/[0.06] p-3.5">
+      <p className="text-[14px] font-medium text-bz-hero-ink">{plan.label || PLAN_LABEL[plan.plan] || "Free"}{trialDays != null ? " trial" : pass ? " workshop pass" : ""}</p>
+      {trialDays != null && <p className="text-[13px] text-bz-hero-muted" data-testid="trial-left">Trial ends in {trialDays} day{trialDays === 1 ? "" : "s"}</p>}
+      {pass && <p className="text-[13px] text-bz-hero-muted" data-testid="event-pass">Every tool open until {hdate(new Date(new Date(plan.event_pass_until).getTime() - 1000).toISOString())}</p>}
+      <Link to="/app/plans" onClick={onGo}
+        className={`mt-2.5 flex items-center justify-center h-9 rounded-full text-[14px] font-medium ${top ? "bg-white/[0.08] text-bz-hero-ink hover:bg-white/[0.14]" : "bg-bz-gold text-bz-on-gold hover:opacity-90"}`}>
+        See plans
+      </Link>
+    </div>
+  );
+}
+
 function MenuBody({ onGo, user, plan, unread, onLogout, density = "full" }) {
   const { admin, locked } = useNavState(user, plan);
   const compact = density === "compact";
-  const trialDays = plan?.source === "trial" ? daysUntil(plan?.trial_ends_at) : null;
   return (
     <div className="flex flex-col h-full min-h-0">
-      <Link to="/app" onClick={onGo} className={`px-2 ${onGo ? "mr-12" : ""}`} aria-label={`${brand.name} home`}><Logo /></Link>
-      <div className="mt-4 px-2 flex flex-wrap items-center gap-x-2 gap-y-1">
-        <Link to="/app/plans" onClick={onGo} aria-label="Plans" title="See plans" className="rounded-full"><PlanChip plan={plan} /></Link>
-        {trialDays != null && <span className="text-[12px] font-semibold text-bz-gold-deep" data-testid="trial-left">Trial ends in {trialDays} day{trialDays === 1 ? "" : "s"}</span>}
-        {plan?.source === "event" && plan?.event_pass_until && <span className="text-[12px] font-semibold text-bz-gold-deep" data-testid="event-pass">Every tool open until {hdate(new Date(new Date(plan.event_pass_until).getTime() - 1000).toISOString())}</span>}
-      </div>
-      <nav aria-label="Main" className="mt-3 flex flex-col gap-0.5 overflow-y-auto no-scrollbar -mx-1 px-1 pb-2 flex-1 min-h-0">
+      <Link to="/app" onClick={onGo} className={`px-2 ${onGo ? "mr-12" : ""}`} aria-label={`${brand.name} home`}><Logo onHero /></Link>
+      <nav aria-label="Main" className="mt-6 flex flex-col gap-0.5 overflow-y-auto no-scrollbar -mx-1 px-1 pb-2 flex-1 min-h-0">
         {NAV_MAIN.map((i) => <NavItem key={i.to} item={i} onGo={onGo} locked={locked(i)} density={density} />)}
         <GroupLabel compact={compact}>On the ₹5,000 plan</GroupLabel>
         {NAV_PRO.map((i) => <NavItem key={i.to} item={i} onGo={onGo} locked={locked(i)} density={density} />)}
@@ -120,18 +133,11 @@ function MenuBody({ onGo, user, plan, unread, onLogout, density = "full" }) {
         {!compact && NAV_ACCOUNT.map((i) => <NavItem key={i.to} item={i} onGo={onGo} badge={i.key === "inbox" ? unread : 0} density={density} />)}
         {admin && <NavItem item={{ to: "/admin", key: "admin", label: "Admin panel", sub: "Staff only", icon: Shield }} onGo={onGo} density={density} />}
       </nav>
-      <div className="pt-3 border-t border-bz-line flex items-center gap-3 px-2">
-        <Link to="/app/account" onClick={onGo} className="flex items-center gap-3 min-w-0 flex-1 rounded-[10px] hover:bg-bz-inset -m-1 p-1">
-          <span className="w-9 h-9 shrink-0 rounded-full grid place-items-center font-bzdisplay text-[16px] font-bold bg-bz-btn text-bz-on-btn">{initialOf(user)}</span>
-          <span className="min-w-0">
-            <span className="block text-sm font-semibold truncate">{user?.name || user?.phone}</span>
-            <span className="block text-[13px] text-bz-muted">Profile and usage</span>
-          </span>
-        </Link>
-        <button type="button" onClick={onLogout} title="Log out" aria-label="Log out" data-testid="logout" className="w-10 h-10 grid place-items-center rounded-full text-bz-muted hover:text-bz-ink hover:bg-bz-inset shrink-0">
-          <LogOut className="w-4 h-4" strokeWidth={1.6} />
-        </button>
-      </div>
+      <PlanBox plan={plan} onGo={onGo} />
+      <button type="button" onClick={onLogout} data-testid="logout"
+        className="mt-2 flex items-center gap-3 px-3 min-h-[40px] rounded-[10px] text-[15px] font-medium text-bz-hero-muted hover:text-bz-hero-ink hover:bg-white/[0.06]">
+        <LogOut className="w-[18px] h-[18px]" strokeWidth={1.75} aria-hidden /> Log out
+      </button>
     </div>
   );
 }
@@ -140,20 +146,20 @@ function MenuBody({ onGo, user, plan, unread, onLogout, density = "full" }) {
 function Rail({ user, plan, unread, onMore }) {
   const { locked } = useNavState(user, plan);
   return (
-    <aside className="hidden md:flex lg:hidden flex-col items-center w-[76px] shrink-0 py-4 gap-1 sticky top-0 h-screen border-r border-bz-line bg-bz-panel">
+    <aside className="hidden md:flex lg:hidden flex-col items-center w-[76px] shrink-0 py-4 gap-1 sticky top-0 h-screen bg-bz-shell">
       <Link to="/app" aria-label={`${brand.name} home`} className="mb-3 grid place-items-center w-12 h-12"><LogoMark size={32} /></Link>
       <nav aria-label="Main" className="flex flex-col items-center gap-1 flex-1 min-h-0 overflow-y-auto no-scrollbar">
         {RAIL.map((i) => <NavItem key={i.to} item={i} locked={locked(i)} density="rail" />)}
         <button type="button" onClick={onMore} data-testid="rail-more" aria-label="All tools"
-          className="group relative w-12 h-12 grid place-items-center rounded-[14px] text-bz-muted hover:text-bz-ink hover:bg-bz-inset">
+          className="group relative w-12 h-12 grid place-items-center rounded-[14px] text-bz-hero-muted hover:text-bz-hero-ink hover:bg-white/[0.06]">
           <LayoutGrid className="w-5 h-5" strokeWidth={1.75} aria-hidden />
-          <span role="tooltip" className="pointer-events-none absolute left-[calc(100%+10px)] top-1/2 -translate-y-1/2 whitespace-nowrap rounded-[8px] bg-bz-btn text-bz-on-btn text-[13px] font-semibold px-2.5 py-1 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 z-50">All tools</span>
+          <span role="tooltip" className="pointer-events-none absolute left-[calc(100%+10px)] top-1/2 -translate-y-1/2 whitespace-nowrap rounded-[8px] bg-bz-hero-ink text-bz-shell text-[13px] font-medium px-2.5 py-1 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 z-50">All tools</span>
         </button>
       </nav>
       <Link to="/app/account" aria-label="Account" title={user?.name || user?.phone}
-        className="mt-2 w-10 h-10 rounded-full grid place-items-center font-bzdisplay text-[16px] font-bold bg-bz-btn text-bz-on-btn relative">
+        className="mt-2 w-10 h-10 rounded-full grid place-items-center text-[15px] font-medium bg-bz-gold text-bz-on-gold relative">
         {initialOf(user)}
-        {unread > 0 && <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-bz-gold ring-2 ring-bz-panel" aria-hidden />}
+        {unread > 0 && <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-bz-gold ring-2 ring-bz-shell" aria-hidden />}
       </Link>
     </aside>
   );
@@ -175,11 +181,11 @@ function QuickCheck() {
     <form onSubmit={submit} role="search" className="flex-1 min-w-0 max-w-[520px]" data-testid="quick-check">
       <label htmlFor="quick-check" className="sr-only">Check a coin, link or tip for scams</label>
       <div className="relative">
-        <ScanSearch className="absolute left-3.5 top-1/2 -translate-y-1/2 w-[18px] h-[18px] text-bz-muted pointer-events-none" strokeWidth={1.75} aria-hidden />
+        <ScanSearch className="absolute left-3.5 top-1/2 -translate-y-1/2 w-[18px] h-[18px] text-bz-hero-muted pointer-events-none" strokeWidth={1.75} aria-hidden />
         <input id="quick-check" value={q} onChange={(e) => setQ(e.target.value)} autoComplete="off" maxLength={500}
           placeholder="Check a coin, link or tip for scams"
-          className="w-full h-10 rounded-full border border-bz-line bg-bz-card pl-10 pr-[84px] text-[15px] placeholder:text-bz-muted outline-none focus:border-bz-line-strong" />
-        <button type="submit" className="absolute right-1 top-1 bottom-1 px-3.5 rounded-full bg-bz-btn text-bz-on-btn text-[13px] font-semibold hover:opacity-90">X-Ray it</button>
+          className="w-full h-10 rounded-full border border-transparent bg-white/[0.07] text-bz-hero-ink pl-10 pr-[92px] text-[15px] placeholder:text-bz-hero-muted outline-none focus:border-white/30" />
+        <button type="submit" className="absolute right-1 top-1 bottom-1 px-4 rounded-full bg-bz-gold text-bz-on-gold text-[13px] font-medium hover:opacity-90">X-Ray it</button>
       </div>
     </form>
   );
@@ -214,29 +220,33 @@ export default function AppShell() {
   const menu = { user, plan, unread, onLogout: async () => { await logout(); navigate("/login", { replace: true }); } };
 
   return (
-    <div className="min-h-screen flex bg-bz-bg font-bz text-bz-ink antialiased">
+    <div className="min-h-screen flex bg-bz-shell font-bz text-bz-ink antialiased">
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[60] focus:px-4 focus:py-2 focus:rounded-full focus:bg-bz-btn focus:text-bz-on-btn">Skip to content</a>
-      <aside className="hidden lg:flex flex-col w-[248px] shrink-0 px-3 py-5 sticky top-0 h-screen border-r border-bz-line bg-bz-panel">
+      <aside className="hidden lg:flex flex-col w-[240px] shrink-0 px-3 py-5 sticky top-0 h-screen bg-bz-shell">
         <MenuBody {...menu} density="compact" />
       </aside>
       <Rail {...menu} onMore={() => setDrawer(true)} />
 
-      <div className="flex-1 min-w-0 flex flex-col">
-        <header className="sticky top-0 z-30 cz-bar border-b border-bz-line">
-          <div className="flex items-center justify-between gap-3 px-4 md:px-8 lg:px-10 xl:px-14 h-16 max-w-[calc(1040px+7rem)] mx-auto">
+      <div className="flex-1 min-w-0 flex flex-col bg-bz-bg">
+        <header className="sticky top-0 z-30 bg-bz-shell cz-corner cz-corner-r">
+          <div className="flex items-center justify-between gap-3 px-4 md:px-6 lg:px-8 h-16 max-w-[calc(1240px+4rem)] mx-auto">
             <div className="flex items-center gap-2 md:hidden min-w-0">
               <button type="button" aria-label="Open menu" data-testid="menu-open" onClick={() => setDrawer(true)} className={iconBtn}>
                 <Menu className="w-5 h-5" strokeWidth={1.75} aria-hidden />
               </button>
-              <Link to="/app" aria-label={`${brand.name} home`}><Logo word="hidden min-[380px]:inline" /></Link>
+              <Link to="/app" aria-label={`${brand.name} home`}><Logo onHero word="hidden min-[380px]:inline" /></Link>
             </div>
             <div className="hidden md:flex flex-1 min-w-0"><QuickCheck /></div>
             <div className="flex items-center gap-2 shrink-0">
               <Link to="/app/inbox" aria-label={`Inbox${unread ? `, ${unread} unread` : ""}`} className={`${iconBtn} relative`} data-testid="topbar-inbox">
                 <Bell className="w-[18px] h-[18px]" strokeWidth={1.75} aria-hidden />
-                {unread > 0 && <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-bz-gold text-[#1b1f4a] text-[11px] font-bold grid place-items-center">{unread > 9 ? "9+" : unread}</span>}
+                {unread > 0 && <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-bz-gold text-bz-on-gold text-[12px] font-semibold grid place-items-center">{unread > 9 ? "9+" : unread}</span>}
               </Link>
-              <ThemeToggle />
+              <ThemeToggle className="bg-white/[0.07] text-bz-hero-ink hover:bg-white/[0.14]" />
+              <Link to="/app/account" data-testid="topbar-account" className="flex items-center gap-2.5 h-10 rounded-full lg:pl-1 lg:pr-4 lg:bg-white/[0.07] hover:bg-white/[0.14]" aria-label="Account">
+                <span className="w-10 h-10 lg:w-8 lg:h-8 shrink-0 rounded-full grid place-items-center text-[14px] font-medium bg-bz-gold text-bz-on-gold">{initialOf(user)}</span>
+                <span className="hidden lg:block text-[14px] font-medium text-bz-hero-ink max-w-[140px] truncate">{user?.name || user?.phone}</span>
+              </Link>
             </div>
           </div>
         </header>
@@ -244,7 +254,7 @@ export default function AppShell() {
         {drawer && (
           <div className="lg:hidden fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label="Menu">
             <button type="button" aria-label="Close menu" className="absolute inset-0 bg-bz-scrim" onClick={() => setDrawer(false)} />
-            <div className="absolute left-0 top-0 bottom-0 w-[320px] max-w-[88vw] bg-bz-panel border-r border-bz-line px-4 pt-5 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-xl flex flex-col">
+            <div className="absolute left-0 top-0 bottom-0 w-[320px] max-w-[88vw] bg-bz-shell px-4 pt-5 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-xl flex flex-col">
               <button type="button" aria-label="Close menu" onClick={() => setDrawer(false)} className={`${iconBtn} absolute right-3 top-4`}>
                 <X className="w-5 h-5" strokeWidth={1.75} aria-hidden />
               </button>
@@ -253,25 +263,25 @@ export default function AppShell() {
           </div>
         )}
 
-        <main id="main" className="flex-1 px-4 md:px-8 lg:px-10 xl:px-14 pt-5 md:pt-8 pb-28 md:pb-16">
-          <div className="max-w-[1040px] mx-auto">
+        <main id="main" className="flex-1 px-4 md:px-6 lg:px-8 pt-6 md:pt-8 pb-28 md:pb-16">
+          <div className="max-w-[1240px] mx-auto">
             <Outlet />
           </div>
         </main>
 
-        <nav aria-label="Quick" className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-bz-panel border-t border-bz-line pb-[env(safe-area-inset-bottom)]">
+        <nav aria-label="Quick" className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-bz-shell pb-[env(safe-area-inset-bottom)]">
           <ul className="max-w-[600px] mx-auto grid grid-cols-5">
             {BAR.map(({ to, key, label, icon: Icon, end }) => (
               <li key={to}>
                 <NavLink to={to} end={end} data-testid={`bar-${key}`}
-                  className={({ isActive }) => `flex flex-col items-center gap-1 pt-2.5 pb-3 text-[11.5px] font-medium ${isActive ? "text-bz-ink" : "text-bz-muted hover:text-bz-ink"}`}>
+                  className={({ isActive }) => `flex flex-col items-center gap-1 pt-2.5 pb-3 text-[12px] font-medium ${isActive ? "text-bz-hero-ink" : "text-bz-hero-muted hover:text-bz-hero-ink"}`}>
                   {({ isActive }) => (<><Icon className={`w-5 h-5 ${isActive ? "text-bz-gold" : ""}`} strokeWidth={1.75} aria-hidden />{{ xray: "X-Ray", plan: "My Plan", verdicts: "Verdicts" }[key] || label}</>)}
                 </NavLink>
               </li>
             ))}
             <li>
               <button type="button" onClick={() => setDrawer(true)} data-testid="bar-menu"
-                className="w-full flex flex-col items-center gap-1 pt-2.5 pb-3 text-[11.5px] font-medium text-bz-muted hover:text-bz-ink relative">
+                className="w-full flex flex-col items-center gap-1 pt-2.5 pb-3 text-[12px] font-medium text-bz-hero-muted hover:text-bz-hero-ink relative">
                 <Menu className="w-5 h-5" strokeWidth={1.75} aria-hidden />Menu
                 {unread > 0 && <span className="absolute top-1.5 right-[calc(50%-18px)] w-2 h-2 rounded-full bg-bz-gold" aria-hidden />}
               </button>

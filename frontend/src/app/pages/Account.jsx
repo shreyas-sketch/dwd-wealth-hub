@@ -71,10 +71,10 @@ function PlanDetails() {
     <Card>
       <Label>Your plan</Label>
       <div className="flex items-center gap-2 flex-wrap">
-        <span className="font-bzserif text-[24px] font-semibold">{p.label || PLAN_LABEL[p.plan] || "Free"}</span>
+        <span className="font-bzdisplay text-[24px] font-medium">{p.label || PLAN_LABEL[p.plan] || "Free"}</span>
         <PlanChip plan={p} />
       </div>
-      <p className="text-[14.5px] text-bz-muted mt-1">
+      <p className="text-[14px] text-bz-muted mt-1">
         {SOURCE[p.source] || ""}
         {trialLeft != null ? ` · ends in ${trialLeft} day${trialLeft === 1 ? "" : "s"} (${hdate(p.trial_ends_at)})` : ""}
         {p.paid_until ? (p.cancelling ? ` · cancelled, ends ${hdate(p.paid_until)}` : ` · renews ${hdate(p.paid_until)}`) : ""}
@@ -114,7 +114,7 @@ export default function Account() {
   const nav = useNavigate();
   return (
     <div className="space-y-4">
-      <PageHeader eyebrow={["Your", "_Account"]} title="Your" accent="account." />
+      <PageHeader title="Account" />
       <div className="grid gap-4 md:grid-cols-2 items-start">
         <PlanDetails />
         <Profile />
@@ -126,7 +126,7 @@ export default function Account() {
           <ThemeToggle />
         </div>
       </Card>
-      {user?.role === "admin" && <Link to="/admin" className="block text-[15px] font-semibold text-bz-accent">Open the admin panel</Link>}
+      {user?.role === "admin" && <Link to="/admin" className="block text-[15px] font-medium text-bz-ink underline decoration-bz-gold decoration-2 underline-offset-4 hover:decoration-bz-ink">Open the admin panel</Link>}
       <div className="flex flex-wrap gap-x-5 gap-y-2 text-[14px]">
         <Link to="/terms" className="text-bz-muted hover:text-bz-ink">Terms</Link>
         <Link to="/privacy" className="text-bz-muted hover:text-bz-ink">Privacy</Link>

@@ -14,7 +14,7 @@ function Bars({ rows, labelKey, valueKey = "count", label }) {
     <ul className="space-y-2" aria-label={label}>
       {list.map((r) => (
         <li key={r[labelKey]}>
-          <div className="flex justify-between text-[13.5px]"><span className="truncate pr-2">{r.__label || r[labelKey] || "—"}</span><span className="tabular font-semibold">{Number(r[valueKey] || 0).toLocaleString("en-IN")}</span></div>
+          <div className="flex justify-between text-[13px]"><span className="truncate pr-2">{r.__label || r[labelKey] || "—"}</span><span className="tabular font-medium">{Number(r[valueKey] || 0).toLocaleString("en-IN")}</span></div>
           <div className="h-2 rounded-full bg-bz-inset mt-1 overflow-hidden"><div className="h-full bg-bz-gold rounded-full" style={{ width: `${((Number(r[valueKey]) || 0) / max) * 100}%` }} /></div>
         </li>
       ))}

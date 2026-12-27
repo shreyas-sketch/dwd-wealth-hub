@@ -28,12 +28,12 @@ export default function Inbox() {
   const unread = q.data?.unread || 0;
   return (
     <div className="space-y-4">
-      <PageHeader eyebrow={["Your", "_Inbox"]} title="Alerts," accent="in one place." sub="Verdict changes, autopilot buys, market drops, basket changes and more."
+      <PageHeader title="Inbox" sub="Verdict changes, autopilot buys, market drops, basket changes and more."
         right={unread > 0 ? <Button variant="small" onClick={readAll} loading={busy} data-testid="inbox-read-all">Mark all read</Button> : null} />
       {err && <p className="text-sm text-bz-miss" role="alert">{err}</p>}
       <Loadable q={q} what="your inbox" lines={5}>
         {(d) => (d.items || []).length ? (
-          <ul className="rounded-bzcard border border-bz-line bg-bz-card divide-y divide-bz-line overflow-hidden" data-testid="inbox-list">
+          <ul className="rounded-bzcard bg-bz-card divide-y divide-bz-line overflow-hidden" data-testid="inbox-list">
             {d.items.map((i) => {
               const Icon = ICON[i.kind] || Bell;
               const body = (
@@ -41,7 +41,7 @@ export default function Inbox() {
                   <span className="w-9 h-9 rounded-full bg-bz-inset grid place-items-center shrink-0"><Icon className="w-[18px] h-[18px] text-bz-gold" strokeWidth={1.75} aria-hidden /></span>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-start justify-between gap-2">
-                      <p className={`text-[15px] ${i.read ? "font-medium" : "font-semibold"}`}>{i.title}</p>
+                      <p className={`text-[15px] ${i.read ? "font-medium" : "font-medium"}`}>{i.title}</p>
                       {!i.read && <span className="w-2 h-2 rounded-full bg-bz-gold mt-2 shrink-0" aria-label="Unread" />}
                     </div>
                     {i.body && <p className="text-[14px] text-bz-muted mt-0.5">{i.body}</p>}

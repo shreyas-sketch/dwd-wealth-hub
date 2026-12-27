@@ -43,7 +43,7 @@ export default function AdminEtfFlows() {
           <Card className="px-0 sm:px-5 py-2">
             <Table rows={asList(d).slice().sort((a, b) => String(b.date).localeCompare(String(a.date)))} empty="No ETF flows yet." cols={[
               { key: "date", label: "Date", render: (r) => hdate(r.date) },
-              { key: "net_usd_m", label: "Net $m", right: true, render: (r) => <span className={Number(r.net_usd_m) >= 0 ? "text-bz-accent font-semibold" : "text-bz-miss font-semibold"}>{Number(r.net_usd_m) >= 0 ? "+" : ""}{Number(r.net_usd_m).toLocaleString("en-US")}</span> },
+              { key: "net_usd_m", label: "Net $m", right: true, render: (r) => <span className={Number(r.net_usd_m) >= 0 ? "text-bz-accent font-medium" : "text-bz-miss font-medium"}>{Number(r.net_usd_m) >= 0 ? "+" : ""}{Number(r.net_usd_m).toLocaleString("en-US")}</span> },
               { key: "note", label: "Note", wrap: true },
             ]} />
           </Card>

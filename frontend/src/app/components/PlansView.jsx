@@ -24,17 +24,17 @@ export function PlanCard({ p, current, highlight, onBuy, busy, compact = false }
     <Card className={`flex flex-col ${highlight ? "border-bz-gold border-2" : ""}`} data-testid={`plan-${p.id}`}>
       <div className="flex items-start justify-between gap-2">
         <div>
-          <h3 className="font-bzdisplay text-[22px] font-bold leading-tight">{p.name || PLAN_LABEL[p.id]}</h3>
+          <h3 className="font-bzdisplay text-[18px] font-medium leading-tight">{p.name || PLAN_LABEL[p.id]}</h3>
           <div className="mt-1.5">
-            <span className="font-bzdisplay text-[31px] font-bold tabular">{inr(p.price_inr || 0, 0)}</span>
+            <span className="font-bzdisplay text-[28px] font-medium tabular">{inr(p.price_inr || 0, 0)}</span>
             <span className="text-bz-muted text-[14px]">{p.price_inr ? " + GST" : ""} / {p.period || "month"}</span>
-            {p.total_inr ? <div className="text-[12.5px] text-bz-muted tabular">{inr(p.total_inr, 0)} a month incl. {p.gst_pct || 18}% GST</div> : null}
+            {p.total_inr ? <div className="text-[12px] text-bz-muted tabular">{inr(p.total_inr, 0)} a month incl. {p.gst_pct || 18}% GST</div> : null}
           </div>
         </div>
         {isCur ? <Chip tone="bull">Your plan</Chip> : p.id === "pro" ? <Chip tone="gold">Everything</Chip> : null}
       </div>
       {!compact && (
-        <ul className="mt-3 space-y-2 text-[14.5px] flex-1">
+        <ul className="mt-3 space-y-2 text-[14px] flex-1">
           {(p.features || []).map((f) => <li key={f} className="flex gap-2"><Check className="w-4 h-4 text-bz-accent shrink-0 mt-1" aria-hidden />{f}</li>)}
         </ul>
       )}
@@ -80,7 +80,7 @@ export default function PlansView({ inShell = false }) {
       {done && (
         <Card className="border-bz-accent" role="status">
           <OkLine>Payment received. You're now on the {done.label || PLAN_LABEL[done.plan] || "new plan"}{done.paid_until ? ` until ${hdate(done.paid_until)}` : ""}.</OkLine>
-          <Link to="/app" className="text-sm font-semibold text-bz-accent">Back to the app</Link>
+          <Link to="/app" className="text-sm font-medium text-bz-ink underline decoration-bz-gold decoration-2 underline-offset-4 hover:decoration-bz-ink">Back to the app</Link>
         </Card>
       )}
       {plans.length === 0 ? (

@@ -30,7 +30,7 @@ function GameForm({ value: v, onChange }) {
         <Field label="Chain"><Input value={v.chain} onChange={set("chain")} placeholder="Ronin, Solana…" /></Field>
       </div>
       <div>
-        <span className="text-[14px] font-semibold text-bz-muted">Where it runs</span>
+        <span className="text-[14px] font-medium text-bz-muted">Where it runs</span>
         <div className="flex flex-wrap gap-x-5 gap-y-2 mt-1.5">
           {PLATFORMS.map(([k, label]) => (
             <label key={k} className="inline-flex items-center gap-2 text-[15px] min-h-[40px]">
@@ -161,7 +161,7 @@ function Starter() {
     <Card inset data-testid="nftgames-starter">
       {(emptyGames || emptyCols) && (
         <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-          <p className="text-[14.5px] flex-1">
+          <p className="text-[14px] flex-1">
             {emptyGames && emptyCols ? "Both lists are empty, so members see a blank page." : emptyGames ? "The games list is empty." : "The collections list is empty."}{" "}
             Load the starter list (8 games, 10 collections), then check and edit each entry. A list that already has entries is not touched.
           </p>
@@ -182,7 +182,7 @@ export default function AdminNftGames() {
       <Segmented label="List" testid="admin-nftgames-tab" value={tab} onChange={setTab} className="max-w-[420px]"
         options={[{ value: "games", label: "Games" }, { value: "nfts", label: "NFT collections" }]} />
       {tab === "nfts" && cols.data?.magic_eden && cols.data.magic_eden !== "live" && (
-        <p className="text-[13.5px] text-bz-muted" data-testid="admin-magiceden-mode">
+        <p className="text-[13px] text-bz-muted" data-testid="admin-magiceden-mode">
           {cols.data.magic_eden === "off"
             ? "Magic Eden is switched off, so members see the floors typed in here. Switch it on in Features (Magic Eden live data)."
             : "Sample mode: the live floors members see are sample numbers, not Magic Eden's."}

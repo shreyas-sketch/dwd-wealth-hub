@@ -39,7 +39,7 @@ export default function AdminKnowledge() {
         <form onSubmit={upload} className="space-y-3">
           <Field label="File" hint=".txt, .vtt (Zoom transcript) or .md. Timecodes are removed automatically.">
             <input type="file" accept=".txt,.vtt,.md,text/plain,text/markdown,text/vtt" onChange={(e) => setFile(e.target.files?.[0] || null)} data-testid="kb-file"
-              className="block w-full text-[14px] file:mr-3 file:min-h-[44px] file:px-4 file:rounded-bzbtn file:border file:border-bz-line file:bg-bz-inset file:text-bz-ink file:font-semibold" />
+              className="block w-full text-[14px] file:mr-3 file:min-h-[44px] file:px-4 file:rounded-bzbtn file:border file:border-bz-line file:bg-bz-inset file:text-bz-ink file:font-medium" />
           </Field>
           <Field label="Title"><Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Bootcamp Day 2 – Bitcoin cycles" data-testid="kb-title" /></Field>
           {err && <p className="text-sm text-bz-miss" role="alert">{err}</p>}
