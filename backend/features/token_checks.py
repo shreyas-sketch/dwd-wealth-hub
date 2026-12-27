@@ -14,6 +14,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
+from datetime import datetime
 from typing import Optional
 
 from core.http import CircuitBreaker, shared_client
@@ -26,8 +27,11 @@ BURN_WALLETS = {"0x000000000000000000000000000000000000dead", "0x000000000000000
                 "0xdead000000000000000042069420694206942069", "1nc1nerator11111111111111111111111111111111"}
 # Pool data chain name → chain id used by the scans ("solana" stays as it is).
 POOL_CHAINS = {"ethereum": "1", "bsc": "56", "base": "8453", "polygon": "137", "arbitrum": "42161", "solana": "solana"}
+BACKUP_CHAINS = {"1": "eth", "56": "bsc", "8453": "base", "137": "polygon_pos", "42161": "arbitrum", "solana": "solana"}
 SELL_TEST_CHAINS = {"1", "56", "8453"}
-BREAKERS = {n: CircuitBreaker(threshold=5, cool_s=60, name=n) for n in ("dexscreener", "honeypotis", "rugcheck")}
+POOL_RETRY_S = 1.0
+BREAKERS = {n: CircuitBreaker(threshold=5, cool_s=60, name=n)
+            for n in ("dexscreener", "geckoterminal", "honeypotis", "rugcheck")}
 
 SELL_FAILED = "A test sell failed"
 BLOCKED = "Contract can block selling (honeypot)"
@@ -45,7 +49,8 @@ def _num(v) -> Optional[float]:
 
 
 async def _get(source: str, url: str, params: Optional[dict] = None) -> Optional[dict]:
-    """JSON object from one source, or None on any problem. A source that keeps failing is skipped for a minute."""
+    """JSON object from one source, {} when it answered but doesn't know the token, None when it didn't answer.
+    A source that keeps failing is skipped for a minute."""
     br = BREAKERS[source]
     if br.open:
         return None
@@ -53,7 +58,7 @@ async def _get(source: str, url: str, params: Optional[dict] = None) -> Optional
         r = await shared_client().get(url, params=params, timeout=TIMEOUT_S)
         if r.status_code in (400, 404):              # it answered: it doesn't know this token
             br.success()
-            return None
+            return {}
         r.raise_for_status()
         d = r.json()
         br.success()
@@ -95,6 +100,7 @@ def read_pools(d: Optional[dict], contract: str, chain_id: Optional[str] = None,
 
 
 async def pools(contract: str, chain_id: Optional[str]) -> dict:
+    """The token's trading pools, {} when it has none we can see, {"pool_failed": True} when the source didn't answer."""
     mode = vendor_mode("dexscreener")
     if mode == "off":
         return {}
@@ -103,8 +109,39 @@ async def pools(contract: str, chain_id: Optional[str]) -> dict:
         buys = r.randint(80, 900)
         return {"chain_id": chain_id, "liquidity_usd": r.randint(60_000, 900_000), "buys_24h": buys,
                 "sells_24h": int(buys * r.uniform(0.6, 1.1)), "pool_age_days": r.randint(100, 900)}
-    return read_pools(await _get("dexscreener", f"https://api.dexscreener.com/latest/dex/tokens/{contract}"),
-                      contract, chain_id)
+    d = await _get("dexscreener", f"https://api.dexscreener.com/latest/dex/tokens/{contract}")
+    return {"pool_failed": True} if d is None else read_pools(d, contract, chain_id)
+
+
+def read_backup_pools(d: dict, contract: str, chain_id: str, now: Optional[float] = None) -> dict:
+    """The backup source's pools, turned into the main source's shape so both are read by the same rules."""
+    chain = next(k for k, v in POOL_CHAINS.items() if v == chain_id)
+    pairs = []
+    for p in d.get("data") or []:
+        a = p.get("attributes") or {}
+        base = (((p.get("relationships") or {}).get("base_token") or {}).get("data") or {}).get("id") or ""
+        try:
+            born = datetime.fromisoformat(str(a.get("pool_created_at")).replace("Z", "+00:00")).timestamp() * 1000
+        except ValueError:
+            born = None
+        pairs.append({"chainId": chain, "baseToken": {"address": base.rpartition("_")[2]}, "pairCreatedAt": born,
+                      "liquidity": {"usd": a.get("reserve_in_usd")}, "txns": a.get("transactions")})
+    return read_pools({"pairs": pairs}, contract, chain_id, now)
+
+
+async def finish_pools(first: dict, contract: str, chain_id: Optional[str]) -> dict:
+    """`first`, or a second try when it failed. The free sources limit calls per internet address, and our host shares
+    its address with other apps, so the main one can refuse us at any time (28 Dec): ask the backup, then the main one
+    once more. The contract scan lists pools too, but its sizes are far too low for small tokens (often half, or zero)."""
+    if not first.get("pool_failed"):
+        return first
+    net = BACKUP_CHAINS.get(chain_id or "")
+    if net and vendor_mode("geckoterminal") == "live":
+        d = await _get("geckoterminal", f"https://api.geckoterminal.com/api/v2/networks/{net}/tokens/{contract}/pools")
+        if d is not None:
+            return read_backup_pools(d, contract, chain_id)
+    await asyncio.sleep(POOL_RETRY_S)
+    return await pools(contract, chain_id)
 
 
 # ------------------------------------------------------------------ simulated buy and sell ----
@@ -248,6 +285,7 @@ def apply(red: list[dict], green: list[str], f: dict, *, ranked: bool, has_age: 
     if f.pop("bad_creator", False) and not venues:
         red.append(_flag("Its creator's earlier tokens collapsed", "The same wallet made tokens that went to zero before.", "high"))
     if ranked or venues:
+        f.pop("pool_failed", None)                    # not needed to judge such a coin
         f.pop("pool_locked_pct", None)                # doesn't mean anything for a coin with many pools and exchanges
         return
     liq, buys, sells = f.get("liquidity_usd"), f.get("buys_24h") or 0, f.get("sells_24h") or 0
@@ -274,6 +312,9 @@ async def gather(contract: str, chain_id: Optional[str], scan) -> tuple[list[dic
     """Run the contract scan and the deeper checks side by side. `scan(chain_id)` is xray's contract scan.
     With no known chain, the pool lookup goes first and tells the others where the token lives."""
     pool_task = asyncio.ensure_future(pools(contract, chain_id))
+
+    async def pool_data():
+        return await finish_pools(await pool_task, contract, chain_id)
     try:
         if chain_id is None:
             chain_id = (await pool_task).get("chain_id")
@@ -286,7 +327,7 @@ async def gather(contract: str, chain_id: Optional[str], scan) -> tuple[list[dic
             found = await scan(None)
             chain_id = (found[2] or {}).get("chain_id")
         (red, green, facts), pool, sell, sol = await asyncio.gather(
-            asyncio.sleep(0, found) if found else scan(chain_id), pool_task, sell_test(contract, chain_id, fake_blocked),
+            asyncio.sleep(0, found) if found else scan(chain_id), pool_data(), sell_test(contract, chain_id, fake_blocked),
             solana_report(contract) if chain_id == "solana" else asyncio.sleep(0, {}))
     finally:
         if not pool_task.done():

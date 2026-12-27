@@ -624,6 +624,8 @@ async def coin_flags(q: str) -> tuple[list[dict], list[str], Optional[dict]]:
             sec = {**(sec or {}), **{k: v for k, v in more.items() if v is not None}}
             sec.setdefault("traded_on", list(listed_on))       # the scan failed, but we know the exchanges
             token_checks.apply(r2, g2, sec, ranked=bool(rank), has_age=c.get("age_days") is not None)
+        if (sec or {}).get("pool_failed"):
+            c["pool_failed"] = True                            # shown in the scan card; the answer isn't kept
         if failed:
             c["scan_failed"] = True
             r2.append(_flag(SCAN_FAILED, "We couldn't check who controls this token or whether selling can be blocked. "
@@ -924,7 +926,8 @@ async def run_xray(query: str) -> dict:
         ai = _fake_headline(kind, label, red, coin)
     out = {"kind": kind, "query": q[:300], "label": label, "score": score, "headline": ai.get("headline"),
            "red_flags": red, "green_flags": green, "coin": None, "what_it_does": None, "verdict": None,
-           "disclaimer": DISCLAIMER, "partial": bool(coin and (coin.get("lookup_failed") or coin.get("scan_failed")))}
+           "disclaimer": DISCLAIMER, "partial": bool(coin and (coin.get("lookup_failed") or coin.get("scan_failed")
+                                             or coin.get("pool_failed")))}
     if coin:
         out["coin"] = {"symbol": coin.get("symbol"), "name": coin.get("name"), "rank": coin.get("rank"),
                        "price_usd": smart_round(coin.get("price_usd")), "market_cap_usd": coin.get("market_cap_usd"),

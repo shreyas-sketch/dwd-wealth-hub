@@ -27,13 +27,14 @@ REQUIRED_KEYS: dict[str, tuple[str, ...]] = {
     "honeypotis": (),         # Coin X-Ray: simulated buy and sell (Ethereum, BNB Chain, Base)
     "rugcheck": (),           # Coin X-Ray: Solana pool lock and creator history
     "dexscreener": (),        # Coin X-Ray: trading pool size, buys and sells, age
+    "geckoterminal": (),      # Coin X-Ray: backup for the trading pool
     "news": (),
     "p2p": (),
     "magiceden": (),          # NFT floors and trending collections (NFT & Game Finder)
     "unlocks": ("TOKEN_UNLOCKS_API_KEY",),
 }
 
-KEYLESS = {"market", "goplus", "honeypotis", "rugcheck", "dexscreener", "news", "p2p", "magiceden"}
+KEYLESS = {"market", "goplus", "honeypotis", "rugcheck", "dexscreener", "geckoterminal", "news", "p2p", "magiceden"}
 
 
 class VendorModeError(RuntimeError):
