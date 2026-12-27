@@ -23,8 +23,8 @@ export default function PlanCard({ p, actions = null }) {
         <div className="flex items-start justify-between gap-3 flex-wrap">
           <div className="min-w-0">
             <Label className="mb-1">Goal</Label>
-            <h2 className="font-bzserif text-[26px] font-semibold leading-tight">{p.goal_name || "My goal"}</h2>
-            <p className="text-[14.5px] text-bz-muted mt-1">
+            <h2 className="font-bzdisplay text-[24px] font-medium leading-tight">{p.goal_name || "My goal"}</h2>
+            <p className="text-[14px] text-bz-muted mt-1">
               {inr(p.target_inr)} in {p.years} year{p.years === 1 ? "" : "s"} · {p.lump_sum_inr ? `${inr(p.lump_sum_inr)} now + ` : ""}{inr(p.monthly_inr)} a month
             </p>
           </div>
@@ -41,7 +41,7 @@ export default function PlanCard({ p, actions = null }) {
                 <li key={x.key} className="py-2.5" data-testid={`plan-part-${x.key}`}>
                   <div className="flex items-baseline justify-between gap-3">
                     <span className="text-[15px]"><b className="tabular">{x.pct}%</b> · <b>{x.label}</b></span>
-                    <span className="text-[15px] font-semibold tabular whitespace-nowrap">{inr(x.monthly_inr)}<span className="text-bz-muted font-normal text-[13px]"> /month</span></span>
+                    <span className="text-[15px] font-medium tabular whitespace-nowrap">{inr(x.monthly_inr)}<span className="text-bz-muted font-normal text-[13px]"> /month</span></span>
                   </div>
                   <p className="text-[13px] text-bz-muted mt-0.5">{x.engine} · {x.note}{x.lump_inr ? ` One-time: ${inr(x.lump_inr)}.` : ""}</p>
                   {(x.coins || []).length > 0 && (
@@ -63,7 +63,7 @@ export default function PlanCard({ p, actions = null }) {
           <div className="mt-5 pt-4 border-t border-bz-line">
             <div className="flex items-baseline justify-between text-[14px]">
               <span>Progress: <b className="tabular">{inr(gp.value_inr)}</b> <span className="text-bz-muted">(real portfolio)</span></span>
-              <span className="font-semibold tabular">{gpPct.toFixed(0)}%</span>
+              <span className="font-medium tabular">{gpPct.toFixed(0)}%</span>
             </div>
             <Meter value={gpPct} className="mt-2" label="Goal progress" />
           </div>
@@ -87,12 +87,12 @@ export default function PlanCard({ p, actions = null }) {
               return (
                 <div key={s.key} className={`rounded-bzcard border-2 ${m.cls} bg-bz-card p-4`} data-testid={`scenario-${s.key}`}>
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold">{s.label || m.title}</span>
+                    <span className="font-medium">{s.label || m.title}</span>
                     <Chip>Assumption</Chip>
                   </div>
-                  <div className={`text-[24px] font-semibold tabular mt-2 ${m.tone}`}>{inr(s.end_value_inr)}</div>
+                  <div className={`text-[24px] font-medium tabular mt-2 ${m.tone}`}>{inr(s.end_value_inr)}</div>
                   <div className="text-[13px] text-bz-muted">{Number(s.annual_pct) < 0 ? `if it falls ${pct(Math.abs(s.annual_pct), 1, false)} a year` : `if it grows ${pct(s.annual_pct, 1, false)} a year`}</div>
-                  <div className={`mt-2 flex items-center gap-1.5 text-[13.5px] font-semibold ${s.reaches_goal ? "text-bz-accent" : "text-bz-miss"}`}>
+                  <div className={`mt-2 flex items-center gap-1.5 text-[13px] font-medium ${s.reaches_goal ? "text-bz-accent" : "text-bz-miss"}`}>
                     {s.reaches_goal ? <CheckCircle2 className="w-4 h-4" aria-hidden /> : <XCircle className="w-4 h-4" aria-hidden />}
                     {s.reaches_goal ? "Reaches the goal" : "Falls short of the goal"}
                   </div>
@@ -110,7 +110,7 @@ export default function PlanCard({ p, actions = null }) {
           <div className="overflow-x-auto -mx-5 px-5">
             <table className="w-full text-[13px] sm:text-[14px] tabular sm:min-w-[440px]">
               <thead>
-                <tr className="text-left text-bz-muted font-bzmono text-[10.5px] uppercase tracking-[0.12em]">
+                <tr className="text-left text-bz-muted text-[12px]">
                   <th className="py-2 pr-2 font-medium">Year</th><th className="py-2 px-2 font-medium text-right">Put in</th>
                   <th className="py-2 px-2 font-medium text-right">Bad</th><th className="py-2 px-2 font-medium text-right">Average</th><th className="py-2 pl-2 font-medium text-right">Good</th>
                 </tr>

@@ -19,7 +19,7 @@ function Fact({ k, v }) {
   return (
     <div className="flex justify-between gap-3 py-2 border-b border-bz-line last:border-0 text-[14px]">
       <span className="text-bz-muted">{k}</span>
-      <span className="font-semibold text-right break-all">{v}</span>
+      <span className="font-medium text-right break-all">{v}</span>
     </div>
   );
 }
@@ -38,15 +38,15 @@ function FourChecks({ checks, verdict, user }) {
       <ol className="space-y-3.5">
         {rows.map(([q, a], i) => (
           <li key={q} className="flex gap-3">
-            <span className="w-6 h-6 rounded-full bg-bz-gold-tint text-bz-gold text-[13px] font-bold grid place-items-center shrink-0 tabular">{i + 1}</span>
+            <span className="w-6 h-6 rounded-full bg-bz-gold-tint text-bz-gold text-[13px] font-semibold grid place-items-center shrink-0 tabular">{i + 1}</span>
             <div className="min-w-0">
-              <p className="font-semibold text-[15px]">{q}</p>
-              <p className="text-[14.5px] text-bz-muted mt-0.5 leading-relaxed">{a || "Not enough data for this one."}</p>
+              <p className="font-medium text-[15px]">{q}</p>
+              <p className="text-[14px] text-bz-muted mt-0.5 leading-relaxed">{a || "Not enough data for this one."}</p>
               {i === 3 && verdict && (
                 <div className="mt-2 flex items-center gap-2 flex-wrap">
-                  <span className="text-[13px] font-semibold">Today's AI verdict:</span>
+                  <span className="text-[13px] font-medium">Today's AI verdict:</span>
                   <VerdictChip v={verdict.verdict} conf={verdict.confidence} />
-                  {user && verdict.symbol && <Link to={`/app/coin/${verdict.symbol}`} className="text-sm font-semibold text-bz-accent">Open coin page</Link>}
+                  {user && verdict.symbol && <Link to={`/app/coin/${verdict.symbol}`} className="text-sm font-medium text-bz-ink underline decoration-bz-gold decoration-2 underline-offset-4 hover:decoration-bz-ink">Open coin page</Link>}
                 </div>
               )}
               {i === 3 && verdict?.summary && <p className="text-[14px] text-bz-muted mt-1">{verdict.summary}</p>}
@@ -89,14 +89,14 @@ export function XrayResult({ r }) {
           <Chip tone={x.tone} className="text-[12px] px-2.5 py-1">{x.label}</Chip>
           {r.kind && <Chip>{KIND[r.kind] || r.kind}</Chip>}
         </div>
-        <p className="font-bzserif text-[24px] sm:text-[28px] font-semibold leading-snug mt-3" data-testid="xray-headline">{r.headline || "Here is what we found."}</p>
+        <p className="font-bzdisplay text-[24px] sm:text-[28px] font-medium leading-snug mt-3" data-testid="xray-headline">{r.headline || "Here is what we found."}</p>
         <div className="mt-4">
           <div className="flex justify-between text-[13px] mb-1.5">
-            <span className="font-semibold">Risk score</span>
-            <span className="tabular font-semibold">{score} / 100</span>
+            <span className="font-medium">Risk score</span>
+            <span className="tabular font-medium">{score} / 100</span>
           </div>
           <Meter value={score} tone={x.bar} label="Risk score" />
-          <div className="flex justify-between text-[11px] text-bz-muted mt-1"><span>Lower risk</span><span>Higher risk</span></div>
+          <div className="flex justify-between text-[12px] text-bz-muted mt-1"><span>Lower risk</span><span>Higher risk</span></div>
         </div>
         {r.query && <p className="text-[12px] text-bz-muted mt-3 break-all">You checked: {r.query}</p>}
       </Card>
@@ -109,7 +109,7 @@ export function XrayResult({ r }) {
               <li key={i} className="flex gap-2.5">
                 <XCircle className="w-5 h-5 text-bz-miss shrink-0 mt-0.5" aria-hidden />
                 <div className="min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap"><span className="font-semibold text-[15px]">{f.title}</span>{f.severity && <Chip tone={SEV[f.severity] || "muted"}>{f.severity}</Chip>}</div>
+                  <div className="flex items-center gap-2 flex-wrap"><span className="font-medium text-[15px]">{f.title}</span>{f.severity && <Chip tone={SEV[f.severity] || "muted"}>{f.severity}</Chip>}</div>
                   {f.detail && <p className="text-[14px] text-bz-muted mt-0.5">{f.detail}</p>}
                 </div>
               </li>
@@ -157,7 +157,7 @@ export function XrayResult({ r }) {
                   <Label className="mb-1.5">Today's verdict</Label>
                   <div className="flex items-center gap-2 flex-wrap">
                     <VerdictChip v={r.verdict.verdict} conf={r.verdict.confidence} />
-                    {user && r.verdict.symbol && <Link to={`/app/coin/${r.verdict.symbol}`} className="text-sm font-semibold text-bz-accent">Open coin page</Link>}
+                    {user && r.verdict.symbol && <Link to={`/app/coin/${r.verdict.symbol}`} className="text-sm font-medium text-bz-ink underline decoration-bz-gold decoration-2 underline-offset-4 hover:decoration-bz-ink">Open coin page</Link>}
                   </div>
                   {r.verdict.summary && <p className="text-[14px] text-bz-muted mt-1.5">{r.verdict.summary}</p>}
                 </div>
@@ -173,7 +173,8 @@ export function XrayResult({ r }) {
 }
 
 // initialQuery: text sent from the top bar's quick check; it is checked once on arrival.
-export default function XrayBox({ onDone, autoFocus = false, initialQuery = "" }) {
+// `panel`: the box gives itself a card and the result cards sit below it (X-Ray page). Without it, the caller's card holds both.
+export default function XrayBox({ panel = false, onDone, autoFocus = false, initialQuery = "" }) {
   const { user } = useAuth();
   const trialDays = useTrialDays();
   const qc = useQueryClient();
@@ -206,13 +207,13 @@ export default function XrayBox({ onDone, autoFocus = false, initialQuery = "" }
 
   return (
     <div className="space-y-3">
-      <form onSubmit={run}>
-        <label htmlFor="xray-input" className="block text-[15px] font-semibold mb-2">Paste a coin name, contract address, link or WhatsApp tip</label>
+      <form onSubmit={run} className={panel ? "rounded-bzcard bg-bz-card p-5" : ""}>
+        <label htmlFor="xray-input" className="block text-[15px] font-medium mb-2">Paste a coin name, contract address, link or WhatsApp tip</label>
         <textarea id="xray-input" data-testid="xray-input" value={query} onChange={(e) => setQuery(e.target.value)} rows={3} autoFocus={autoFocus}
           placeholder={"e.g. Pepe · 0x6982… · https://… · \"Double your USDT in 7 days, join our group\""}
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && query.length < 80) { e.preventDefault(); run(); } }}
-          className="w-full rounded-bzbtn border border-bz-line-strong bg-bz-card text-bz-ink px-3.5 py-3 text-[16px] placeholder:text-bz-muted outline-none focus:border-bz-accent resize-y min-h-[88px]" />
-        <Button type="submit" className="w-full mt-2.5" data-testid="xray-submit" loading={state.status === "loading"} disabled={!query.trim()}>
+          className="w-full rounded-bzbtn border border-bz-line-strong bg-bz-card text-bz-ink px-3.5 py-3 text-[16px] placeholder:text-bz-muted outline-none focus:border-bz-ink resize-y min-h-[88px]" />
+        <Button type="submit" className="w-full sm:w-auto mt-3" data-testid="xray-submit" loading={state.status === "loading"} disabled={!query.trim()}>
           <ScanSearch className="w-4 h-4" aria-hidden /> {state.status === "loading" ? "Checking" : "X-Ray it"}
         </Button>
       </form>
@@ -221,7 +222,7 @@ export default function XrayBox({ onDone, autoFocus = false, initialQuery = "" }
         <LockCard feature="xray" kind="limit" planNeeded={state.detail.plan_needed} used={state.detail.used} limit={state.detail.limit} period={state.detail.period} msg={state.detail.msg} />
       ) : (
         <Card className="border-bz-gold" data-testid="xray-anon-limit">
-          <p className="font-bzdisplay text-[22px] font-bold leading-tight">You've used today's free check.</p>
+          <p className="font-bzdisplay text-[18px] font-medium leading-tight">You've used today's free check.</p>
           <p className="text-[15px] text-bz-muted mt-1.5">{newAccountLine(trialDays)} It takes 30 seconds with your mobile number.</p>
           <LinkButton to="/login?next=/app/xray" className="w-full mt-4" data-testid="xray-signup">{signupLabel(trialDays)}</LinkButton>
         </Card>

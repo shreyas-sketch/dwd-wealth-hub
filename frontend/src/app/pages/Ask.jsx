@@ -27,8 +27,8 @@ function CoachCard() {
       {g && (
         <Card inset data-testid="coach-goal">
           <Label className="mb-1">Your goal</Label>
-          <p className="font-semibold">{g.name}</p>
-          <div className="flex justify-between text-[13px] mt-1.5"><span className="tabular">{inr(g.value_inr || 0)} of {inr(g.target_inr)}</span><span className="tabular font-semibold">{Math.round(Number(g.pct) || 0)}%</span></div>
+          <p className="font-medium">{g.name}</p>
+          <div className="flex justify-between text-[13px] mt-1.5"><span className="tabular">{inr(g.value_inr || 0)} of {inr(g.target_inr)}</span><span className="tabular font-medium">{Math.round(Number(g.pct) || 0)}%</span></div>
           <Meter value={g.pct} className="mt-1.5" label="Goal progress" />
         </Card>
       )}
@@ -37,8 +37,8 @@ function CoachCard() {
           <div className="flex gap-2.5">
             <AlertTriangle className="w-5 h-5 text-bz-miss shrink-0 mt-0.5" aria-hidden />
             <div>
-              <p className="font-semibold">Market drop: Bitcoin {c.drawdown_pct != null ? `−${Math.abs(Number(c.drawdown_pct)).toFixed(0)}%` : "down sharply"}{c.level ? ` (past the ${c.level}% level)` : ""}</p>
-              {c.note && <p className="text-[14.5px] mt-1">{c.note}</p>}
+              <p className="font-medium">Market drop: Bitcoin {c.drawdown_pct != null ? `−${Math.abs(Number(c.drawdown_pct)).toFixed(0)}%` : "down sharply"}{c.level ? ` (past the ${c.level}% level)` : ""}</p>
+              {c.note && <p className="text-[14px] mt-1">{c.note}</p>}
             </div>
           </div>
         </Card>
@@ -51,14 +51,14 @@ function Sources({ sources }) {
   if (!sources?.length) return null;
   return (
     <details className="mt-2 group">
-      <summary className="cursor-pointer inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-bz-muted py-1 select-none">
+      <summary className="cursor-pointer inline-flex items-center gap-1.5 text-[12px] font-medium text-bz-muted py-1 select-none">
         <BookOpen className="w-3.5 h-3.5" aria-hidden /> {sources.length} source{sources.length === 1 ? "" : "s"} from {brand.coach}'s sessions
       </summary>
       <ul className="mt-1.5 space-y-2">
         {sources.map((s, i) => (
-          <li key={i} className="rounded-bzbtn border border-bz-line bg-bz-panel px-3 py-2">
-            <p className="text-[13px] font-semibold">{s.title}</p>
-            {s.snippet && <p className="text-[12.5px] text-bz-muted mt-0.5 line-clamp-3">{s.snippet}</p>}
+          <li key={i} className="rounded-bzbtn bg-bz-inset px-3 py-2">
+            <p className="text-[13px] font-medium">{s.title}</p>
+            {s.snippet && <p className="text-[12px] text-bz-muted mt-0.5 line-clamp-3">{s.snippet}</p>}
           </li>
         ))}
       </ul>
@@ -70,22 +70,22 @@ function Bubble({ m }) {
   if (m.role === "user") {
     return (
       <div className="flex justify-end">
-        <div className="max-w-[85%] rounded-[16px] rounded-br-[4px] bg-bz-accent text-bz-on-accent px-4 py-2.5 text-[15.5px] whitespace-pre-wrap">{m.text}</div>
+        <div className="max-w-[85%] rounded-[16px] rounded-br-[4px] bg-bz-btn text-bz-on-btn px-4 py-2.5 text-[15px] whitespace-pre-wrap">{m.text}</div>
       </div>
     );
   }
   if (m.refused) {
     return (
       <div className="max-w-[92%] rounded-[16px] rounded-bl-[4px] border border-bz-gold bg-bz-gold-tint px-4 py-3" data-testid="ask-refused">
-        <div className="flex items-center gap-1.5 font-bzmono text-[10.5px] uppercase tracking-[0.16em] text-bz-gold-deep mb-1"><ShieldAlert className="w-3.5 h-3.5" aria-hidden /> Not a buy / sell call</div>
-        <RichText text={m.text} className="text-[15.5px]" />
-        <p className="text-[13px] mt-2">Try <Link to="/app/xray" className="font-semibold text-bz-accent">Coin X-Ray</Link> or today's <Link to="/app/verdicts" className="font-semibold text-bz-accent">Verdicts</Link>.</p>
+        <div className="flex items-center gap-1.5 text-[12px] text-bz-gold-deep mb-1"><ShieldAlert className="w-3.5 h-3.5" aria-hidden /> Not a buy / sell call</div>
+        <RichText text={m.text} className="text-[15px]" />
+        <p className="text-[13px] mt-2">Try <Link to="/app/xray" className="font-medium text-bz-ink underline decoration-bz-gold decoration-2 underline-offset-4 hover:decoration-bz-ink">Coin X-Ray</Link> or today's <Link to="/app/verdicts" className="font-medium text-bz-ink underline decoration-bz-gold decoration-2 underline-offset-4 hover:decoration-bz-ink">Verdicts</Link>.</p>
       </div>
     );
   }
   return (
     <div className="max-w-[92%]">
-      <div className="rounded-[16px] rounded-bl-[4px] border border-bz-line bg-bz-card px-4 py-3 text-[15.5px] leading-relaxed" data-testid="ask-answer"><RichText text={m.text} /></div>
+      <div className="rounded-[16px] rounded-bl-[4px] border border-bz-line bg-bz-card px-4 py-3 text-[15px] leading-relaxed" data-testid="ask-answer"><RichText text={m.text} /></div>
       <Sources sources={m.sources} />
     </div>
   );
@@ -100,7 +100,7 @@ function ThreadList({ threads, active, onPick, onNew }) {
         <button key={t.id} type="button" onClick={() => onPick(t.id)} aria-current={active === t.id ? "true" : undefined}
           className={`w-full text-left rounded-bzbtn px-3 py-2.5 min-h-[48px] ${active === t.id ? "bg-bz-inset" : "hover:bg-bz-inset"}`}>
           <span className="block text-[14px] font-medium truncate">{t.title || "Chat"}</span>
-          {t.updated_at && <span className="block text-[11.5px] text-bz-muted">{ago(t.updated_at)}</span>}
+          {t.updated_at && <span className="block text-[12px] text-bz-muted">{ago(t.updated_at)}</span>}
         </button>
       ))}
     </div>
@@ -155,12 +155,12 @@ function Chat() {
 
   return (
     <div className="grid gap-4 lg:grid-cols-[230px_minmax(0,1fr)] items-start">
-      <aside className="hidden lg:block rounded-bzcard border border-bz-line bg-bz-panel p-3 sticky top-4 max-h-[70vh] overflow-y-auto">
+      <aside className="hidden lg:block rounded-bzcard bg-bz-panel p-3 sticky top-4 max-h-[70vh] overflow-y-auto">
         <ThreadList threads={items} active={tid} onPick={open} onNew={fresh} />
       </aside>
-      <div className="rounded-bzcard border border-bz-line bg-bz-panel flex flex-col lg:min-h-[60vh]">
+      <div className="rounded-bzcard bg-bz-panel flex flex-col lg:min-h-[60vh]">
         <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-bz-line">
-          <span className="text-[14px] font-semibold truncate">{tid ? items.find((t) => t.id === tid)?.title || "Chat" : "New chat"}</span>
+          <span className="text-[14px] font-medium truncate">{tid ? items.find((t) => t.id === tid)?.title || "Chat" : "New chat"}</span>
           <div className="flex gap-2 lg:hidden">
             <Button variant="small" onClick={() => setListOpen(true)} data-testid="ask-threads">Chats</Button>
             <Button variant="small" onClick={fresh}><Plus className="w-3.5 h-3.5" aria-hidden /></Button>
@@ -171,9 +171,9 @@ function Chat() {
           {!loadingThread && msgs.length === 0 && (
             <div className="sm:py-4">
               <MessageCircle className="hidden sm:block w-8 h-8 text-bz-gold" strokeWidth={1.6} aria-hidden />
-              <p className="hidden sm:block font-bzserif text-[22px] font-semibold mt-2">Ask anything about crypto.</p>
-              <p className="sm:hidden text-[14px] font-semibold text-bz-muted">Tap a question or type your own below.</p>
-              <p className="hidden sm:block text-[14.5px] text-bz-muted mt-1">Ask in your own words and get a plain answer. It won't tell you what to buy or sell; it will help you understand.</p>
+              <p className="hidden sm:block font-bzdisplay text-[18px] font-medium mt-2">Ask anything about crypto.</p>
+              <p className="sm:hidden text-[14px] font-medium text-bz-muted">Tap a question or type your own below.</p>
+              <p className="hidden sm:block text-[14px] text-bz-muted mt-1">Ask in your own words and get a plain answer. It won't tell you what to buy or sell; it will help you understand.</p>
               <div className="mt-2 sm:mt-4 grid gap-2 sm:grid-cols-2">
                 {STARTERS.map((s, i) => (
                   <button key={s} type="button" onClick={() => send(s)} className={`${i > 1 ? "hidden sm:block " : ""}text-left rounded-bzbtn border border-bz-line bg-bz-card px-3.5 py-3 text-[14px] hover:border-bz-line-strong min-h-[48px]`}>{s}</button>
@@ -190,7 +190,7 @@ function Chat() {
         <form onSubmit={(e) => { e.preventDefault(); send(); }} className="border-t border-bz-line p-3 flex gap-2 items-end bg-bz-card rounded-b-bzcard">
           <textarea value={text} onChange={(e) => setText(e.target.value)} rows={1} placeholder="Type your question" data-testid="ask-input"
             onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }}
-            className="flex-1 min-h-[48px] max-h-40 resize-y rounded-bzbtn border border-bz-line-strong bg-bz-card px-3.5 py-3 text-[16px] outline-none focus:border-bz-accent" />
+            className="flex-1 min-h-[48px] max-h-40 resize-y rounded-bzbtn border border-bz-line-strong bg-bz-card px-3.5 py-3 text-[16px] outline-none focus:border-bz-ink" />
           <Button type="submit" className="!px-4" disabled={!text.trim() || busy} aria-label="Send" data-testid="ask-send"><Send className="w-4 h-4" aria-hidden /></Button>
         </form>
       </div>
@@ -203,7 +203,7 @@ function Chat() {
 }
 
 export default function Ask() {
-  const header = <PageHeader eyebrow={["Ask", `_${brand.coach} AI`]} title="Your crypto teacher," accent="any time." sub={`Ask in your own words. Plain answers in ${brand.coach}'s teaching style, at any hour.`} right={<Chip tone="gold">₹5,000 plan</Chip>} />;
+  const header = <PageHeader title={`Ask ${brand.coach} AI`} sub={`Ask in your own words. Plain answers in ${brand.coach}'s teaching style, at any hour.`} right={<Chip tone="gold">₹5,000 plan</Chip>} />;
   return (
     <Gate feature="ask" header={header}>
       <div className="space-y-4">

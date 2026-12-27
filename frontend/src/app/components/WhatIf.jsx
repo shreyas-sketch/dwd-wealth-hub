@@ -42,12 +42,12 @@ export function WhatIfResult({ r }) {
       <div className="grid grid-cols-2 gap-2">
         <div className="rounded-bzbtn border border-bz-line bg-bz-inset px-3.5 py-3">
           <div className="text-[14px] text-bz-muted">You put in</div>
-          <div className="font-bzdisplay text-[25px] sm:text-[31px] font-bold leading-tight tabular mt-0.5">{inr(r.invested_inr)}</div>
+          <div className="font-bzdisplay text-[24px] sm:text-[28px] font-medium leading-tight tabular mt-0.5">{inr(r.invested_inr)}</div>
         </div>
         <div className={`rounded-bzbtn border px-3.5 py-3 ${up ? "border-bz-accent bg-bz-accent-tint" : "border-bz-miss bg-bz-miss-tint"}`}>
           <div className="text-[14px] text-bz-muted">Worth today</div>
-          <div className={`font-bzdisplay text-[25px] sm:text-[31px] font-bold leading-tight tabular mt-0.5 ${up ? "text-bz-accent" : "text-bz-miss"}`}>{inr(r.value_inr)}</div>
-          <div className={`text-[13px] font-semibold ${up ? "text-bz-accent" : "text-bz-miss"}`}>{pct(r.return_pct)}</div>
+          <div className={`font-bzdisplay text-[24px] sm:text-[28px] font-medium leading-tight tabular mt-0.5 ${up ? "text-bz-accent" : "text-bz-miss"}`}>{inr(r.value_inr)}</div>
+          <div className={`text-[13px] font-medium ${up ? "text-bz-accent" : "text-bz-miss"}`}>{pct(r.return_pct)}</div>
         </div>
       </div>
       <WhatIfChart series={r.series} />
@@ -106,7 +106,7 @@ export default function WhatIf({ autoRun = true }) {
         <Field label="For the last">
           <Segmented options={[{ value: 3, label: "3 years" }, { value: 5, label: "5 years" }]} value={f.years} onChange={(v) => setF({ ...f, years: v })} label="Years" testid="whatif-years" />
         </Field>
-        <Button type="submit" className="w-full" data-testid="whatif-submit" loading={state.status === "loading"}>Show me</Button>
+        <Button type="submit" className="w-full sm:w-auto" data-testid="whatif-submit" loading={state.status === "loading"}>Show me</Button>
       </form>
       {state.status === "loading" && !state.data && <Skeleton lines={4} />}
       {state.status === "error" && <p className="text-sm text-bz-miss" role="alert">{state.msg}</p>}

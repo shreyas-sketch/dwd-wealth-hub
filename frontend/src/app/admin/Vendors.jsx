@@ -32,7 +32,7 @@ export default function AdminVendors() {
                   { key: "busy", label: "Running", right: true, render: (r) => `${r.in_flight} / ${r.size}` },
                   { key: "waiting", label: "Waiting", right: true },
                   { key: "queue_wait_s", label: "Max wait", right: true, render: (r) => `${r.queue_wait_s} s` },
-                  { key: "rejected", label: "Turned away", right: true, render: (r) => <span className={r.rejected ? "text-bz-miss font-semibold" : ""}>{r.rejected}</span> },
+                  { key: "rejected", label: "Turned away", right: true, render: (r) => <span className={r.rejected ? "text-bz-miss font-medium" : ""}>{r.rejected}</span> },
                 ]} />
               </Card>
             )}
@@ -46,7 +46,7 @@ export default function AdminVendors() {
                 : <Table rows={d.ai_calls.map((r) => ({ ...r, id: r.task }))} cols={[
                     { key: "task", label: "Feature", render: (r) => <b>{TASK[r.task] || r.task}</b> },
                     { key: "ok", label: "Worked", right: true },
-                    { key: "failed", label: "Failed", right: true, render: (r) => <span className={r.failed ? "text-bz-miss font-semibold" : ""}>{r.failed}</span> },
+                    { key: "failed", label: "Failed", right: true, render: (r) => <span className={r.failed ? "text-bz-miss font-medium" : ""}>{r.failed}</span> },
                     { key: "last_error", label: "Last error", wrap: true, render: (r) => (r.last_error ? <span className="text-[13px] break-words">{r.last_error}{r.last_error_at ? ` (${dt(r.last_error_at)})` : ""}</span> : "—") },
                   ]} />}
             </Card>

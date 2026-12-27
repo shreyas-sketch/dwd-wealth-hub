@@ -67,7 +67,7 @@ function Editor({ data }) {
       ))}
       <label className="flex items-center gap-3 min-h-[44px] cursor-pointer">
         <input type="checkbox" checked={published} onChange={(e) => setPublished(e.target.checked)} className="w-5 h-5 accent-[var(--bz-accent)]" data-testid="picks-published" />
-        <span className="font-semibold">Published</span><span className="text-sm text-bz-muted">Members see the picks only when this is on.</span>
+        <span className="font-medium">Published</span><span className="text-sm text-bz-muted">Members see the picks only when this is on.</span>
       </label>
       {err && <p className="text-sm text-bz-miss" role="alert">{err}</p>}
       <OkLine>{ok}</OkLine>

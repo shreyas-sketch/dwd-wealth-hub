@@ -9,7 +9,7 @@ export default function Logo({ className = "", word = "", big = false, onHero = 
   return (
     <span className={`inline-flex items-center gap-2.5 ${className}`}>
       <LogoMark size={big ? 40 : 32} />
-      <span className={`font-bzdisplay font-bold tracking-[-0.01em] ${onHero ? "text-bz-hero-ink" : "text-bz-ink"} whitespace-nowrap ${big ? "text-[26px]" : "text-[21px]"} ${word}`}>{brand.name}</span>
+      <span className={`font-bzdisplay font-medium ${onHero ? "text-bz-hero-ink" : "text-bz-ink"} whitespace-nowrap ${big ? "text-[24px]" : "text-[18px]"} ${word}`}>{brand.name}</span>
     </span>
   );
 }

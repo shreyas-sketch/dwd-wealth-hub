@@ -21,30 +21,29 @@ export function ReasonNotice({ search }) {
   );
 }
 
-export default function AuthShell({ eyebrow, title, subtitle, children, footer, notice = null }) {
+export default function AuthShell({ title, subtitle, children, footer, notice = null }) {
   return (
     <div className="min-h-screen w-full flex items-stretch bg-bz-bg text-bz-ink font-bz" data-testid="auth-shell">
-      <aside className="hidden lg:flex lg:w-[44%] relative overflow-hidden bg-bz-hero text-bz-hero-ink">
+      <aside className="hidden lg:flex lg:w-[44%] relative overflow-hidden bg-bz-shell text-bz-hero-ink">
         <div className="relative z-10 flex flex-col justify-between p-14 w-full">
           <Link to="/"><Logo big onHero /></Link>
           <div className="space-y-5 max-w-md">
-            <h2 className="font-bzdisplay text-[49px] leading-[1.02] font-bold text-bz-hero-ink">{brand.tagline.replace(/-/g, "\u2011")}.</h2>
-            <p className="text-[17px] leading-relaxed text-bz-hero-muted">Check coins and tips for scams, see the daily call on the top coins, and grow a simple plan in rupees.</p>
+            <h2 className="font-bzdisplay text-[44px] leading-[1.02] font-medium text-bz-hero-ink">{brand.tagline.replace(/-/g, "\u2011")}.</h2>
+            <p className="text-[16px] leading-relaxed text-bz-hero-muted">Check coins and tips for scams, see the daily call on the top coins, and grow a simple plan in rupees.</p>
           </div>
           <p className="text-[14px] text-bz-hero-muted">Education and research, not investment advice.</p>
         </div>
       </aside>
       <main className="flex-1 flex flex-col">
         <div className="flex items-center justify-between px-5 sm:px-10 pt-5">
-          <Link to="/" className="lg:hidden flex items-center gap-2"><LogoMark size={30} /><span className="font-bzdisplay text-[20px] font-bold">{brand.name}</span></Link>
+          <Link to="/" className="lg:hidden flex items-center gap-2"><LogoMark size={30} /><span className="font-bzdisplay text-[18px] font-medium">{brand.name}</span></Link>
           <span className="hidden lg:block" />
           <ThemeToggle />
         </div>
         <div className="flex-1 flex items-center justify-center p-5 sm:p-10">
           <div className="w-full max-w-[420px]">
             {notice}
-            {eyebrow && <p className="text-[15px] font-semibold text-bz-gold-deep mb-1">{eyebrow}</p>}
-            <h1 className="font-bzdisplay text-[31px] sm:text-[39px] leading-[1.08] font-bold">{title}</h1>
+            <h1 className="font-bzdisplay text-[28px] sm:text-[32px] leading-[1.08] font-medium">{title}</h1>
             {subtitle && <p className="mt-2.5 text-[15px] text-bz-muted leading-relaxed">{subtitle}</p>}
             <div className="mt-8">{children}</div>
             {footer && <div className="mt-8 pt-5 border-t border-bz-line text-[12px] text-bz-muted leading-relaxed">{footer}</div>}

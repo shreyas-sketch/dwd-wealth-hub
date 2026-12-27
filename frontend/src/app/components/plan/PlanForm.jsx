@@ -31,7 +31,7 @@ function SplitPreview({ risk }) {
         ))}
       </div>
       <p className="text-[13px] mt-2 tabular"><b>{sp.base}%</b> {PART_NAME.base} · <b>{sp.income}%</b> {PART_NAME.income} · <b>{sp.trading}%</b> {PART_NAME.trading} · <b>{sp.meme}%</b> {PART_NAME.meme}</p>
-      <p className="text-[12.5px] text-bz-muted mt-0.5">{RISK_NOTE[risk]}</p>
+      <p className="text-[12px] text-bz-muted mt-0.5">{RISK_NOTE[risk]}</p>
     </div>
   );
 }

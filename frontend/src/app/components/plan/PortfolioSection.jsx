@@ -26,17 +26,17 @@ export default function PortfolioSection() {
         <div className="flex items-start justify-between gap-3 flex-wrap">
           <div>
             <Label className="mb-1">Real portfolio</Label>
-            <div className="font-bzserif text-[32px] font-semibold leading-none tabular">{inr(d.total_inr)}</div>
+            <div className="font-bzdisplay text-[28px] font-medium leading-none tabular">{inr(d.total_inr)}</div>
             <div className="text-[13px] text-bz-muted mt-1">{usd(d.total_usd)} · {(d.linked || []).map(venueName).join(" + ")}{d.as_of ? ` · ${ago(d.as_of)}` : ""}</div>
           </div>
-          <Link to="/app/autopilot" className="text-sm font-semibold text-bz-accent">Manage exchanges</Link>
+          <Link to="/app/autopilot" className="text-sm font-medium text-bz-ink underline decoration-bz-gold decoration-2 underline-offset-4 hover:decoration-bz-ink">Manage exchanges</Link>
         </div>
         {holdings.length > 0 ? (
           <ul className="mt-4 divide-y divide-bz-line">
             {holdings.map((h, i) => (
               <li key={`${h.venue}-${h.symbol}-${i}`} className="py-2.5 flex items-center justify-between gap-3 text-[14px]">
                 <span className="min-w-0"><b>{h.symbol}</b> <span className="text-bz-muted">· {venueName(h.venue)} · {Number(h.qty || 0).toLocaleString("en-IN", { maximumFractionDigits: 6 })}</span></span>
-                <span className="tabular font-semibold">{inr(h.value_inr)}</span>
+                <span className="tabular font-medium">{inr(h.value_inr)}</span>
               </li>
             ))}
           </ul>

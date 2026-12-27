@@ -7,23 +7,25 @@ module.exports = {
   theme: {
     extend: {
       fontFamily: {
-        // Ek Type (Mumbai) pair; both carry Devanagari for a later Hindi version.
-        bz: ["Mukta", "-apple-system", "BlinkMacSystemFont", '"Segoe UI"', "sans-serif"],      // text + UI
-        bzserif: ['"Baloo 2"', "Mukta", "system-ui", "sans-serif"],                          // display (name kept for old classes)
-        bzdisplay: ['"Baloo 2"', "Mukta", "system-ui", "sans-serif"],
+        // One family for everything: its ₹ and digits share a weight and line up in columns.
+        bz: ["Figtree", "-apple-system", "BlinkMacSystemFont", '"Segoe UI"', "sans-serif"],      // text + UI
+        bzserif: ["Figtree", "system-ui", "sans-serif"],                          // name kept for old classes
+        bzdisplay: ["Figtree", "system-ui", "sans-serif"],   // headings and big numbers (tighter spacing in index.css)
         bzmono: ['"JetBrains Mono"', "Menlo", "monospace"],                                  // admin / code only
       },
       boxShadow: {
-        bzsheet: "0 -8px 32px rgba(27,31,74,0.16)",
+        bzsheet: "0 -8px 32px rgba(20,19,16,0.18)",
         bzframe: "var(--card-shadow)",
       },
       borderRadius: {
-        bzhero: "28px",   // the one hero panel
+        bzhero: "24px",   // the one hero panel
         bzcard: "20px",   // groups
         bzbtn: "12px",    // inputs, small boxes
       },
       colors: {
         bz: {
+          shell: "var(--bz-shell)",
+          "on-gold": "var(--bz-on-gold)",
           bg: "var(--bz-bg)",
           panel: "var(--bz-panel)",
           card: "var(--bz-card)",

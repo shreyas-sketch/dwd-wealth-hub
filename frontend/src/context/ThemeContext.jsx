@@ -39,15 +39,9 @@ export function ThemeToggle({ className = "" }) {
       data-testid="theme-toggle"
       aria-label={`Switch to ${dark ? "light" : "dark"} mode`}
       title={`Switch to ${dark ? "light" : "dark"} mode`}
-      className={`relative inline-flex h-9 w-16 shrink-0 items-center rounded-full border border-bz-line-strong ${dark ? "bg-bz-card" : "bg-bz-gold-tint"} ${className}`}
+      className={`w-10 h-10 grid place-items-center shrink-0 rounded-full ${className || "bg-bz-card text-bz-ink hover:bg-bz-inset"}`}
     >
-      <span
-        aria-hidden="true"
-        className="absolute flex h-7 w-7 items-center justify-center rounded-full bg-bz-gold text-white transition-transform"
-        style={{ transform: dark ? "translateX(1.95rem)" : "translateX(0.2rem)" }}
-      >
-        {dark ? <Moon className="w-3.5 h-3.5" /> : <Sun className="w-3.5 h-3.5" />}
-      </span>
+      {dark ? <Sun className="w-[18px] h-[18px]" strokeWidth={1.75} aria-hidden /> : <Moon className="w-[18px] h-[18px]" strokeWidth={1.75} aria-hidden />}
     </button>
   );
 }

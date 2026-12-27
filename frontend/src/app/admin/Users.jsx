@@ -79,7 +79,7 @@ function Detail({ id, onClose }) {
               {revoked ? <Button variant="secondary" onClick={() => run("status", "status", { status: "active" })} loading={busy === "status"}>Restore access</Button>
                 : <Button variant="danger" onClick={() => { if (window.confirm("Revoke this account's access?")) run("status", "status", { status: "revoked" }); }} loading={busy === "status"} data-testid="admin-revoke">Revoke access</Button>}
             </div>
-            {msg && <p className="text-sm text-bz-accent font-semibold">{msg}</p>}
+            {msg && <p className="text-sm text-bz-accent font-medium">{msg}</p>}
             {err && <p className="text-sm text-bz-miss">{err}</p>}
           </Card>
           <div className="grid gap-4 md:grid-cols-2">
@@ -91,7 +91,7 @@ function Detail({ id, onClose }) {
                   {d.events.map((e, i) => (
                     <li key={i} className="py-1.5">
                       <div className="flex justify-between gap-2"><b>{e.name}</b><span className="text-bz-muted">{dt(e.ts)}</span></div>
-                      {e.props && Object.keys(e.props).length > 0 && <div className="text-bz-muted font-bzmono text-[11px] break-all">{JSON.stringify(e.props)}</div>}
+                      {e.props && Object.keys(e.props).length > 0 && <div className="text-bz-muted font-bzmono text-[12px] break-all">{JSON.stringify(e.props)}</div>}
                     </li>
                   ))}
                 </ul>
@@ -131,7 +131,7 @@ export default function Users({ initialQ = "" }) {
           <Card className="px-0 sm:px-5 py-2">
             <p className="text-sm text-bz-muted px-4 sm:px-0 py-2">{Number(total).toLocaleString("en-IN")} {Number(total) === 1 ? "account" : "accounts"}</p>
             <Table rows={items} onRow={(r) => setSel(r.id)} cols={[
-              { key: "phone", label: "Phone", render: (r) => <span className="font-semibold text-bz-accent">{r.phone}</span> },
+              { key: "phone", label: "Phone", render: (r) => <span className="font-medium">{r.phone}</span> },
               { key: "name", label: "Name" },
               { key: "plan", label: "Plan", render: (r) => <Chip tone={PLAN_TONE[r.plan] || "muted"}>{PLAN_LABEL[r.plan] || r.plan}</Chip> },
               { key: "source", label: "Source" },

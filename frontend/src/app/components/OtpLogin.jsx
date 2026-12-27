@@ -78,24 +78,24 @@ export default function OtpLogin({ onDone, onStep }) {
     <form onSubmit={(e) => { e.preventDefault(); verify(); }} className="space-y-4">
       <label className="block">
         <span className="flex items-baseline justify-between mb-2">
-          <span className="text-[14px] font-semibold text-bz-muted">6-digit code</span>
-          <button type="button" onClick={() => { setStep("phone"); setErr(""); }} className="text-[14px] font-semibold text-bz-muted underline underline-offset-4 hover:text-bz-ink py-1" data-testid="login-change">Change number</button>
+          <span className="text-[14px] font-medium text-bz-muted">6-digit code</span>
+          <button type="button" onClick={() => { setStep("phone"); setErr(""); }} className="text-[14px] font-medium text-bz-muted underline underline-offset-4 hover:text-bz-ink py-1" data-testid="login-change">Change number</button>
         </span>
         <input id="code" ref={codeRef} type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={6} placeholder="······"
           value={code} data-testid="login-code"
           onChange={(e) => { const v = digits(e.target.value).slice(0, 6); setCode(v); if (v.length === 6 && !ch?.is_new) verify(v); }}
-          className={`${inputCls} h-16 text-center font-bzdisplay text-[31px] font-bold tracking-[0.45em] tabular`} />
+          className={`${inputCls} h-16 text-center font-bzdisplay text-[28px] font-medium tabular`} />
       </label>
       {ch?.is_new && (
         <label className="block">
-          <span className="block text-[14px] font-semibold text-bz-muted mb-1.5">Your name (optional)</span>
+          <span className="block text-[14px] font-medium text-bz-muted mb-1.5">Your name (optional)</span>
           <input type="text" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Ramesh" maxLength={60}
             data-testid="login-name" className={inputCls} />
         </label>
       )}
       {ch?.dev_code && (
-        <p className="rounded-bzbtn bg-bz-gold-tint text-bz-gold-deep px-3 py-2 text-[14px] font-semibold" data-testid="login-dev-code">
-          QA mode · code <button type="button" className="underline font-semibold" onClick={() => { setCode(String(ch.dev_code)); if (!ch.is_new) verify(String(ch.dev_code)); }}>{ch.dev_code}</button>
+        <p className="rounded-bzbtn bg-bz-gold-tint text-bz-gold-deep px-3 py-2 text-[14px] font-medium" data-testid="login-dev-code">
+          QA mode · code <button type="button" className="underline font-medium" onClick={() => { setCode(String(ch.dev_code)); if (!ch.is_new) verify(String(ch.dev_code)); }}>{ch.dev_code}</button>
         </p>
       )}
       {err && <p className="rounded-bzbtn border border-bz-miss bg-bz-miss-tint px-3.5 py-3 text-[14px] text-bz-miss" role="alert" data-testid="login-error">{err}</p>}
@@ -104,8 +104,8 @@ export default function OtpLogin({ onDone, onStep }) {
       </Button>
       <div className="flex flex-wrap gap-x-5 gap-y-1 text-[14px]">
         {wait > 0 ? <span className="text-bz-muted">Resend in {wait}s</span>
-          : <button type="button" className="text-bz-accent font-semibold py-1" onClick={() => send("auto")} data-testid="login-resend">Resend code</button>}
-        {ch?.channel === "whatsapp" && ch?.can_sms !== false && wait <= 0 && <button type="button" className="text-bz-accent font-semibold py-1" onClick={() => send("sms")}>Send by SMS instead</button>}
+          : <button type="button" className="text-bz-ink underline decoration-bz-gold decoration-2 underline-offset-4 hover:decoration-bz-ink font-medium py-1" onClick={() => send("auto")} data-testid="login-resend">Resend code</button>}
+        {ch?.channel === "whatsapp" && ch?.can_sms !== false && wait <= 0 && <button type="button" className="text-bz-ink underline decoration-bz-gold decoration-2 underline-offset-4 hover:decoration-bz-ink font-medium py-1" onClick={() => send("sms")}>Send by SMS instead</button>}
       </div>
     </form>
   );

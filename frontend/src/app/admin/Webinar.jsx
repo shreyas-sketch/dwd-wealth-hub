@@ -36,7 +36,7 @@ export default function Webinar() {
                 <Kpi label="Day 3 list" value={d.day3_list_count} tone="gold" sub="Signed up, not paid" />
               </KpiGrid>
               <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                <a href={csv} className="inline-flex items-center gap-2 min-h-[48px] px-6 rounded-full bg-bz-btn text-bz-on-btn text-[16px] font-semibold hover:opacity-90" data-testid="webinar-csv">
+                <a href={csv} className="inline-flex items-center gap-2 min-h-[48px] px-6 rounded-full bg-bz-btn text-bz-on-btn text-[16px] font-medium hover:opacity-90" data-testid="webinar-csv">
                   <Download className="w-4 h-4" aria-hidden /> Download the Day 3 list
                 </a>
                 <span className="text-[14px] text-bz-muted">A CSV of the {Number(d.day3_list_count || 0).toLocaleString("en-IN")} people to call for the ₹2,000 plan.</span>

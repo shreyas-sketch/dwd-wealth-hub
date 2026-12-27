@@ -51,14 +51,14 @@ function TradeHistory({ trades }) {
               <tr key={t.id} className="border-t border-bz-line align-top" data-testid="paper-trade-row">
                 <td className="py-2.5 pr-2">
                   <div className="whitespace-nowrap">{dtime(t.at)}</div>
-                  <div className="text-[11px] text-bz-muted">{t.source}</div>
-                  <div className="text-[11px] text-bz-muted font-bzmono hidden sm:block">{t.id}</div>
+                  <div className="text-[12px] text-bz-muted">{t.source}</div>
+                  <div className="text-[12px] text-bz-muted hidden sm:block">{t.id}</div>
                 </td>
-                <td className="py-2.5 px-2 font-semibold whitespace-nowrap">{t.symbol}/INR</td>
-                <td className={`py-2.5 px-2 font-semibold ${t.side === "buy" ? "text-bz-accent" : "text-bz-miss"}`}>{t.side === "buy" ? "Buy" : "Sell"}</td>
+                <td className="py-2.5 px-2 font-medium whitespace-nowrap">{t.symbol}/INR</td>
+                <td className={`py-2.5 px-2 font-medium ${t.side === "buy" ? "text-bz-accent" : "text-bz-miss"}`}>{t.side === "buy" ? "Buy" : "Sell"}</td>
                 <td className="py-2.5 px-2 text-right hidden sm:table-cell">{inrPrice(t.price_inr)}</td>
                 <td className="py-2.5 px-2 text-right hidden sm:table-cell">{qty(t.qty)} {t.symbol}</td>
-                <td className="py-2.5 px-2 text-right whitespace-nowrap">{inr(t.amount_inr)}<div className="text-[11px] text-bz-muted sm:hidden">{qty(t.qty)} {t.symbol}</div><div className="text-[11px] text-bz-muted sm:hidden">@ {inrPrice(t.price_inr)}</div>{Number(t.fee_inr) > 0 && <div className="text-[11px] text-bz-muted">fee {inr(t.fee_inr, 2)}</div>}</td>
+                <td className="py-2.5 px-2 text-right whitespace-nowrap">{inr(t.amount_inr)}<div className="text-[12px] text-bz-muted sm:hidden">{qty(t.qty)} {t.symbol}</div><div className="text-[12px] text-bz-muted sm:hidden">@ {inrPrice(t.price_inr)}</div>{Number(t.fee_inr) > 0 && <div className="text-[12px] text-bz-muted">fee {inr(t.fee_inr, 2)}</div>}</td>
                 <td className={`py-2.5 pl-2 text-right whitespace-nowrap ${pnl(t.pnl_inr).cls}`}>{pnl(t.pnl_inr).text}</td>
               </tr>
             ))}
@@ -133,20 +133,20 @@ function EarnCard({ earn, asOf, onRedeem, busy }) {
             <li key={e.key} className="py-3" data-testid={`earn-${e.key}`}>
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <div className="font-semibold text-[15px]">{e.label}</div>
+                  <div className="font-medium text-[15px]">{e.label}</div>
                   <div className="text-[13px] text-bz-muted">{Number(e.principal_qty).toLocaleString("en-IN", { maximumFractionDigits: e.asset === "USDT" ? 2 : 4 })} {e.asset} · since {hm(e.since)}</div>
                 </div>
                 {e.apr ? <Chip tone="bull">{e.apr}% a year</Chip> : null}
               </div>
               <div className="mt-2 grid grid-cols-2 gap-2">
                 <div className="rounded-bzbtn bg-bz-accent-tint px-3 py-2">
-                  <div className="text-[12px] font-semibold text-bz-accent">Earned so far</div>
-                  <div className="font-bzmono text-[17px] font-semibold tabular text-bz-accent" data-testid={`earn-reward-${e.key}`}>+₹{rewardInr.toFixed(rewardInr >= 10 ? 2 : 5)}</div>
-                  <div className="text-[11.5px] text-bz-accent tabular truncate">+{rewardQty.toFixed(e.asset === "USDT" ? 6 : 8)} {e.asset}</div>
+                  <div className="text-[12px] font-medium text-bz-accent">Earned so far</div>
+                  <div className="text-[16px] font-medium tabular text-bz-accent" data-testid={`earn-reward-${e.key}`}>+₹{rewardInr.toFixed(rewardInr >= 10 ? 2 : 5)}</div>
+                  <div className="text-[12px] text-bz-accent tabular truncate">+{rewardQty.toFixed(e.asset === "USDT" ? 6 : 8)} {e.asset}</div>
                 </div>
                 <div className="rounded-bzbtn bg-bz-inset px-3 py-2">
-                  <div className="text-[12px] font-semibold text-bz-muted">Value now</div>
-                  <div className="text-[15px] font-semibold tabular">{inr(e.value_inr)}</div>
+                  <div className="text-[12px] font-medium text-bz-muted">Value now</div>
+                  <div className="text-[15px] font-medium tabular">{inr(e.value_inr)}</div>
                   <div className="text-[12px] text-bz-muted tabular">about {inr(e.per_day_inr, 2)} a day</div>
                 </div>
               </div>
@@ -172,8 +172,8 @@ function PartsCard({ parts, value }) {
       <ul className="mt-3 grid grid-cols-2 gap-2">
         {rows.map((x, i) => (
           <li key={x.key} className="rounded-bzbtn border border-bz-line px-3 py-2 min-w-0">
-            <div className="flex items-center gap-1.5 text-[12.5px] font-semibold text-bz-muted truncate"><span className="w-2.5 h-2.5 rounded-[3px] shrink-0" style={{ background: SERIES[i] }} aria-hidden />{x.label}</div>
-            <div className="text-[16px] font-semibold tabular mt-0.5">{inr(x.value_inr)}</div>
+            <div className="flex items-center gap-1.5 text-[12px] font-medium text-bz-muted truncate"><span className="w-2.5 h-2.5 rounded-[3px] shrink-0" style={{ background: SERIES[i] }} aria-hidden />{x.label}</div>
+            <div className="text-[16px] font-medium tabular mt-0.5">{inr(x.value_inr)}</div>
             <div className="text-[12px] text-bz-muted tabular">{x.pct}% of {inrShort(value)}</div>
           </li>
         ))}
@@ -223,9 +223,9 @@ function TradeForm({ paper, onPaper }) {
       <Card inset className="flex items-start gap-3" data-testid="paper-locked">
         <Lock className="w-5 h-5 text-bz-gold-deep shrink-0 mt-0.5" aria-hidden />
         <div>
-          <p className="font-semibold">Buying and selling with Paper Money is in the ₹2,000 plan.</p>
+          <p className="font-medium">Buying and selling with Paper Money is in the ₹2,000 plan.</p>
           <p className="text-[14px] text-bz-muted mt-0.5">You can still watch how your plan's practice money does every day.</p>
-          <Link to="/app/plans?plan=lite&from=paper_trade" className="inline-block mt-2 text-sm font-semibold text-bz-accent">Upgrade to the ₹2,000 plan</Link>
+          <Link to="/app/plans?plan=lite&from=paper_trade" className="inline-block mt-2 text-sm font-medium text-bz-ink underline decoration-bz-gold decoration-2 underline-offset-4 hover:decoration-bz-ink">Upgrade to the ₹2,000 plan</Link>
         </div>
       </Card>
     );
@@ -269,11 +269,11 @@ function TradeForm({ paper, onPaper }) {
         <span className="text-bz-muted tabular" data-testid="paper-preview">
           {price ? <>≈ {qtyFmt(amt * (1 - feeRate) / price)} {f.symbol} at {inrPrice(price)} · fee {inr(amt * feeRate, 2)}</> : <>Live price at the moment you trade · fee {pctFee}%</>}
         </span>
-        <button type="button" className="font-semibold text-bz-accent px-2 py-1 shrink-0" onClick={() => setF({ ...f, amount_inr: Math.floor(max) })} disabled={max < minTrade} data-testid="paper-max">Max</button>
+        <button type="button" className="font-medium text-bz-ink underline decoration-bz-gold decoration-2 underline-offset-4 hover:decoration-bz-ink px-2 py-1 shrink-0" onClick={() => setF({ ...f, amount_inr: Math.floor(max) })} disabled={max < minTrade} data-testid="paper-max">Max</button>
       </div>
       <Button type="submit" className="w-full" loading={busy} disabled={!amt || amt < minTrade} data-testid="paper-submit">{f.side === "buy" ? "Practice buy" : "Practice sell"}</Button>
       {err && <p className="text-sm text-bz-miss" role="alert">{err}</p>}
-      {ok && <p className="text-sm text-bz-accent font-semibold" role="status">{ok}</p>}
+      {ok && <p className="text-sm text-bz-accent font-medium" role="status">{ok}</p>}
       <p className="text-[12px] text-bz-muted">Trading wallet: {inr(paper.cash_inr)}{f.side === "sell" && held.includes(f.symbol) ? ` · you hold ${inr(heldVal)} of ${f.symbol}` : ""}. Market orders at the live price, {pctFee}% fee like KuCoin; smallest trade {inr(minTrade)}. No real money moves.</p>
     </form>
   );
@@ -336,7 +336,7 @@ export default function PaperSection({ selectedPlan }) {
     <div className="space-y-4" data-testid="paper-section">
       {drift && (
         <section className="rounded-bzcard border-2 border-bz-gold bg-bz-gold-tint px-5 py-4" data-testid="paper-drift" role="status">
-          <p className="font-semibold text-[16px]">Your practice money doesn't follow your plan's split yet.</p>
+          <p className="font-medium text-[16px]">Your practice money doesn't follow your plan's split yet.</p>
           <p className="text-[15px] mt-1">{drift.msg || `"${drift.goal_name}" has changed since you started.`}</p>
           <div className="flex flex-wrap items-center gap-3 mt-3">
             <Button onClick={() => act("rebalance")} loading={busy === "rebalance"} data-testid="paper-rebalance">Rebalance into the four parts</Button>
@@ -348,8 +348,8 @@ export default function PaperSection({ selectedPlan }) {
         <div className="flex items-start justify-between gap-3 flex-wrap">
           <div>
             <Label className="mb-1">Paper Money value</Label>
-            <div className="font-bzserif text-[38px] font-semibold leading-none tabular" data-testid="paper-value">{inr(p.value_inr)}</div>
-            <div className={`text-[15px] font-semibold mt-1.5 ${up ? "text-bz-accent" : "text-bz-miss"}`}>{up ? "+" : "−"}{inr(Math.abs(p.pnl_inr || 0))} (<Move v={p.pnl_pct} className="!font-semibold" />) since you started</div>
+            <div className="font-bzdisplay text-[32px] font-medium leading-none tabular" data-testid="paper-value">{inr(p.value_inr)}</div>
+            <div className={`text-[15px] font-medium mt-1.5 ${up ? "text-bz-accent" : "text-bz-miss"}`}>{up ? "+" : "−"}{inr(Math.abs(p.pnl_inr || 0))} (<Move v={p.pnl_pct} className="!font-medium" />) since you started</div>
           </div>
           <div className="text-right space-y-1">
             <LiveBadge asOf={p.as_of} fetching={q.isFetching} />
@@ -362,7 +362,7 @@ export default function PaperSection({ selectedPlan }) {
           <Stat label="In Earn" value={inr(p.earn_inr)} sub="Staking and USDT Earn" />
           <Stat label="Fees paid" value={inr(p.fees_inr, 2)} sub={`${p.fee_pct || 0.1}% a trade`} />
         </div>
-        <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-[13.5px]" data-testid="paper-pnl-split">
+        <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-[13px]" data-testid="paper-pnl-split">
           <span>On holdings now: <b className={tone(p.unrealised_inr)}>{signed(p.unrealised_inr)}</b></span>
           <span>Booked on sells: <b className={tone(p.realised_inr)}>{signed(p.realised_inr)}</b></span>
         </div>
@@ -395,13 +395,13 @@ export default function PaperSection({ selectedPlan }) {
                 {p.positions.map((x) => (
                   <tr key={x.symbol} className="border-t border-bz-line align-top">
                     <td className="py-2.5 pr-2">
-                      <div className="font-semibold">{x.symbol} <span className="text-[11px] font-normal text-bz-muted">{PART_TAG[x.part] || ""}</span></div>
-                      <div className="text-[11px] text-bz-muted">{Number(x.qty || 0).toLocaleString("en-IN", { maximumFractionDigits: x.qty >= 1000 ? 0 : 6 })}{x.change_24h != null && <> · 24h <Move v={x.change_24h} /></>}</div>
+                      <div className="font-medium">{x.symbol} <span className="text-[12px] font-normal text-bz-muted">{PART_TAG[x.part] || ""}</span></div>
+                      <div className="text-[12px] text-bz-muted">{Number(x.qty || 0).toLocaleString("en-IN", { maximumFractionDigits: x.qty >= 1000 ? 0 : 6 })}{x.change_24h != null && <> · 24h <Move v={x.change_24h} /></>}</div>
                     </td>
                     <td className="py-2.5 px-2 text-right hidden sm:table-cell">{inrPrice(x.avg_price_inr)}</td>
                     <td className="py-2.5 px-2 text-right hidden sm:table-cell">{inrPrice(x.price_inr)}</td>
                     <td className="py-2.5 px-2 text-right"><Rs v={x.value_inr} /></td>
-                    <td className="py-2.5 pl-2 text-right whitespace-nowrap"><div className={tone(x.pnl_inr)}>{signed(x.pnl_inr, Math.abs(x.pnl_inr) < 100 ? 2 : 0)}</div><div className="text-[11px]"><Move v={x.pnl_pct} /></div></td>
+                    <td className="py-2.5 pl-2 text-right whitespace-nowrap"><div className={tone(x.pnl_inr)}>{signed(x.pnl_inr, Math.abs(x.pnl_inr) < 100 ? 2 : 0)}</div><div className="text-[12px]"><Move v={x.pnl_pct} /></div></td>
                   </tr>
                 ))}
               </tbody>

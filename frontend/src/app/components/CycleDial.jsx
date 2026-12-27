@@ -62,7 +62,7 @@ function Dial({ since, total, pos }) {
         <circle cx={C} cy={C - R} r={STROKE / 2 + 5} fill="var(--bz-hero)" />
         <circle cx={C} cy={C - R} r={STROKE / 2 + 1} fill="var(--bz-hero-ink)" />
       </g>
-      <text x={C} y={C - 6} textAnchor="middle" className="font-bzdisplay" fill="var(--bz-hero-ink)" fontSize="44" fontWeight="700">
+      <text x={C} y={C - 6} textAnchor="middle" className="font-bzdisplay" fill="var(--bz-hero-ink)" fontSize="44" fontWeight="500">
         {since.toLocaleString("en-IN")}
       </text>
       <text x={C} y={C + 22} textAnchor="middle" className="font-bz" fill="var(--bz-hero-muted)" fontSize="15">
@@ -95,8 +95,8 @@ function CycleTimeline({ since, total, pos, idx, cycle }) {
                   <span className="block h-full bg-bz-gold" style={{ width: `${fill * 100}%` }} />
                 </span>
                 <span className="sr-only md:not-sr-only md:block md:mt-3 md:pr-2">
-                  <span className={`block text-[14px] font-semibold leading-tight ${now ? "text-bz-gold" : i < idx ? "" : "text-bz-hero-muted"}`}>{p.name}</span>
-                  <span className="block text-[12.5px] leading-snug text-bz-hero-muted mt-0.5">
+                  <span className={`block text-[14px] font-medium leading-tight ${now ? "text-bz-gold" : i < idx ? "" : "text-bz-hero-muted"}`}>{p.name}</span>
+                  <span className="block text-[12px] leading-snug text-bz-hero-muted mt-0.5">
                     {p.to === Infinity ? `Month ${p.from} to the halving` : `Months ${p.from}–${p.to}`}
                   </span>
                 </span>
@@ -109,7 +109,7 @@ function CycleTimeline({ since, total, pos, idx, cycle }) {
         </span>
       </div>
       <p className="md:hidden mt-3 text-[14px] text-bz-hero-muted">
-        <span className="font-semibold text-bz-gold">{cur?.name}</span>, month {Math.floor(nowM)} of about {Math.round(months)}
+        <span className="font-medium text-bz-gold">{cur?.name}</span>, month {Math.floor(nowM)} of about {Math.round(months)}
       </p>
       <div className="mt-4 flex justify-between gap-4 text-[13px] text-bz-hero-muted">
         <span>{cycle.last_halving ? `Halving, ${monthLabel(cycle.last_halving)}` : "Last halving"}</span>
@@ -127,17 +127,17 @@ export default function CycleDial({ cycle }) {
   const pos = cycle.position_pct != null ? Number(cycle.position_pct) / 100 : since / total;
   const idx = phaseIndex(since);
   return (
-    <section className="rounded-bzhero bg-bz-hero text-bz-hero-ink px-5 py-6 sm:px-8 sm:py-8 lg:px-10" data-testid="cycle-dial" aria-labelledby="cycle-title">
-      <div className="flex flex-col sm:flex-row sm:items-center gap-6 sm:gap-8 lg:gap-12">
+    <section className="rounded-bzhero bg-bz-hero text-bz-hero-ink px-5 py-6 sm:p-8 h-full flex flex-col justify-between" data-testid="cycle-dial" aria-labelledby="cycle-title">
+      <div className="flex flex-col sm:flex-row sm:items-center gap-6 sm:gap-8 lg:gap-10">
         <Dial since={since} total={total} pos={pos} />
         <div className="min-w-0 flex-1">
           <p className="text-[15px] text-bz-hero-muted">Where Bitcoin is in its 4-year cycle</p>
-          <h2 id="cycle-title" className="font-bzdisplay text-[28px] sm:text-[31px] lg:text-[39px] font-bold leading-[1.05] mt-1 text-balance">{cycle.phase || PHASES[idx]?.name}</h2>
+          <h2 id="cycle-title" className="font-bzdisplay text-[24px] sm:text-[28px] lg:text-[32px] font-medium leading-[1.05] mt-1 text-balance">{cycle.phase || PHASES[idx]?.name}</h2>
           {cycle.phase_note && <p className="text-[15px] sm:text-[16px] leading-relaxed text-bz-hero-muted mt-3 max-w-[58ch]">{cycle.phase_note}</p>}
           <dl className="mt-5 grid grid-cols-2 gap-x-6 gap-y-3 max-w-[460px]">
             <div>
               <dt className="text-[14px] text-bz-hero-muted">Next halving</dt>
-              <dd className="font-bzdisplay text-[22px] font-semibold leading-tight tabular">
+              <dd className="font-bzdisplay text-[18px] font-medium leading-tight tabular">
                 {toNext.toLocaleString("en-IN")} days
                 {cycle.next_halving_est && <span className="block font-bz text-[14px] font-normal text-bz-hero-muted">around {monthLabel(cycle.next_halving_est)}</span>}
               </dd>
@@ -145,7 +145,7 @@ export default function CycleDial({ cycle }) {
             {cycle.drawdown_from_ath_pct != null && (
               <div>
                 <dt className="text-[14px] text-bz-hero-muted">From its all-time high</dt>
-                <dd className="font-bzdisplay text-[22px] font-semibold leading-tight tabular">
+                <dd className="font-bzdisplay text-[18px] font-medium leading-tight tabular">
                   {Math.abs(Number(cycle.drawdown_from_ath_pct)).toFixed(1)}% below
                   {cycle.ath_usd != null && <span className="block font-bz text-[14px] font-normal text-bz-hero-muted">high was {usd(cycle.ath_usd)}</span>}
                 </dd>

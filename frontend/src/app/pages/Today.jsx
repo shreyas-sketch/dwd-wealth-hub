@@ -4,8 +4,8 @@
 // Layout (left aligned):
 //   date + greeting
 //   crash notice (only during a fall)
-//   cycle dial panel                       ← components/CycleDial.jsx
-//   market strip                           ← components/Pulse.jsx MarketStrip
+//   four coin prices                       ← components/Pulse.jsx PriceTiles
+//   cycle dial (wide) | mood, market size, ETF money
 //   your goal (wide) | what changed (verdicts, radar, inbox)
 //   tools list (phone only: the rail or sidebar lists the same tools on a tablet or computer)
 import { Link } from "react-router-dom";
@@ -13,10 +13,10 @@ import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle, ChevronRight, Lock } from "lucide-react";
 import { api } from "@/lib/api";
 import { useAuth, useFeature } from "@/context/AuthContext";
-import { inr, istHour, istLongToday, venueName } from "@/lib/format";
+import { ago, inr, istHour, istLongToday, venueName } from "@/lib/format";
 import { NAV_MAIN, NAV_PRO } from "../components/AppShell";
 import CycleDial from "../components/CycleDial";
-import { MarketStrip, usePulse } from "../components/Pulse";
+import { MarketCards, PriceTiles, usePulse } from "../components/Pulse";
 import { ErrorCard, LinkButton, Skeleton } from "../components/ui";
 import { VerdictChip, XrayChip } from "../components/common";
 
@@ -28,9 +28,9 @@ function greeting() {
 // A quiet surface for a group of related things. Radius sits between the hero (28) and inputs (12).
 function Group({ title, action, children, className = "", testid }) {
   return (
-    <section className={`rounded-bzcard bg-bz-card border border-bz-line px-5 py-5 flex flex-col ${className}`} data-testid={testid}>
+    <section className={`rounded-bzcard bg-bz-card px-5 py-5 flex flex-col ${className}`} data-testid={testid}>
       <div className="flex items-baseline justify-between gap-3">
-        <h2 className="font-bzdisplay text-[20px] font-bold">{title}</h2>
+        <h2 className="font-bzdisplay text-[18px] font-medium">{title}</h2>
         {action}
       </div>
       {children}
@@ -38,7 +38,7 @@ function Group({ title, action, children, className = "", testid }) {
   );
 }
 
-const linkCls = "text-[15px] font-semibold text-bz-ink underline decoration-bz-gold decoration-2 underline-offset-4 hover:decoration-bz-ink";
+const linkCls = "text-[15px] font-medium text-bz-ink underline decoration-bz-gold decoration-2 underline-offset-4 hover:decoration-bz-ink";
 
 function CrashNotice({ crash }) {
   if (!crash?.active) return null;
@@ -47,7 +47,7 @@ function CrashNotice({ crash }) {
     <section className="rounded-bzcard border-2 border-bz-miss bg-bz-miss-tint px-5 py-4 flex gap-3" data-testid="crash-banner" role="status">
       <AlertTriangle className="w-6 h-6 text-bz-miss shrink-0 mt-0.5" aria-hidden />
       <div className="min-w-0">
-        <p className="font-bzdisplay text-[20px] font-bold leading-tight">Bitcoin is down {fall} from its 30-day high</p>
+        <p className="font-bzdisplay text-[18px] font-medium leading-tight">Bitcoin is down {fall} from its 30-day high</p>
         {crash.note && <p className="text-[16px] mt-1 max-w-[65ch]">{crash.note}</p>}
         <Link to="/app/ask" className={`inline-block mt-2 ${linkCls}`}>Talk it through with the coach</Link>
       </div>
@@ -63,7 +63,7 @@ function GoalGroup({ goal, plan }) {
   if (!g) {
     return (
       <Group title="Your goal" className="lg:col-span-7">
-        <p className="text-[16px] mt-2 max-w-[48ch]">Pick a goal in rupees, like a down payment or 1 Bitcoin, and get a simple monthly plan. You also get ₹1,00,000 of practice money to try it.</p>
+        <p className="text-[18px] leading-relaxed mt-2 max-w-[48ch]">Pick a goal in rupees, like a down payment or 1 Bitcoin, and get a simple monthly plan. You also get ₹1,00,000 of practice money to try it.</p>
         <div className="mt-auto pt-5"><LinkButton to="/app/plan" className="w-full sm:w-auto">Make my plan</LinkButton></div>
       </Group>
     );
@@ -75,7 +75,7 @@ function GoalGroup({ goal, plan }) {
     return (
       <Group title="Your goal" className="lg:col-span-7" testid="goal-card" action={<Link to="/app/plan" className={linkCls}>Open plan</Link>}>
         <p className="text-[16px] text-bz-muted mt-1">{g.name || "My goal"}</p>
-        <p className="mt-3 font-bzdisplay text-[39px] font-bold leading-none tabular">{inr(g.target_inr)}</p>
+        <p className="mt-3 font-bzdisplay text-[32px] font-medium leading-none tabular">{inr(g.target_inr)}</p>
         {pr ? (
           <p className="text-[15px] mt-4" data-testid="goal-practice">Practice money: <b className="tabular">{inr(pr.value_inr)}</b>
             {pr.pnl_pct != null && <span className={`tabular ${pr.pnl_pct < 0 ? "text-bz-miss" : "text-bz-accent"}`}> ({pr.pnl_pct > 0 ? "+" : pr.pnl_pct < 0 ? "−" : ""}{Math.abs(Number(pr.pnl_pct)).toFixed(1)}% since you started)</span>}</p>
@@ -90,10 +90,10 @@ function GoalGroup({ goal, plan }) {
     <Group title="Your goal" className="lg:col-span-7" testid="goal-card" action={<Link to="/app/plan" className={linkCls}>Open plan</Link>}>
       <p className="text-[16px] text-bz-muted mt-1">{g.name || "My goal"}</p>
       <p className="mt-3 flex items-baseline gap-2 flex-wrap">
-        <span className="font-bzdisplay text-[39px] font-bold leading-none tabular">{inr(g.value_inr || 0)}</span>
+        <span className="font-bzdisplay text-[32px] font-medium leading-none tabular">{inr(g.value_inr || 0)}</span>
         <span className="text-[16px] text-bz-muted">of {inr(g.target_inr)}</span>
       </p>
-      <div className="relative h-3 rounded-full bg-bz-inset mt-4 overflow-hidden" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={p} aria-label="Goal progress">
+      <div className="relative h-2.5 rounded-full cz-hatch mt-4 overflow-hidden" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={p} aria-label="Goal progress">
         <span className="absolute inset-y-0 left-0 rounded-full bg-bz-gold" style={{ width: `${Math.max(p, 2)}%` }} />
       </div>
       <p className="text-[14px] mt-2"><b className="tabular">{p.toFixed(0)}%</b> <span className="text-bz-muted">of the way there.</span></p>
@@ -109,7 +109,7 @@ function Row({ to, title, sub, right }) {
     <li>
       <Link to={to} className="flex items-center justify-between gap-3 py-3 min-h-[56px] hover:bg-bz-inset -mx-2 px-2 rounded-bzbtn">
         <span className="min-w-0">
-          <span className="block font-semibold text-[16px] truncate">{title}</span>
+          <span className="block font-medium text-[16px] truncate">{title}</span>
           {sub && <span className="block text-[14px] text-bz-muted truncate">{sub}</span>}
         </span>
         {right}
@@ -122,7 +122,7 @@ function WhatChanged({ canRadar, unread }) {
   const verdicts = useQuery({ queryKey: ["verdicts-today"], queryFn: async () => (await api.get("/verdicts/today")).data });
   const radar = useQuery({ queryKey: ["radar"], queryFn: async () => (await api.get("/radar", { _silentGate: true })).data, enabled: canRadar });
   const changed = (verdicts.data?.coins || []).filter((c) => c.changed_from);
-  const fresh = (radar.data?.items || []).slice(0, 3);
+  const fresh = (radar.data?.items || []).slice(0, 2);
   return (
     <Group title="What changed" className="lg:col-span-5" testid="what-changed">
       {verdicts.isLoading ? <Skeleton lines={3} className="mt-3" /> : (
@@ -169,7 +169,7 @@ function Tools() {
           <Link to={to} data-testid={`tile-${key}`} className="flex items-center gap-3 py-3 min-h-[56px]">
             <span className="w-10 h-10 rounded-full bg-bz-gold-tint grid place-items-center shrink-0"><Icon className="w-5 h-5 text-bz-gold-deep" strokeWidth={1.9} aria-hidden /></span>
             <span className="min-w-0 flex-1">
-              <span className="block font-semibold text-[16px]">{label}</span>
+              <span className="block font-medium text-[16px]">{label}</span>
               <span className="block text-[14px] text-bz-muted truncate">{sub}</span>
             </span>
             {isLocked(feature) ? <Lock className="w-4 h-4 text-bz-muted" aria-label="Not on your plan" /> : <ChevronRight className="w-5 h-5 text-bz-muted" aria-hidden />}
@@ -180,11 +180,11 @@ function Tools() {
   );
   return (
     <section className="md:hidden" aria-labelledby="tools-title">
-      <h2 id="tools-title" className="font-bzdisplay text-[20px] font-bold">Your tools</h2>
+      <h2 id="tools-title" className="font-bzdisplay text-[18px] font-medium">Your tools</h2>
       {list(open)}
       {locked.length > 0 && (
         <>
-          <h3 className="text-[14px] font-semibold text-bz-muted mt-5">On a bigger plan</h3>
+          <h3 className="text-[14px] font-medium text-bz-muted mt-5">On a bigger plan</h3>
           {list(locked)}
         </>
       )}
@@ -203,12 +203,10 @@ export default function Today() {
   const first = (plans.data?.plans || [])[0];
   const firstName = (user?.name || "").split(" ")[0];
   return (
-    <div className="space-y-5 md:space-y-6">
-      <header>
-        <p className="text-[15px] sm:text-[16px] text-bz-muted">{istLongToday()}</p>
-        <h1 className="font-bzdisplay text-[31px] sm:text-[39px] lg:text-[44px] font-bold leading-[1.05] tracking-[-0.01em] mt-0.5">
-          {greeting()}{firstName ? `, ${firstName}` : ""}
-        </h1>
+    <div className="space-y-3 md:space-y-4">
+      <header className="pb-1 md:pb-2">
+        <h1 className="font-bzdisplay text-[28px] lg:text-[32px] font-medium leading-[1.15]">{greeting()}{firstName ? `, ${firstName}` : ""}</h1>
+        <p className="mt-1 text-[15px] text-bz-muted">{istLongToday()}{pulse.data?.as_of ? `. Prices updated ${ago(pulse.data.as_of)}.` : ""}</p>
       </header>
 
       <CrashNotice crash={coach.data?.crash} />
@@ -219,14 +217,17 @@ export default function Today() {
         <ErrorCard error={pulse.error} onRetry={() => pulse.refetch()} what="market data" />
       ) : (
         <>
-          <CycleDial cycle={pulse.data?.cycle} />
-          <MarketStrip pulse={pulse.data} />
+          <PriceTiles coins={pulse.data?.coins} />
+          <div className="grid gap-3 md:gap-4 lg:grid-cols-12">
+            <div className="lg:col-span-8"><CycleDial cycle={pulse.data?.cycle} /></div>
+            <div className="lg:col-span-4 grid gap-3 md:gap-4 sm:grid-cols-3 lg:grid-cols-1" data-testid="market-pulse"><MarketCards p={pulse.data} /></div>
+          </div>
         </>
       )}
 
-      <div className="grid gap-5 md:gap-6 lg:grid-cols-12 items-start">
+      <div className="grid gap-3 md:gap-4 lg:grid-cols-12">
         {plans.isLoading && !coach.data
-          ? <section className="lg:col-span-7 rounded-bzcard bg-bz-card border border-bz-line p-5"><Skeleton lines={3} /></section>
+          ? <section className="lg:col-span-7 rounded-bzcard bg-bz-card p-5"><Skeleton lines={3} /></section>
           : <GoalGroup goal={coach.data?.goal} plan={first} />}
         <WhatChanged canRadar={canRadar} unread={inbox.data?.unread || 0} />
       </div>

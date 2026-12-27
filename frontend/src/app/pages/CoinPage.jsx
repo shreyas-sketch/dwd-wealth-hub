@@ -84,7 +84,7 @@ function Forecast({ symbol, verdict }) {
           <div>
             <div className="text-[12px] text-bz-muted">Expected in {f.horizon_days || h} days</div>
             <div className="flex items-baseline gap-2 flex-wrap">
-              <span className="text-[28px] font-semibold tabular">{usd(f.expected_price_usd)}</span>
+              <span className="text-[28px] font-medium tabular">{usd(f.expected_price_usd)}</span>
               <Move v={f.expected_move_pct} />
             </div>
             <div className="text-[14px] text-bz-muted">Range {usd(f.low_usd)} – {usd(f.high_usd)} · from {usd(f.last_price_usd)} now</div>
@@ -120,12 +120,12 @@ function Debate({ symbol }) {
   const go = () => { track("tool_opened", { tool: "debate", symbol }); run(async () => (await api.post("/verdicts/debate", { symbol }, { _silentGate: true })).data); };
   const d = s.data;
   const side = (title, tone, pts) => (
-    <div className="rounded-bzbtn border border-bz-line bg-bz-panel px-3.5 py-3">
-      <div className={`text-[14px] font-semibold ${tone}`}>{title}</div>
+    <div className="rounded-bzbtn bg-bz-inset px-4 py-3">
+      <div className={`text-[14px] font-medium ${tone}`}>{title}</div>
       {(pts || []).length ? (
         <ul className="mt-2 space-y-2.5">
           {pts.map((p, i) => (
-            <li key={i}><p className="text-[15px] font-semibold">{p.point || p}</p>{p.evidence && <p className="text-[13.5px] text-bz-muted mt-0.5">{p.evidence}</p>}</li>
+            <li key={i}><p className="text-[15px] font-medium">{p.point || p}</p>{p.evidence && <p className="text-[13px] text-bz-muted mt-0.5">{p.evidence}</p>}</li>
           ))}
         </ul>
       ) : <p className="text-[14px] text-bz-muted mt-2">No points.</p>}
@@ -151,7 +151,7 @@ function Debate({ symbol }) {
             <Card inset>
               <Label className="mb-1.5">The chair's call</Label>
               <div className="flex items-center gap-2 flex-wrap">
-                <span className={`font-bzserif text-[26px] font-semibold leading-none ${VERDICT_TEXT[d.chair.verdict] || ""}`}>{d.chair.verdict}</span>
+                <span className={`font-bzdisplay text-[24px] font-medium leading-none ${VERDICT_TEXT[d.chair.verdict] || ""}`}>{d.chair.verdict}</span>
                 {d.chair.confidence != null && <span className="text-[14px] text-bz-muted">{d.chair.confidence}% confidence</span>}
               </div>
               {d.chair.call && <p className="text-[15px] mt-2">{d.chair.call}</p>}
@@ -183,16 +183,16 @@ export default function CoinPage() {
       <header className="flex items-start gap-3">
         <CoinBadge symbol={symbol} size={48} />
         <div className="min-w-0 flex-1">
-          <h1 className="font-bzdisplay text-[31px] sm:text-[39px] font-bold leading-[1.05]">{name}</h1>
-          {name !== symbol && <p className="text-[15px] font-semibold text-bz-muted">{symbol}</p>}
-          {(price != null || change != null) && <p className="text-[15px] mt-1"><span className="tabular font-semibold">{usd(price)}</span> <Move v={change} className="text-[14px]" /></p>}
+          <h1 className="font-bzdisplay text-[28px] sm:text-[32px] font-medium leading-[1.05]">{name}</h1>
+          {name !== symbol && <p className="text-[15px] font-medium text-bz-muted">{symbol}</p>}
+          {(price != null || change != null) && <p className="text-[15px] mt-1"><span className="tabular font-medium">{usd(price)}</span> <Move v={change} className="text-[14px]" /></p>}
         </div>
         <WatchStar symbol={symbol} watched={v?.watched} wl={wl} />
       </header>
 
       {q.isLoading ? <SkeletonCard lines={4} /> : q.isError ? (
         q.error?.response?.status === 404
-          ? <Card inset><p className="text-[15px]">We don't have a verdict for {symbol}. Verdicts cover the top coins by size. Try <Link to="/app/xray" className="font-semibold text-bz-accent">Coin X-Ray</Link> to check any coin.</p></Card>
+          ? <Card inset><p className="text-[15px]">We don't have a verdict for {symbol}. Verdicts cover the top coins by size. Try <Link to="/app/xray" className="font-medium text-bz-ink underline decoration-bz-gold decoration-2 underline-offset-4 hover:decoration-bz-ink">Coin X-Ray</Link> to check any coin.</p></Card>
           : <ErrorCard error={q.error} onRetry={() => q.refetch()} what="this coin" />
       ) : (
         <div className="grid gap-5 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] items-start">
@@ -202,7 +202,7 @@ export default function CoinPage() {
               {v ? (
                 <>
                   <div className="flex items-baseline gap-3 flex-wrap">
-                    <span className={`font-bzdisplay text-[44px] leading-none font-bold ${VERDICT_TEXT[v.verdict] || ""}`}>{v.verdict}</span>
+                    <span className={`font-bzdisplay text-[36px] leading-none font-medium ${VERDICT_TEXT[v.verdict] || ""}`}>{v.verdict}</span>
                     {v.confidence != null && <span className="text-[15px] text-bz-muted">{v.confidence}% confidence</span>}
                   </div>
                   {v.changed_from && <div className="mt-2"><Chip tone="gold">Changed from {v.changed_from}</Chip></div>}
@@ -215,7 +215,7 @@ export default function CoinPage() {
             {(d.history || []).length > 0 && (
               <Card>
                 <Label>Verdict history</Label>
-                <ul className="divide-y divide-bz-line">
+                <ul className="divide-y divide-bz-line max-h-[420px] overflow-y-auto pr-2" tabIndex={0} aria-label="Verdict history">
                   {d.history.slice(0, 30).map((h) => (
                     <li key={h.date} className="flex items-center justify-between gap-3 py-2 text-[14px]">
                       <span className="text-bz-muted">{sdate(h.date)}</span><VerdictChip v={h.verdict} conf={h.confidence} />
