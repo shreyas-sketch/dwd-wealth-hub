@@ -3,7 +3,7 @@ coin, plus a "real or hype?" check on any pasted link or text.
 
 news {_id: hash(url), title, source, url, published_at, coins, summary, what_it_means, sentiment, fetched_at}
 A story the AI couldn't explain is kept with summary/what_it_means/sentiment null (and `raw`), shown as a headline and
-link, and explained on a later run.
+link, and explained on a later run. `about_crypto` false (gaming, AI and tech round-ups in the same feeds) hides a story.
 Feeds (RSS, live): CoinDesk, Cointelegraph, Decrypt. # NEEDS: confirm feed URLs once with network.
 """
 from __future__ import annotations
@@ -13,7 +13,7 @@ import hashlib
 import re
 import time
 import xml.etree.ElementTree as ET
-from datetime import timedelta
+from datetime import timedelta, timezone
 from email.utils import parsedate_to_datetime
 from typing import Optional
 
@@ -42,6 +42,7 @@ COIN_WORDS = {"BTC": ["bitcoin", "btc"], "ETH": ["ethereum", "ether", "eth"], "S
               "TON": ["toncoin", "ton"], "SUI": ["sui"], "PEPE": ["pepe"], "SHIB": ["shiba"], "LTC": ["litecoin"],
               "DOT": ["polkadot"], "USDT": ["tether", "usdt"]}
 KEEP_DAYS = 10
+NEW_PER_RUN = 40
 
 
 def tag_coins(text: str) -> list[str]:
@@ -85,6 +86,8 @@ def parse_rss(source: str, content: bytes) -> list[dict]:
             pub = parsedate_to_datetime(it.findtext("pubDate") or "")
         except Exception:  # noqa: BLE001
             pub = utcnow()
+        if pub.tzinfo is None:
+            pub = pub.replace(tzinfo=timezone.utc)
         if title and link:
             out.append({"title": title, "source": source, "url": link, "published_at": pub,
                         "coins": tag_coins(title + " " + desc), "raw": f"{title}. {desc}"})
@@ -120,10 +123,11 @@ class _Explainer:
             return None
         sys = ("Explain one crypto news item to an Indian beginner. `summary`: one or two plain sentences. "
                "`what_it_means`: one or two sentences on what it means for a long-term small investor — no buy/sell "
-               "instructions, no price predictions. `sentiment`: positive|negative|neutral for crypto prices.")
+               "instructions, no price predictions. `sentiment`: positive|negative|neutral for crypto prices. "
+               "`about_crypto`: false only when the story isn't about crypto, blockchains or money (say, a video game).")
         try:
             out = await llm.complete_json(task="news", system=sys, prompt=f"News: {raw[:900]}\nReturn "
-                                          '{"summary", "what_it_means", "sentiment"}.',
+                                          '{"summary", "what_it_means", "sentiment", "about_crypto"}.',
                                           fake=lambda: _fake_summary(title, sentiment))
         except llm.LLMError:
             self.failed += 1
@@ -133,7 +137,8 @@ class _Explainer:
         if not out.get("summary"):
             return None
         return {"summary": out["summary"], "what_it_means": out.get("what_it_means"),
-                "sentiment": out.get("sentiment") if out.get("sentiment") in ("positive", "negative", "neutral") else "neutral"}
+                "sentiment": out.get("sentiment") if out.get("sentiment") in ("positive", "negative", "neutral") else "neutral",
+                "about_crypto": out.get("about_crypto") is not False}
 
 
 async def job_fetch(ctx) -> dict:
@@ -144,9 +149,15 @@ async def job_fetch(ctx) -> dict:
     if mode == "off":
         return {"status": "off"}
     items = _fake_items(now) if mode == "fake" else await _fetch_rss()
+    # Newest first across all the sites. Taking the first 40 in site order left Decrypt out: the other two send 45.
+    # Stories past KEEP_DAYS would be deleted below and explained again on every run.
+    items = sorted((i for i in items if i["published_at"] >= now - timedelta(days=KEEP_DAYS)),
+                   key=lambda i: i["published_at"], reverse=True)
     added = 0
     ai = _Explainer()
-    for it in items[:40]:
+    for it in items:
+        if added >= NEW_PER_RUN:
+            break
         _id = hashlib.sha1(it["url"].encode()).hexdigest()[:20]
         if await d.news.find_one({"_id": _id}, {"_id": 1}):
             continue
@@ -174,9 +185,10 @@ async def job_fetch(ctx) -> dict:
 async def news(user: dict = Depends(user_dep())):
     await plans.require(db(), user, "news")
     mine = await user_coins(db(), user)
-    rows = [n async for n in db().news.find({}).sort("published_at", -1).limit(50)]
+    rows = [n async for n in db().news.find({"about_crypto": {"$ne": False}}).sort("published_at", -1).limit(50)]
     await events.track(db(), "news_viewed", user_id=str(user["_id"]))
-    return {"items": [{"id": n["_id"], "title": n["title"], "source": n["source"], "url": n["url"],
+    return {"your_coins": sorted(mine),
+            "items": [{"id": n["_id"], "title": n["title"], "source": n["source"], "url": n["url"],
                        "published_at": iso(n["published_at"]), "coins": n.get("coins") or [], "summary": n.get("summary"),
                        "what_it_means": n.get("what_it_means"), "sentiment": n.get("sentiment"),
                        "yours": bool(set(n.get("coins") or []) & mine)} for n in rows]}
