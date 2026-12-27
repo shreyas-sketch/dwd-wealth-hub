@@ -25,6 +25,8 @@ external cron. Brand from `BRAND_NAME` (default "Coinzeye").
   that includes a 2021 peak and 2022 drawdown so What If has a "worst start".
 - `kronos` (KRONOS_API_URL/KEY) for forecasts; else statistical forecast (drift + volatility band). Reuse Bullzeye's request shape if simple.
 - `goplus` (optional, no key) token security for contracts in X-Ray; fake.
+- `honeypotis`, `rugcheck`, `dexscreener` (optional, no key): X-Ray's simulated sell, Solana pool lock and trading pool
+  (`features/token_checks.py`); fake. Each can be switched off with `<NAME>_MODE=off`. Source names are never shown to members.
 - `news` RSS (CoinDesk, Cointelegraph, Decrypt); fake items.
 - `p2p` Binance P2P search endpoint + KuCoin P2P (unofficial, best-effort, mark NEEDS verify); fake.
 - `magiceden` Magic Eden's public Solana API (no key): collection floor prices and popular collections for the NFT & Game Finder; fake.

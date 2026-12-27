@@ -58,21 +58,39 @@ function FourChecks({ checks, verdict, user }) {
   );
 }
 
-// Day 2 scam check: who made it, who holds it, whether you can sell it (from the token security scan).
+const joinAnd = (xs) => (xs.length > 1 ? `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}` : xs[0]);
+
+// Day 2 scam check: who made it, who holds it, whether you can sell it, then what the owner can do and the trading
+// pool. A row we have no answer for says so or is left out; it is never shown as good news.
 function SafetyScan({ s }) {
   const venues = s.traded_on || [];
-  const where = venues.length > 1 ? `${venues.slice(0, -1).join(", ")} and ${venues[venues.length - 1]}` : venues[0];
-  const sell = s.can_sell === true ? (where ? `Yes, it trades on ${where}` : "Yes, no sell block found")
-    : s.can_sell === false ? "No, selling can be blocked" : "Couldn't tell";
+  const where = joinAnd(venues);
+  const sell = s.can_sell === true ? (where ? `Yes, it trades on ${where}` : s.sell_test === "passed" ? "Yes, our test sell went through" : "Yes, no sell block found")
+    : s.can_sell === false ? "No, selling can be blocked" : "Couldn't check";
+  const missing = s.scan_failed ? "Couldn't check right now" : "Not shown by the scan";
+  const tax = s.buy_tax_pct != null && s.sell_tax_pct != null ? `${+s.buy_tax_pct.toFixed(1)}% to buy, ${+s.sell_tax_pct.toFixed(1)}% to sell` : null;
+  const powers = s.owner_powers || [];
+  const owner = s.owner === "none" ? "No owner control found"
+    : powers.length ? `Can ${joinAnd(powers)}` : s.owner === "hidden" ? "The real owner is hidden"
+      : s.owner === "active" ? "Has an owner, no risky powers found" : "Couldn't check";
+  const trades = s.buys_24h != null && s.sells_24h != null ? `${s.buys_24h.toLocaleString("en-IN")} buys, ${s.sells_24h.toLocaleString("en-IN")} sells` : null;
+  const age = s.pool_age_days == null ? null : s.pool_age_days < 1 ? "Less than a day" : `${s.pool_age_days.toLocaleString("en-IN")} day${s.pool_age_days === 1 ? "" : "s"}`;
   const holds = [s.holders != null && `${Number(s.holders).toLocaleString("en-IN")} wallets`,
                  s.top10_pct != null && `top 10 hold ${Math.round(s.top10_pct)}%`].filter(Boolean).join(", ");
   const made = [s.creator && `Wallet ${s.creator}`, s.creator_pct != null && `still holds ${s.creator_pct}%`].filter(Boolean).join(", ");
   return (
     <Card data-testid="xray-safety">
       <Label>Token safety scan</Label>
-      <Fact k="Who made it" v={made || "Not shown by the scan"} />
-      <Fact k="Who holds it" v={holds || "Not shown by the scan"} />
+      <Fact k="Who made it" v={made || missing} />
+      <Fact k="Who holds it" v={holds || missing} />
       <Fact k="Can you sell it?" v={<span className={s.can_sell === false ? "text-bz-miss" : s.can_sell ? "text-bz-accent" : ""}>{sell}</span>} />
+      <Fact k="Trading tax" v={tax} />
+      <Fact k="What can the owner do?" v={owner} />
+      <Fact k="Money in its trading pools" v={s.liquidity_usd != null ? usdShort(s.liquidity_usd) : null} />
+      <Fact k="Pool locked" v={s.pool_locked_pct != null ? `${s.pool_locked_pct}%` : null} />
+      <Fact k="Pool trades in 24h" v={trades} />
+      <Fact k="Trading for" v={age} />
+      <p className="text-[13px] text-bz-muted mt-3">A clean scan means we found no warning signs. It doesn't prove a coin is genuine.</p>
     </Card>
   );
 }
