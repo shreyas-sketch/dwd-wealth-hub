@@ -95,7 +95,7 @@ function useNavState(user, plan) {
 }
 
 function initialOf(user) {
-  return (user?.name || user?.phone || "?").replace(/^\+91/, "").slice(0, 1).toUpperCase();
+  return (user?.name || user?.phone || "?").replace(/^\+(91)?/, "").slice(0, 1).toUpperCase();
 }
 
 function MenuBody({ onGo, user, plan, unread, onLogout, density = "full" }) {

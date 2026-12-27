@@ -11,10 +11,13 @@ from typing import Literal, Optional
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
+from pymongo.errors import DuplicateKeyError
 
 import appsettings
 import market
 import plans
+from accounts.phone import InvalidPhone, normalise_mobile
+from accounts.routes import admin_phones
 from auth import public_user
 from core import flags
 from core.deps import admin_dep
@@ -444,6 +447,51 @@ async def set_status(user_id: str, body: StatusIn, admin: dict = Admin):
 
 
 # ------------------------------------------------------------------ control ----
+class PhoneIn(BaseModel):
+    phone: str = Field(..., max_length=20)
+    country: str = Field("IN", pattern="^[A-Za-z]{2}$")
+    swap: bool = False
+
+
+@router.post("/users/{user_id}/phone")
+async def change_phone(user_id: str, body: PhoneIn, admin: dict = Admin):
+    """Move a member to a new login number. Plan, history and everything else follow the account, not the number.
+
+    If the new number already has an account (the member logged in with it first and got a second, empty one), the
+    answer is 409 phone_taken with that account; sending swap=true exchanges the two numbers, so nothing is deleted.
+    Admin accounts are refused: their numbers are set in ADMIN_PHONES."""
+    u = await _user(user_id)
+    d = db()
+    try:
+        phone = normalise_mobile(body.phone, body.country)
+    except InvalidPhone as e:
+        raise HTTPException(status_code=400, detail={"code": "invalid_phone", "msg": str(e)})
+    old = u.get("phone")
+    if u.get("role") == "admin" or phone in admin_phones():
+        raise HTTPException(status_code=400, detail={"code": "admin_phone", "msg": "Admin numbers can't be changed here."})
+    if phone == old:
+        raise HTTPException(status_code=400, detail={"code": "same_phone", "msg": "This is already the member's number."})
+    other = await d.users.find_one({"phone": phone})
+    if other and other.get("role") == "admin":
+        raise HTTPException(status_code=400, detail={"code": "admin_phone", "msg": "Admin numbers can't be changed here."})
+    if other and not body.swap:
+        raise HTTPException(status_code=409, detail={
+            "code": "phone_taken", "msg": "Another account already uses this number.",
+            "other": {"id": str(other["_id"]), "name": other.get("name"), "created_at": iso(other.get("created_at"))}})
+    try:
+        if other:                                 # phone is unique, so free it before giving it to this member
+            await d.users.update_one({"_id": other["_id"], "phone": phone}, {"$unset": {"phone": ""}})
+        await d.users.update_one({"_id": u["_id"]}, {"$set": {"phone": phone}, "$unset": {"phone_verified_at": ""}})
+    except DuplicateKeyError:                     # someone signed up with the number in between
+        raise HTTPException(status_code=409, detail={"code": "phone_taken", "msg": "Another account just took this number. Try again."})
+    if other and old:
+        await d.users.update_one({"_id": other["_id"]}, {"$set": {"phone": old}, "$unset": {"phone_verified_at": ""}})
+    await d.admin_actions.insert_one({"action": "phone_changed", "user_id": user_id, "old": old, "new": phone,
+                                      "swapped_with": str(other["_id"]) if other else None,
+                                      "by": str(admin["_id"]), "at": iso(utcnow())})
+    return await user_detail(user_id, admin)
+
+
 @router.get("/flags")
 async def get_flags(_: dict = Admin):
     await flags.refresh(db(), force=True)

@@ -50,9 +50,9 @@ export function AuthProvider({ children }) {
     return () => window.removeEventListener(UNAUTH_EVENT, onUnauth);
   }, []);
 
-  const requestOtp = useCallback(async (phone, channel = "auto") => {
+  const requestOtp = useCallback(async ({ country, phone }, channel = "auto") => {
     try {
-      const { data } = await api.post("/auth/otp/request", { phone, channel });
+      const { data } = await api.post("/auth/otp/request", { phone, country, channel });
       return { ok: true, ...data };
     } catch (e) {
       const d = e?.response?.data?.detail;
@@ -60,9 +60,9 @@ export function AuthProvider({ children }) {
     }
   }, []);
 
-  const verifyOtp = useCallback(async ({ challengeId, phone, code, name, utm, deviceId }) => {
+  const verifyOtp = useCallback(async ({ challengeId, country, phone, code, name, utm, deviceId }) => {
     try {
-      const body = { challenge_id: challengeId, phone, code, utm: utm || {}, device_id: deviceId || null };
+      const body = { challenge_id: challengeId, phone, country, code, utm: utm || {}, device_id: deviceId || null };
       if (name && name.trim()) body.name = name.trim();
       const { data } = await api.post("/auth/otp/verify", body);
       await refreshMe();

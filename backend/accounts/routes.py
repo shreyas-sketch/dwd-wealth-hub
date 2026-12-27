@@ -1,7 +1,7 @@
 """Mobile OTP login that also signs people up (adapted from Bullzeye accounts/routes.py).
 
-POST /api/auth/otp/request  {phone, channel?}                      → {challenge_id, channel, sent_to, expires_in, resend_in, is_new, dev_code?}
-POST /api/auth/otp/verify   {challenge_id, phone, code, name?, utm?, device_id?} → {user, is_new} + cookies
+POST /api/auth/otp/request  {phone, country?, channel?}                      → {challenge_id, channel, sent_to, expires_in, resend_in, is_new, dev_code?}
+POST /api/auth/otp/verify   {challenge_id, phone, country?, code, name?, utm?, device_id?} → {user, is_new} + cookies
 PATCH /api/auth/profile     {name?, email?}                         → {user}
 
 Unlike Bullzeye, a new number gets an account on verify: webinar attendees scan the
@@ -29,7 +29,7 @@ from growth.clock import utcnow
 
 from . import otp_service
 from .otp_providers import ConsoleSender, Senders, build_senders
-from .phone import InvalidPhone, mask, normalise_in_mobile
+from .phone import InvalidPhone, mask, normalise_mobile
 
 log = logging.getLogger("accounts.routes")
 router = APIRouter(prefix="/auth", tags=["auth-otp"])
@@ -123,12 +123,14 @@ def client_ip(request: Request) -> str:
 
 class OtpRequestIn(BaseModel):
     phone: str = Field(..., max_length=20)
+    country: str = Field("IN", pattern="^[A-Za-z]{2}$")     # ISO code of the country picked on the form
     channel: Literal["auto", "sms", "whatsapp"] = "auto"
 
 
 class OtpVerifyIn(BaseModel):
     challenge_id: str = Field(..., max_length=64)
     phone: str = Field(..., max_length=20)
+    country: str = Field("IN", pattern="^[A-Za-z]{2}$")     # ISO code of the country picked on the form
     code: str = Field(..., max_length=8)
     name: Optional[str] = Field(None, max_length=80)
     utm: dict = Field(default_factory=dict)
@@ -172,7 +174,7 @@ def admin_phones() -> set[str]:
 @router.post("/otp/request")
 async def otp_request(body: OtpRequestIn, request: Request, response: Response):
     try:
-        phone = normalise_in_mobile(body.phone)
+        phone = normalise_mobile(body.phone, body.country)
     except InvalidPhone as e:
         raise HTTPException(status_code=400, detail={"code": "invalid_phone", "msg": str(e)})
     anon = events.ensure_anon_cookie(request, response)
@@ -223,7 +225,7 @@ async def otp_verify(body: OtpVerifyIn, request: Request, response: Response):
     from auth import public_user, set_auth_cookies
     db = _db()
     try:
-        phone = normalise_in_mobile(body.phone)
+        phone = normalise_mobile(body.phone, body.country)
     except InvalidPhone as e:
         raise HTTPException(status_code=400, detail={"code": "invalid_phone", "msg": str(e)})
     anon = events.anon_id_from(request)
