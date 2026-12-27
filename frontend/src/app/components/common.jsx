@@ -118,12 +118,6 @@ export function Gate({ feature, children, header = null }) {
   );
 }
 
-export function PlanChip({ plan }) {
-  if (!plan) return null;
-  const tone = plan.plan === "pro" ? "solid" : plan.plan === "lite" ? "gold" : "muted";
-  return <Chip tone={tone}>{plan.label || PLAN_LABEL[plan.plan] || "Free"}{plan.source === "trial" ? " · trial" : plan.source === "event" ? " · workshop pass" : ""}</Chip>;
-}
-
 // ---- Watchlist ---------------------------------------------------------------
 export function useWatchlist() {
   const can = useFeature("watchlist");

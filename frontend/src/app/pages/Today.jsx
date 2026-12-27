@@ -6,14 +6,14 @@
 //   crash notice (only during a fall)
 //   four coin prices                       ← components/Pulse.jsx PriceTiles
 //   cycle dial (wide) | mood, market size, ETF money
-//   your goal (wide) | what changed (verdicts, radar, inbox)
+//   your goal (wide) | what changed (alerts, verdicts, top news, next event, radar)
 //   tools list (phone only: the rail or sidebar lists the same tools on a tablet or computer)
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle, ChevronRight, Lock } from "lucide-react";
 import { api } from "@/lib/api";
 import { useAuth, useFeature } from "@/context/AuthContext";
-import { ago, inr, istHour, istLongToday, venueName } from "@/lib/format";
+import { ago, daysUntil, inr, istHour, istLongToday, venueName } from "@/lib/format";
 import { NAV_MAIN, NAV_PRO } from "../components/AppShell";
 import CycleDial from "../components/CycleDial";
 import { MarketCards, PriceTiles, usePulse } from "../components/Pulse";
@@ -58,7 +58,7 @@ function CrashNotice({ crash }) {
 function GoalGroup({ goal, plan }) {
   const g = goal || (plan ? {
     name: plan.goal_name, target_inr: plan.target_inr, value_inr: plan.goal_progress?.value_inr,
-    pct: plan.goal_progress?.pct, source: plan.goal_progress?.source, practice: plan.practice,
+    monthly_inr: plan.monthly_inr, pct: plan.goal_progress?.pct, source: plan.goal_progress?.source, practice: plan.practice,
   } : null);
   if (!g) {
     return (
@@ -72,16 +72,22 @@ function GoalGroup({ goal, plan }) {
   // Only a linked exchange counts towards the goal; practice money is shown on its own line (5 Dec).
   if (g.source !== "portfolio") {
     const pr = g.practice;
+    const monthly = Number(g.monthly_inr ?? plan?.monthly_inr) || 0;
     return (
       <Group title="Your goal" className="lg:col-span-7" testid="goal-card" action={<Link to="/app/plan" className={linkCls}>Open plan</Link>}>
         <p className="text-[16px] text-bz-muted mt-1">{g.name || "My goal"}</p>
-        <p className="mt-3 font-bzdisplay text-[32px] font-medium leading-none tabular">{inr(g.target_inr)}</p>
-        {pr ? (
-          <p className="text-[15px] mt-4" data-testid="goal-practice">Practice money: <b className="tabular">{inr(pr.value_inr)}</b>
-            {pr.pnl_pct != null && <span className={`tabular ${pr.pnl_pct < 0 ? "text-bz-miss" : "text-bz-accent"}`}> ({pr.pnl_pct > 0 ? "+" : pr.pnl_pct < 0 ? "−" : ""}{Math.abs(Number(pr.pnl_pct)).toFixed(1)}% since you started)</span>}</p>
-        ) : null}
-        <p className="text-[13px] text-bz-muted mt-auto pt-3 max-w-[60ch]">
-          {pr ? "Practice money doesn't count towards your goal. Link an exchange to track real progress." : "Start Paper Money to practise, or link an exchange to track real progress."}
+        <dl className="mt-3 flex flex-wrap gap-x-10 gap-y-4">
+          <div><dt className="text-[13px] text-bz-muted">Target</dt><dd className="mt-1 text-[28px] font-medium leading-none tabular">{inr(g.target_inr)}</dd></div>
+          {monthly > 0 && <div><dt className="text-[13px] text-bz-muted">Your plan, each month</dt><dd className="mt-1 text-[28px] font-medium leading-none tabular">{inr(monthly)}</dd></div>}
+          {pr && <div data-testid="goal-practice"><dt className="text-[13px] text-bz-muted">Practice money</dt><dd className="mt-1 text-[28px] font-medium leading-none tabular">{inr(pr.value_inr)}</dd>
+            {pr.pnl_pct != null && <dd className={`mt-1.5 text-[13px] tabular ${pr.pnl_pct < 0 ? "text-bz-miss" : "text-bz-accent"}`}>{pr.pnl_pct > 0 ? "+" : pr.pnl_pct < 0 ? "−" : ""}{Math.abs(Number(pr.pnl_pct)).toFixed(1)}% since you started</dd>}</div>}
+        </dl>
+        <div className="mt-5 flex flex-wrap gap-2">
+          {!pr && <LinkButton to="/app/plan?tab=paper" data-testid="goal-start-paper">Start Paper Money</LinkButton>}
+          <LinkButton to="/app/autopilot" variant="secondary">Link an exchange</LinkButton>
+        </div>
+        <p className="text-[13px] text-bz-muted mt-3 max-w-[60ch]">
+          {pr ? "Practice money doesn't count towards your goal. Link an exchange to track real progress." : "Practise with ₹1,00,000 of paper money, or link an exchange to track real progress."}
         </p>
       </Group>
     );
@@ -119,12 +125,22 @@ function Row({ to, title, sub, right }) {
 }
 
 function WhatChanged({ canRadar, unread }) {
+  const canNews = useFeature("news");
+  const canCal = useFeature("calendar");
+  const news = useQuery({ queryKey: ["news"], queryFn: async () => (await api.get("/news", { _silentGate: true })).data, enabled: canNews, staleTime: 5 * 60_000 });
+  const cal = useQuery({ queryKey: ["calendar"], queryFn: async () => (await api.get("/calendar", { params: { days: 60 }, _silentGate: true })).data, enabled: canCal, staleTime: 5 * 60_000 });
+  const ready = (news.data?.items || []).filter((n) => n.summary && Date.now() - new Date(n.published_at) < 2 * 86400000);
+  const top = ready.find((n) => n.yours) || ready[0];
+  // The next event in the coming week, one on their own coins first.
+  const week = (cal.data?.items || []).filter((e) => { const n = daysUntil(e.date); return n != null && n >= 0 && n <= 7; });
+  const next = week.find((e) => e.yours) || week.find((e) => e.impact === "high");
+  const inDays = next ? daysUntil(next.date) : null;
   const verdicts = useQuery({ queryKey: ["verdicts-today"], queryFn: async () => (await api.get("/verdicts/today")).data });
   const radar = useQuery({ queryKey: ["radar"], queryFn: async () => (await api.get("/radar", { _silentGate: true })).data, enabled: canRadar });
   const changed = (verdicts.data?.coins || []).filter((c) => c.changed_from);
-  const fresh = (radar.data?.items || []).slice(0, 2);
+  const fresh = (radar.data?.items || []).slice(0, 1);
   return (
-    <Group title="What changed" className="lg:col-span-5" testid="what-changed">
+    <Group title="What's new" className="lg:col-span-5" testid="what-changed">
       {verdicts.isLoading ? <Skeleton lines={3} className="mt-3" /> : (
         <ul className="mt-1 divide-y divide-bz-line">
           {unread > 0 && (
@@ -138,6 +154,8 @@ function WhatChanged({ canRadar, unread }) {
           {changed.length === 0 && !verdicts.isError && (
             <Row to="/app/verdicts" title="No verdict changed today" sub="See the daily call on the top 10 coins" right={<ChevronRight className="w-5 h-5 text-bz-muted" aria-hidden />} />
           )}
+          {top && <Row to="/app/news" title={top.title} sub={top.yours ? `News on ${(top.coins || []).slice(0, 3).join(", ")}` : "Top story in the News Decoder"} right={<ChevronRight className="w-5 h-5 text-bz-muted shrink-0" aria-hidden />} />}
+          {next && <Row to="/app/calendar" title={next.title} sub={`${inDays === 0 ? "Today" : inDays === 1 ? "Tomorrow" : `In ${inDays} days`}${next.yours ? ", on your coins" : ""}`} right={<ChevronRight className="w-5 h-5 text-bz-muted shrink-0" aria-hidden />} />}
           {canRadar && fresh.map((r) => (
             <Row key={r.id || r.symbol} to="/app/radar" title={`${r.name || r.symbol} ${r.kind === "new_listing" ? "listed" : "is trending"}`}
               sub={r.kind === "new_listing" && r.venue ? `New on ${venueName(r.venue).replace(" · ", " and ")}` : "On the Early Coin Radar"}
@@ -147,7 +165,7 @@ function WhatChanged({ canRadar, unread }) {
       )}
       {!canRadar && (
         <p className="text-[14px] text-bz-muted mt-3 pt-3 border-t border-bz-line">
-          New listings and trending coins show up here on the ₹5,000 plan. <Link to="/app/plans" className={linkCls}>See plans</Link>
+          Top news, events, new listings and trending coins show up here on the ₹5,000 plan. <Link to="/app/plans" className={linkCls}>See plans</Link>
         </p>
       )}
     </Group>
@@ -225,7 +243,7 @@ export default function Today() {
         </>
       )}
 
-      <div className="grid gap-3 md:gap-4 lg:grid-cols-12">
+      <div className="grid grid-cols-1 gap-3 md:gap-4 lg:grid-cols-12">
         {plans.isLoading && !coach.data
           ? <section className="lg:col-span-7 rounded-bzcard bg-bz-card p-5"><Skeleton lines={3} /></section>
           : <GoalGroup goal={coach.data?.goal} plan={first} />}

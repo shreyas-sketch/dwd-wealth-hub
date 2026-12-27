@@ -3,12 +3,11 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api, apiError } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
-import { ThemeToggle, useTheme } from "@/context/ThemeContext";
+import { useTheme } from "@/context/ThemeContext";
 import { daysUntil, hdate } from "@/lib/format";
 import { PLAN_LABEL } from "@/lib/features";
 import brand from "@/brand";
-import { Button, Card, Field, Input, Label, LinkButton, Meter, OkLine, PageHeader } from "../components/ui";
-import { PlanChip } from "../components/common";
+import { Button, Card, Chip, Field, Input, Label, LinkButton, Meter, OkLine, PageHeader, Segmented } from "../components/ui";
 import { useConfirm } from "../components/Confirm";
 
 const USAGE_NAME = { xray: "Coin X-Ray checks", forecast: "Forecasts", debate: "Debates", chart: "Chart reads", ask: `Questions to ${brand.coach} AI` };
@@ -67,21 +66,21 @@ function PlanDetails() {
     } catch (e) { setErr(apiError(e)); } finally { setBusy(false); }
   };
   const limits = Object.entries(p.limits || {});
+  const open = limits.length > 0 && limits.every(([, u]) => u && u.limit == null);     // nothing to ration: one plain line each, no meters
   return (
     <Card>
       <Label>Your plan</Label>
       <div className="flex items-center gap-2 flex-wrap">
-        <span className="font-bzdisplay text-[24px] font-medium">{p.label || PLAN_LABEL[p.plan] || "Free"}</span>
-        <PlanChip plan={p} />
+        <span className="text-[24px] font-medium">{p.label || PLAN_LABEL[p.plan] || "Free"}</span>
+        {trialLeft != null && <Chip tone={trialLeft <= 1 ? "bear" : "gold"}>{trialLeft <= 0 ? "Trial ends today" : `${trialLeft} day${trialLeft === 1 ? "" : "s"} left`}</Chip>}
       </div>
       <p className="text-[14px] text-bz-muted mt-1">
-        {SOURCE[p.source] || ""}
-        {trialLeft != null ? ` · ends in ${trialLeft} day${trialLeft === 1 ? "" : "s"} (${hdate(p.trial_ends_at)})` : ""}
-        {p.paid_until ? (p.cancelling ? ` · cancelled, ends ${hdate(p.paid_until)}` : ` · renews ${hdate(p.paid_until)}`) : ""}
+        {[p.label === "Free" && p.source === "free" ? "" : SOURCE[p.source], trialLeft != null && `ends ${hdate(p.trial_ends_at)}, then you move to Free`,
+          p.paid_until && (p.cancelling ? `cancelled, ends ${hdate(p.paid_until)}` : `renews ${hdate(p.paid_until)}`)].filter(Boolean).join(", ")}
       </p>
       {limits.length > 0 && (
         <div className="mt-5 space-y-3" data-testid="usage-meters">
-          <Label className="mb-0">This month's usage</Label>
+          <Label className="mb-0">Used this month{open ? <span className="font-normal text-bz-muted">, no limits on your plan</span> : ""}</Label>
           {limits.map(([k, u]) => {
             const used = Number(u?.used) || 0;
             const lim = u?.limit;
@@ -90,7 +89,7 @@ function PlanDetails() {
               <div key={k}>
                 <div className="flex justify-between text-[14px]">
                   <span>{USAGE_NAME[k] || k}</span>
-                  <span className="tabular text-bz-muted">{none ? "Not on your plan" : lim == null ? `${used} · unlimited` : `${used} of ${lim}`}</span>
+                  <span className="tabular text-bz-muted">{none ? "Not on your plan" : lim == null ? (open ? used : `${used}, no limit`) : `${used} of ${lim}`}</span>
                 </div>
                 {!none && lim != null && <Meter value={(used / lim) * 100} tone={used >= lim ? "miss" : "accent"} className="mt-1" label={USAGE_NAME[k] || k} />}
               </div>
@@ -110,11 +109,11 @@ function PlanDetails() {
 
 export default function Account() {
   const { logout, user } = useAuth();
-  const { theme } = useTheme();
+  const { theme, setTheme } = useTheme();
   const nav = useNavigate();
   return (
-    <div className="space-y-4">
-      <PageHeader title="Account" />
+    <div className="space-y-5">
+      <PageHeader title="Account" sub="Your plan, your details and how the app looks." />
       <div className="grid gap-4 md:grid-cols-2 items-start">
         <PlanDetails />
         <Profile />
@@ -122,8 +121,7 @@ export default function Account() {
       <Card>
         <Label>Look</Label>
         <div className="flex items-center justify-between gap-3">
-          <span className="text-[15px]">{theme === "dark" ? "Dark mode" : "Light mode"}</span>
-          <ThemeToggle />
+          <Segmented value={theme} onChange={setTheme} label="Look" testid="account-theme" className="w-full max-w-[300px]" options={[{ value: "light", label: "Light" }, { value: "dark", label: "Dark" }]} />
         </div>
       </Card>
       {user?.role === "admin" && <Link to="/admin" className="block text-[15px] font-medium text-bz-ink underline decoration-bz-gold decoration-2 underline-offset-4 hover:decoration-bz-ink">Open the admin panel</Link>}
