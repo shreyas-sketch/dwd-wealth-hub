@@ -1,6 +1,6 @@
 # Coinzeye — developer handover (3 Nov 2026)
 
-A new, separate app for the DWD crypto funnel. It is built on Bullzeye's code, with its own look (near-black frame, white cards, one orange accent).
+A new, separate app for the DWD crypto funnel. It is built on Bullzeye's code, with its own look (indigo frame, white cards, one orange accent).
 
 - **Status:** runs end to end on sample data.
 - **Tests:** 102 backend tests pass (`cd backend && python -m pytest -q`).

@@ -44,7 +44,7 @@ const NAV_ACCOUNT = [
 const BAR = [NAV_MAIN[0], NAV_MAIN[1], NAV_MAIN[2], NAV_MAIN[3]];
 const RAIL = NAV_MAIN;
 
-// Everything in the frame (sidebar, rail, top bar, drawer, bottom bar) sits on the near-black shell in both themes.
+// Everything in the frame (sidebar, rail, top bar, drawer, bottom bar) sits on the indigo shell in both themes.
 const iconBtn = "w-10 h-10 grid place-items-center rounded-full bg-white/[0.07] text-bz-hero-ink hover:bg-white/[0.14]";
 
 // Three densities of the same item:
@@ -66,7 +66,7 @@ function NavItem({ item, onGo, locked, badge, density = "full" }) {
   const compact = density === "compact";
   return (
     <NavLink to={to} end={end} onClick={onGo} data-testid={`nav-${key}`} title={compact ? sub : undefined}
-      className={({ isActive }) => `relative flex items-center gap-3 px-3 rounded-[10px] ${compact ? "py-1.5 min-h-[38px]" : "py-2.5 min-h-[48px]"} ${isActive ? "bg-white/[0.1]" : "hover:bg-white/[0.06]"}`}>
+      className={({ isActive }) => `relative flex items-center gap-3 px-3 rounded-[10px] ${compact ? "py-1 min-h-[36px]" : "py-2.5 min-h-[48px]"} ${isActive ? "bg-white/[0.1]" : "hover:bg-white/[0.06]"}`}>
       {({ isActive }) => (
         <>
           <Icon className={`w-[18px] h-[18px] shrink-0 ${isActive ? "text-bz-gold" : "text-bz-hero-muted"}`} strokeWidth={1.75} aria-hidden />
@@ -123,7 +123,7 @@ function MenuBody({ onGo, user, plan, unread, onLogout, density = "full" }) {
   return (
     <div className="flex flex-col h-full min-h-0">
       <Link to="/app" onClick={onGo} className={`px-2 ${onGo ? "mr-12" : ""}`} aria-label={`${brand.name} home`}><Logo onHero /></Link>
-      <nav aria-label="Main" className="mt-6 flex flex-col gap-0.5 overflow-y-auto no-scrollbar -mx-1 px-1 pb-2 flex-1 min-h-0">
+      <nav aria-label="Main" className="mt-6 flex flex-col gap-0.5 overflow-y-auto no-scrollbar cz-fade-end -mx-1 px-1 pb-7 flex-1 min-h-0">
         {NAV_MAIN.map((i) => <NavItem key={i.to} item={i} onGo={onGo} locked={locked(i)} density={density} />)}
         <GroupLabel compact={compact}>On the ₹5,000 plan</GroupLabel>
         {NAV_PRO.map((i) => <NavItem key={i.to} item={i} onGo={onGo} locked={locked(i)} density={density} />)}

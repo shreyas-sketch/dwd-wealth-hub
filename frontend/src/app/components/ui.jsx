@@ -1,4 +1,4 @@
-// Small primitives: white cards without borders on a grey canvas, black pill buttons, medium-weight headings,
+// Small primitives: white cards without borders on a grey canvas, indigo pill buttons, medium-weight headings,
 // sentence-case labels, light + dark through the --bz-* tokens.
 import { Link } from "react-router-dom";
 import { AlertTriangle, Loader2, RotateCw } from "lucide-react";

@@ -3,20 +3,21 @@
 @tailwind utilities;
 
 /* ==== Coinzeye theme tokens ====
-   A near-black frame (`shell`) around a neutral grey work area with white cards. Black is the button colour and
-   the logo's orange (`gold`) is the only brand colour. Green and red are kept for up/down and safe/scam, nothing else.
+   An indigo frame (`shell`) around a cool grey work area with white cards. The same indigo is the text, button and
+   main-panel colour; the logo's orange (`gold`) is the accent. Green and red mean up/down and safe/scam, nothing else.
+   `s3` and `s4` are the lighter indigos in charts.
    Token names stay --bz-* so every screen follows. */
 :root,
 [data-theme="light"] {
-  --bz-shell: #191815;
-  --bz-bg: #f3f3f1;
+  --bz-shell: #1b1f4a;
+  --bz-bg: #f3f4f9;
   --bz-panel: #ffffff;
   --bz-card: #ffffff;
-  --bz-ink: #1c1b18;
-  --bz-muted: #68665f;
-  --bz-line: #e9e8e4;
-  --bz-line-strong: #d6d4ce;
-  --bz-inset: #f5f5f3;
+  --bz-ink: #1b1f4a;
+  --bz-muted: #5c6189;
+  --bz-line: #e1e3f0;
+  --bz-line-strong: #c9cce2;
+  --bz-inset: #f1f2fa;
   --bz-accent: #157a48;
   --bz-accent-deep: #0f6239;
   --bz-accent-tint: #e4f4ea;
@@ -26,84 +27,54 @@
   --bz-gold: #f08a0b;
   --bz-gold-deep: #9c5400;
   --bz-gold-tint: #fdf0de;
-  --bz-on-gold: #1c1b18;
-  --bz-btn: #1c1b18;
+  --bz-on-gold: #1b1f4a;
+  --bz-btn: #1b1f4a;
   --bz-on-btn: #ffffff;
-  --bz-hero: #1f1e1a;
-  --bz-hero-ink: #ffffff;
-  --bz-hero-muted: #aeaca4;
-  --bz-hero-line: rgba(255, 255, 255, 0.13);
-  --bz-scrim: rgba(20, 19, 16, 0.5);
+  --bz-hero: #1b1f4a;
+  --bz-hero-ink: #f5f6fb;
+  --bz-hero-muted: #aeb2d6;
+  --bz-hero-line: rgba(245, 246, 251, 0.16);
+  --bz-scrim: rgba(18, 20, 46, 0.5);
+  --bz-s3: #7f86cf;
+  --bz-s4: #c4c8ea;
   --card-shadow: none;
   --focus-ring: 0 0 0 2px var(--bz-bg), 0 0 0 4px #f08a0b;
   color-scheme: light;
 }
 
 [data-theme="dark"] {
-  --bz-shell: #0e0d0c;
-  --bz-bg: #181715;
-  --bz-panel: #211f1d;
-  --bz-card: #232220;
-  --bz-ink: #f4f3f0;
-  --bz-muted: #a9a69e;
-  --bz-line: #34322e;
-  --bz-line-strong: #4a4742;
-  --bz-inset: #2c2a27;
+  --bz-shell: #0d0f24;
+  --bz-bg: #12142e;
+  --bz-panel: #171a3a;
+  --bz-card: #1b1e40;
+  --bz-ink: #ecedfa;
+  --bz-muted: #a9adcf;
+  --bz-line: #2a2e57;
+  --bz-line-strong: #3f4577;
+  --bz-inset: #22264d;
   --bz-accent: #52c98a;
   --bz-accent-deep: #86dcae;
   --bz-accent-tint: rgba(82, 201, 138, 0.14);
-  --bz-on-accent: #10110e;
+  --bz-on-accent: #12142e;
   --bz-miss: #ff7d8e;
   --bz-miss-tint: rgba(255, 125, 142, 0.14);
   --bz-gold: #ff9f2e;
   --bz-gold-deep: #ffb661;
   --bz-gold-tint: rgba(255, 159, 46, 0.14);
-  --bz-on-gold: #1c1b18;
-  --bz-btn: #f4f3f0;
-  --bz-on-btn: #1c1b18;
-  --bz-hero: #0e0d0c;
-  --bz-hero-ink: #f4f3f0;
-  --bz-hero-muted: #a9a69e;
-  --bz-hero-line: rgba(255, 255, 255, 0.14);
-  --bz-scrim: rgba(0, 0, 0, 0.65);
-  --card-shadow: none;
-  --focus-ring: 0 0 0 2px var(--bz-bg), 0 0 0 4px #ff9f2e;
-  color-scheme: dark;
-}
-
-/* My Crypto Plan and Paper Money keep the earlier indigo. Setting the tokens here recolours the shared buttons,
-   inputs, bars and charts inside the section; the canvas and the frame around it stay neutral. */
-[data-theme="light"] .cz-indigo {
-  --bz-ink: #1b1f4a;
-  --bz-muted: #5c6189;
-  --bz-line: #e1e3f0;
-  --bz-line-strong: #c9cce2;
-  --bz-inset: #f1f2fa;
-  --bz-btn: #1b1f4a;
-  --bz-hero: #1b1f4a;
-  --bz-hero-ink: #f5f6fb;
-  --bz-hero-muted: #aeb2d6;
-  --bz-hero-line: rgba(245, 246, 251, 0.16);
-  --bz-s3: #7f86cf;
-  --bz-s4: #c4c8ea;
-}
-[data-theme="dark"] .cz-indigo {
-  --bz-ink: #ecedfa;
-  --bz-muted: #a9adcf;
-  --bz-card: #1b1e40;
-  --bz-line: #2a2e57;
-  --bz-line-strong: #3f4577;
-  --bz-inset: #22264d;
+  --bz-on-gold: #1b1f4a;
   --bz-btn: #ecedfa;
   --bz-on-btn: #12142e;
   --bz-hero: #252a63;
   --bz-hero-ink: #ecedfa;
   --bz-hero-muted: #b0b4dc;
   --bz-hero-line: rgba(236, 237, 250, 0.16);
+  --bz-scrim: rgba(6, 7, 20, 0.65);
   --bz-s3: #7f86cf;
   --bz-s4: #4d5496;
+  --card-shadow: none;
+  --focus-ring: 0 0 0 2px var(--bz-bg), 0 0 0 4px #ff9f2e;
+  color-scheme: dark;
 }
-.cz-indigo { color: var(--bz-ink); }
 
 html,
 body,
@@ -213,6 +184,8 @@ strong {
   .cz-hatch {
     background: repeating-linear-gradient(-45deg, var(--bz-line-strong) 0 1.5px, transparent 1.5px 5px), var(--bz-inset);
   }
+  /* A menu that scrolls fades out at the bottom instead of slicing an item in half. */
+  .cz-fade-end { mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent); }
   .no-scrollbar::-webkit-scrollbar { display: none; }
   .no-scrollbar { scrollbar-width: none; }
 }
