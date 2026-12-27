@@ -67,6 +67,13 @@ def _fake(amount: float) -> list[dict]:
     return out
 
 
+def _venue(venue: str, offers: list[dict], amount: float) -> Optional[dict]:
+    """Offers that take this amount, cheapest first. A limit the exchange didn't send (0) doesn't rule an offer out."""
+    fit = [o for o in offers if o["min_inr"] <= amount and (not o["max_inr"] or amount <= o["max_inr"])]
+    fit.sort(key=lambda o: o["price"])
+    return {"venue": venue, "best_price": fit[0]["price"], "offers": fit} if fit else None
+
+
 async def _binance(amount: float, c: httpx.AsyncClient) -> Optional[dict]:
     body = {"asset": "USDT", "fiat": "INR", "tradeType": "BUY", "page": 1, "rows": 10, "transAmount": str(int(amount)),
             "payTypes": [], "publisherType": None}
@@ -83,7 +90,7 @@ async def _binance(amount: float, c: httpx.AsyncClient) -> Optional[dict]:
                        "payment": [t.get("tradeMethodName") for t in adv.get("tradeMethods") or []][:3],
                        "safety": safety(comp, orders)})
     offers = [o for o in offers if o["price"] > 0]
-    return {"venue": "binance", "best_price": min(o["price"] for o in offers), "offers": offers[:5]} if offers else None
+    return _venue("binance", offers, amount)
 
 
 async def _kucoin(amount: float, c: httpx.AsyncClient) -> Optional[dict]:
@@ -100,14 +107,18 @@ async def _kucoin(amount: float, c: httpx.AsyncClient) -> Optional[dict]:
                        "payment": [p.get("payTypeCode") for p in it.get("adPayTypes") or []][:3],
                        "safety": safety(comp, orders)})
     offers = [o for o in offers if o["price"] > 0]
-    return {"venue": "kucoin", "best_price": min(o["price"] for o in offers), "offers": offers[:5]} if offers else None
+    return _venue("kucoin", offers, amount)
 
 
 async def rates(amount: float) -> dict:
     mode = vendor_mode("p2p")
     if mode == "off" or not is_on("P2P"):
         raise HTTPException(status_code=503, detail={"code": "off", "msg": "P2P rates are unavailable right now."})
-    key = f"{mode}:{int(amount // 1000)}"
+    # One entry per amount: sellers have limits, so ₹5,900 can't reuse the offers found for ₹5,000.
+    key = f"{mode}:{int(amount)}"
+    if len(_cache) > 500:
+        for k in [k for k, v in _cache.items() if time.time() - v[0] >= TTL]:
+            del _cache[k]
     hit = _cache.get(key)
     if hit and time.time() - hit[0] < TTL:
         return hit[1]

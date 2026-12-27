@@ -1,18 +1,21 @@
-// /app/nft-games — NFT & Game Finder. Two tabs (?tab=games | nfts):
+// /app/nft-games — NFT & Game Finder. Three tabs (?tab=games | coins | nfts):
 //   Games: crypto games to play and earn, each with its cost to start, how you earn, the game coin's price in rupees,
-//          X-Ray of the coin and the site, and a step checklist (tick → POST). Below: 8 game coins picked for the
+//          X-Ray of the coin and the site, and a step checklist (tick → POST).
+//   Game coins: 8 picked for the
 //          risk level of the member's plan (like the Airdrop Finder).
 //   NFTs:  collections worth knowing, each with what holders get, a risk note and the floor in its coin and in rupees
 //          (live from Magic Eden for Solana collections, else typed in by the team). Below: trending on Magic Eden.
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { AlertTriangle, CheckSquare, ExternalLink, Gamepad2, Globe, Image as ImageIcon, Lightbulb, Monitor, ScanSearch, ShieldCheck, Smartphone, Square } from "lucide-react";
+import { AlertTriangle, ExternalLink, Gamepad2, Globe, Image as ImageIcon, Monitor, ScanSearch, Smartphone } from "lucide-react";
 import { useFeature } from "@/context/AuthContext";
 import { api } from "@/lib/api";
 import { ago, hdate, inr, inrPrice } from "@/lib/format";
-import { Card, Chip, Disclaimer, Empty, Label, Loadable, Meter, PageHeader, Segmented } from "../components/ui";
+import { Card, Chip, Disclaimer, Empty, Label, Loadable, PageHeader, Segmented } from "../components/ui";
 import { CoinBadge, Gate, Move, XRAY } from "../components/common";
+import { Hero, HERO_COLORS, heroLink, SplitBar } from "../components/Hero";
+import Steps from "../components/Steps";
 
 const START = {
   free: { label: "Free to start", tone: "bull" },
@@ -57,9 +60,20 @@ function OutLink({ href, children }) {
   );
 }
 
-// One line on top (the list comes first on a phone); the full tips sit under the list.
-function Never({ children }) {
-  return <Card inset data-testid="nftgames-never"><p className="text-[14px]"><b>Never</b> {children}</p></Card>;
+// The panel each tab opens with: the finding, then the rule that keeps a wallet safe.
+function Top({ title, sub, never, children }) {
+  return (
+    <Hero data-testid="nftgames-top">
+      <div className={children ? "grid gap-x-12 gap-y-6 lg:grid-cols-2 lg:items-end" : ""}>
+        <div>
+          <h2 className="text-[24px] lg:text-[28px] font-medium leading-[1.2] max-w-[28ch]">{title}</h2>
+          <p className="mt-2.5 text-[15px] text-bz-hero-muted max-w-[60ch]">{sub}</p>
+        </div>
+        {children && <div>{children}</div>}
+      </div>
+      {never && <p className="mt-6 pt-4 border-t border-bz-hero-line text-[14px]" data-testid="nftgames-never"><b className="font-medium text-bz-gold">Never</b> {never}</p>}
+    </Hero>
+  );
 }
 
 function Blocked({ show }) {
@@ -70,9 +84,9 @@ function Blocked({ show }) {
 function Tips({ title, tips }) {
   if (!(tips || []).length) return null;
   return (
-    <Card inset data-testid="nftgames-tips">
-      <Label className="flex items-center gap-1.5"><Lightbulb className="w-3.5 h-3.5" aria-hidden /> {title}</Label>
-      <ul className="space-y-1.5 text-[14px] list-disc pl-5">{tips.map((t, i) => <li key={i}>{t}</li>)}</ul>
+    <Card data-testid="nftgames-tips">
+      <Label>{title}</Label>
+      <ul className="grid gap-x-10 gap-y-2.5 md:grid-cols-2 text-[14px] list-disc pl-5">{tips.map((t, i) => <li key={i}>{t}</li>)}</ul>
     </Card>
   );
 }
@@ -81,8 +95,6 @@ function Tips({ title, tips }) {
 function GameCard({ g }) {
   const qc = useQueryClient();
   const key = ["nftgames", "games"];
-  const steps = g.steps || [];
-  const done = new Set(g.done_steps || []);
   const start = START[g.start_cost] || START.free;
   const patch = (fn) => qc.setQueryData(key, (d) => d && ({ ...d, items: (d.items || []).map((x) => (x.id === g.id ? fn(x) : x)) }));
   const tick = async (stepId, on) => {
@@ -134,26 +146,7 @@ function GameCard({ g }) {
       </div>
       {g.description && <p className="text-[14px] text-bz-muted mt-1.5">{g.description}</p>}
       <RiskNote>{g.risk_note}</RiskNote>
-      {steps.length > 0 && (
-        <div className="mt-4">
-          <div className="flex items-center justify-between mb-1.5"><Label className="mb-0">Steps to start</Label><span className="text-[12px] text-bz-muted tabular">{done.size} of {steps.length} done</span></div>
-          <Meter value={(done.size / steps.length) * 100} className="mb-2" label="Steps done" />
-          <ul className="divide-y divide-bz-line">
-            {steps.map((s, i) => {
-              const on = done.has(s.id);
-              return (
-                <li key={s.id}>
-                  <button type="button" onClick={() => tick(s.id, !on)} aria-pressed={on} data-testid={`game-step-${g.id}-${s.id}`}
-                    className="w-full flex items-start gap-3 py-3 text-left min-h-[48px]">
-                    {on ? <CheckSquare className="w-5 h-5 text-bz-accent shrink-0 mt-0.5" aria-hidden /> : <Square className="w-5 h-5 text-bz-muted shrink-0 mt-0.5" aria-hidden />}
-                    <span className={`text-[15px] ${on ? "line-through text-bz-muted" : ""}`}><span className="text-bz-muted mr-1">{i + 1}.</span>{s.text}</span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      )}
+      <Steps title="Steps to start" steps={g.steps} doneIds={g.done_steps} tick={tick} testid={`game-step-${g.id}`} />
       <OutLink href={g.link}>Open the official site</OutLink>
       <Blocked show={g.link_blocked} />
     </Card>
@@ -183,20 +176,16 @@ function GameTokens({ t, rate }) {
   if (!Object.values(sets).some((x) => (x.items || []).length)) return null;
   const own = me ? me.risk : null;
   return (
+    <div className="space-y-5">
+    <Top title={me ? `Game coins that fit your ${me.name} plan` : "8 game coins for each risk level"}
+      sub={me ? <span data-testid="game-tokens-for-you">We open on the {me.name} list. To change this, change your risk level in <Link to="/app/plan" className={heroLink}>My Crypto Plan</Link>.</span>
+        : <span data-testid="game-tokens-no-plan">Make your crypto plan and we'll open on the list that fits you. <Link to="/app/plan" className={heroLink}>Make my plan</Link></span>}
+      never="buy a game coin only because the game is fun. Almost every one is far below its high, so X-Ray it first." />
     <Card data-testid="game-tokens">
-      <h2 className="font-bzdisplay text-[18px] font-medium leading-tight">8 game coins for each risk level</h2>
-      {me ? (
-        <div className="mt-2 rounded-bzcard border-2 border-bz-accent bg-bz-accent-tint px-4 py-3" data-testid="game-tokens-for-you">
-          <p className="flex items-center gap-2 font-medium text-[15px]"><ShieldCheck className="w-5 h-5 text-bz-accent shrink-0" aria-hidden />Your plan is {me.name}</p>
-          <p className="text-[14px] mt-1">Your plan{me.goal_name ? ` "${me.goal_name}"` : ""} is {me.name}, so we open on the {me.name} list. Change your risk level in <Link to="/app/plan" className="font-medium text-bz-ink underline decoration-bz-gold decoration-2 underline-offset-4 hover:decoration-bz-ink">My Crypto Plan</Link> and this changes with it.</p>
-        </div>
-      ) : (
-        <p className="text-[14px] mt-2" data-testid="game-tokens-no-plan"><b>Make your crypto plan</b> and we'll open on the list that fits your risk level. <Link to="/app/plan" className="font-medium text-bz-ink underline decoration-bz-gold decoration-2 underline-offset-4 hover:decoration-bz-ink">Make my plan</Link></p>
-      )}
-      <Segmented className="mt-3" label="Risk level" testid="game-tokens-level" value={show} onChange={setLvl}
+      <Segmented label="Risk level" testid="game-tokens-level" value={show} onChange={setLvl}
         options={LEVELS.map(([v, l]) => ({ value: v, label: own === v ? `${l} (your plan)` : l }))} />
       <p className="text-[14px] mt-2" data-testid="game-tokens-picked"><b>{LEVELS.find(([v]) => v === show)?.[1]}:</b> {cur.picked}. No coin is in two lists.</p>
-      <p className="text-[13px] text-bz-muted mt-1">Only coins of real crypto games and gaming networks, each on Binance or KuCoin. Prices from CoinGecko, in rupees. Almost every game coin is far below its high: X-Ray a coin before you buy it.</p>
+      <p className="text-[13px] text-bz-muted mt-1">Only coins of real crypto games and gaming networks, each on Binance or KuCoin. Prices from CoinGecko, in rupees.</p>
       <ul className="mt-2 divide-y divide-bz-line" data-testid={`game-tokens-list-${show}`}>
         {(cur.items || []).map((c) => (
           <li key={c.symbol} className="flex items-center gap-3 py-3" data-testid={`game-token-${c.symbol}`}>
@@ -225,22 +214,45 @@ function GameTokens({ t, rate }) {
         ))}
       </ul>
     </Card>
+    </div>
+  );
+}
+
+function CoinsTab({ q }) {
+  return (
+    <Loadable q={q} what="game coins" lines={6}>
+      {(d) => (Object.values(d.game_tokens?.sets || {}).some((x) => (x.items || []).length) || (d.game_tokens?.items || []).length
+        ? <GameTokens t={d.game_tokens} rate={d.usd_inr} />
+        : <Empty icon={Gamepad2} title="Game coins aren't ready yet" sub="The lists are updated through the day. Look again soon." />)}
+    </Loadable>
   );
 }
 
 function GamesTab({ q }) {
+  const [on, setOn] = useState("all");
   return (
     <Loadable q={q} what="games" lines={6}>
-      {(d) => (
-        <div className="space-y-4">
-          <Never>give a game your seed phrase or private key. Use a separate wallet that holds only what the game needs.</Never>
-          {(d.items || []).length
-            ? <div className="grid gap-3 md:grid-cols-2 items-start">{d.items.map((g) => <GameCard key={g.id} g={g} />)}</div>
-            : <Empty icon={Gamepad2} title="No games listed right now" sub="Our team adds games after checking them. Look again soon." />}
-          <Tips title="Stay safe with crypto games" tips={d.tips} />
-          <GameTokens t={d.game_tokens} rate={d.usd_inr} />
-        </div>
-      )}
+      {(d) => {
+        const all = d.items || [];
+        const free = all.filter((g) => g.start_cost === "free" || !g.start_cost).length;
+        const kinds = Object.keys(PLATFORM).filter((p) => all.some((g) => (g.platforms || []).includes(p)));
+        const items = on === "all" ? all : all.filter((g) => (g.platforms || []).includes(on));
+        return (
+          <div className="space-y-5">
+            <Top title={all.length ? `${free === all.length ? "All" : free} ${free === all.length ? all.length : `of ${all.length}`} games are free to start` : "Crypto games, checked before we list them"}
+              sub="Play the free version first. Rewards change often, so do not count on them as income."
+              never="give a game your seed phrase or private key. Use a separate wallet that holds only what the game needs." />
+            {kinds.length > 1 && (
+              <Segmented value={on} onChange={setOn} label="Where you play" testid="games-platform" className="sm:max-w-[460px]"
+                options={[{ value: "all", label: "All" }, ...kinds.map((p) => ({ value: p, label: p === "browser" ? "Browser" : PLATFORM[p].label }))]} />
+            )}
+            {items.length
+              ? <div className="grid gap-4 md:grid-cols-2 items-start">{items.map((g) => <GameCard key={g.id} g={g} />)}</div>
+              : <Empty icon={Gamepad2} title="No games listed right now" sub="Our team adds games after checking them. Look again soon." />}
+            <Tips title="Stay safe with crypto games" tips={d.tips} />
+          </div>
+        );
+      }}
     </Loadable>
   );
 }
@@ -343,12 +355,28 @@ function Trending({ rows }) {
   );
 }
 
+function NftTop({ items }) {
+  const n = (r) => items.filter((c) => c.rating?.risk === r).length;
+  const rated = items.filter((c) => c.rating).length;
+  return (
+    <Top title={rated ? `${n("low")} of ${rated} rated collections trade often` : "NFT collections worth knowing"}
+      sub="An NFT is only worth what the next buyer pays. When few people are buying, you may not be able to sell."
+      never={'open a "free mint" link from a DM or a group. Open the marketplace yourself and check the collection\'s verified mark.'}>
+      {rated > 0 && <SplitBar rows={[
+        { key: "low", label: "Trade often", n: n("low"), color: HERO_COLORS.good },
+        { key: "medium", label: "Medium", n: n("medium"), color: HERO_COLORS.warn },
+        { key: "high", label: "Few buyers", n: n("high"), color: HERO_COLORS.bad },
+        { key: "none", label: "Not rated", n: items.length - rated, color: HERO_COLORS.quiet }]} />}
+    </Top>
+  );
+}
+
 function NftsTab({ q }) {
   return (
     <Loadable q={q} what="NFT collections" lines={6}>
       {(d) => (
-        <div className="space-y-4">
-          <Never>open a "free mint" link from a DM or a group. Open the marketplace yourself and check the collection's verified mark.</Never>
+        <div className="space-y-5">
+          <NftTop items={d.items || []} />
           {d.magic_eden === "off" && (
             <Card inset data-testid="magiceden-off"><p className="text-[14px]">Live prices from Magic Eden are switched off right now. The floor prices below are the ones our team typed in.</p></Card>
           )}
@@ -366,18 +394,18 @@ function NftsTab({ q }) {
 
 export default function NftGames() {
   const [params, setParams] = useSearchParams();
-  const tab = params.get("tab") === "nfts" ? "nfts" : "games";
+  const tab = ["nfts", "coins"].includes(params.get("tab")) ? params.get("tab") : "games";
   const can = useFeature("nftgames");
-  const games = useQuery({ queryKey: ["nftgames", "games"], queryFn: async () => (await api.get("/nftgames/games")).data, enabled: can && tab === "games", staleTime: 60_000 });
+  const games = useQuery({ queryKey: ["nftgames", "games"], queryFn: async () => (await api.get("/nftgames/games")).data, enabled: can && tab !== "nfts", staleTime: 60_000 });
   const nfts = useQuery({ queryKey: ["nftgames", "nfts"], queryFn: async () => (await api.get("/nftgames/nfts")).data, enabled: can && tab === "nfts", staleTime: 60_000 });
-  const header = <PageHeader title="NFT & Game Finder" sub="Crypto games you can play to earn, and NFT collections worth knowing. Each one is checked with Coin X-Ray, and every price is in rupees." />;
+  const header = <PageHeader title="NFT & Game Finder" sub="Crypto games to play, their coins, and NFT collections worth knowing. Every price is in rupees." />;
   return (
     <Gate feature="nftgames" header={header}>
-      <div className="space-y-4">
+      <div className="space-y-5">
         {header}
-        <Segmented label="Games or NFTs" testid="nftgames-tab" value={tab} onChange={(v) => setParams(v === "nfts" ? { tab: "nfts" } : {}, { replace: true })}
-          options={[{ value: "games", label: "Games" }, { value: "nfts", label: "NFTs" }]} className="max-w-[420px]" />
-        {tab === "games" ? <GamesTab q={games} /> : <NftsTab q={nfts} />}
+        <Segmented label="Games or NFTs" testid="nftgames-tab" value={tab} onChange={(v) => setParams(v === "games" ? {} : { tab: v }, { replace: true })}
+          options={[{ value: "games", label: "Games" }, { value: "coins", label: "Game coins" }, { value: "nfts", label: "NFTs" }]} className="max-w-[420px]" />
+        {tab === "games" ? <GamesTab q={games} /> : tab === "coins" ? <CoinsTab q={games} /> : <NftsTab q={nfts} />}
         <Disclaimer text={`This is for learning, not advice to play or buy. ${ASCI}`} />
       </div>
     </Gate>
