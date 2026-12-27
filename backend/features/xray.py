@@ -28,7 +28,8 @@ import plans
 from auth import optional_user
 from core.deps import user_dep
 from core.vendors import vendor_mode
-from features import DISCLAIMER
+from features import DISCLAIMER, token_checks
+from features.token_checks import BURN_WALLETS
 from growth import events
 from growth.clock import utcnow
 from state import db
@@ -102,7 +103,7 @@ LINK_WORDS = ("airdrop", "claim", "giveaway", "double", "bonus", "reward", "conn
               "verify", "validate", "support", "recover", "unlock", "kyc", "free-crypto", "doubler", "profit",
               "earn", "mining", "payout", "withdraw", "wallet-sync", "presale", "restore", "seed-phrase", "rectify")
 # Bump when the X-Ray rules change, so saved results (the radar) are checked again under the new rules.
-XRAY_RULES_VERSION = 9
+XRAY_RULES_VERSION = 10
 
 URL_RE = re.compile(r"(https?://[^\s]+|(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)+(?:/[^\s]*)?)", re.I)
 EVM_RE = re.compile(r"^0x[a-fA-F0-9]{40}$")
@@ -190,6 +191,7 @@ TEAM_CONTROLS = "The team controls the token's code"
 NOT_FOUND = "Not found on major price trackers"
 NOT_RANKED = "Not ranked by market size"
 LOOKUP_FAILED = "Couldn't confirm which coin this is"
+SCAN_FAILED = "Couldn't finish the safety scan"
 NOT_ON_EXCHANGES = "Not on Binance or KuCoin"
 # A token we can't tie to a ranked coin is never "Looks safe", however clean its contract scan (Day 1 test, 4 Dec:
 # the PEPE address from the box's own example scored 29, "safe", while the coin lookup was rate-limited).
@@ -333,10 +335,9 @@ def message_flags(text: str) -> tuple[list[dict], list[str]]:
     return red, green
 
 
-BURN_WALLETS = {"0x000000000000000000000000000000000000dead", "0x0000000000000000000000000000000000000000",
-                "0xdead000000000000000042069420694206942069", "1nc1nerator11111111111111111111111111111111"}
 EVM_CHAIN_IDS = {"ethereum": "1", "binance-smart-chain": "56", "bsc": "56", "base": "8453", "polygon-pos": "137",
                  "arbitrum-one": "42161"}
+CHAIN_NAMES = {"1": "ethereum", "56": "binance-smart-chain", "8453": "base", "137": "polygon-pos", "42161": "arbitrum-one"}
 # A token no price tracker knows: try the chains WhatsApp tips use most (BNB Chain first), not only Ethereum.
 PROBE_CHAINS = ("56", "1", "8453")
 # Exchanges big enough that "it trades there" means you can sell it (GoPlus `is_in_cex.cex_list` names, lower case).
@@ -354,6 +355,29 @@ def _pct(v) -> Optional[float]:
         return None
 
 
+class ScanBusy(RuntimeError):
+    """The contract scan refused to answer (rate limit). Not the same as "nothing known about this token"."""
+
+
+SCAN_RETRY_S = 2.0
+
+
+async def _goplus_get(c: httpx.AsyncClient, url: str, params: dict) -> dict:
+    """`result` of one call. Over its limit it answers HTTP 200 with code 4029 and no result, which used to read as
+    "no warnings" (27 Dec). Wait and ask once more, then say the scan didn't finish. Code 2 = partial data, usable."""
+    import asyncio
+    for last in (False, True):
+        r = await c.get(url, params=params)
+        r.raise_for_status()
+        body = r.json() or {}
+        if body.get("result") or str(body.get("code")) in ("1", "2"):
+            return body.get("result") or {}
+        if last or str(body.get("code")) != "4029":
+            raise ScanBusy(f"code {body.get('code')}")
+        await asyncio.sleep(SCAN_RETRY_S)
+    return {}
+
+
 async def _goplus_raw(chain: Optional[str], contract: str, unlisted: bool) -> tuple[dict, Optional[str]]:
     """(token_security row, chain id) from GoPlus; ({}, None) when nothing is found."""
     async with httpx.AsyncClient(timeout=10) as c:
@@ -361,14 +385,14 @@ async def _goplus_raw(chain: Optional[str], contract: str, unlisted: bool) -> tu
             known = EVM_CHAIN_IDS.get(chain or "")
             tries = [known] if known and not unlisted else list(dict.fromkeys([known or "1", *PROBE_CHAINS]))
             for cid in tries:
-                r = await c.get(f"https://api.gopluslabs.io/api/v1/token_security/{cid}",
-                                params={"contract_addresses": contract.lower()})
-                d = ((r.json() or {}).get("result") or {}).get(contract.lower()) or {}
+                res = await _goplus_get(c, f"https://api.gopluslabs.io/api/v1/token_security/{cid}",
+                                        {"contract_addresses": contract.lower()})
+                d = res.get(contract.lower()) or {}
                 if d:
                     return d, cid
             return {}, None
-        r = await c.get("https://api.gopluslabs.io/api/v1/solana/token_security", params={"contract_addresses": contract})
-        d = ((r.json() or {}).get("result") or {}).get(contract) or {}
+        res = await _goplus_get(c, "https://api.gopluslabs.io/api/v1/solana/token_security", {"contract_addresses": contract})
+        d = res.get(contract) or {}
         return d, ("solana" if d else None)
 
 
@@ -484,15 +508,19 @@ async def goplus_scan(chain: Optional[str], contract: Optional[str], unlisted: b
     if mode == "off":
         return [], [], None
     if mode == "fake":
-        d = _fake_goplus(contract)
+        d, cid = _fake_goplus(contract), None
     else:
         try:
-            d, _ = await _goplus_raw(chain, contract, unlisted)
+            # By contract, so "PEPE", "pepe coin" and its address share one scan (a failed one isn't kept).
+            d, cid = await market._cached(f"scan:{chain}:{contract.lower() if contract.startswith('0x') else contract}", 600,
+                                        lambda: _goplus_raw(chain, contract, unlisted))
         except Exception:  # noqa: BLE001
-            return [], [], None
+            return [], [], {"scan_failed": True}
     if not d:
         return [], [], None
-    return read_goplus(d, listed_on)
+    red, green, facts = read_goplus(d, listed_on)
+    facts.update(token_checks.owner_facts(d, contract), chain_id=cid)
+    return red, green, facts
 
 
 async def goplus_flags(chain: Optional[str], contract: Optional[str]) -> list[dict]:
@@ -581,11 +609,29 @@ async def coin_flags(q: str) -> tuple[list[dict], list[str], Optional[dict]]:
             listed_on = [n for n, on in (("Binance", on_b), ("KuCoin", on_k)) if on] if rank else []
         except Exception:  # noqa: BLE001
             pass
-    r2, g2, sec = await goplus_scan(c.get("chain"), c.get("contract"), bool(c.get("unlisted")), listed_on)
-    red.extend(r2)
-    green.extend(g2)
-    if sec:
-        c["security"] = sec
+    contract, sec = c.get("contract"), None
+    if contract:
+        unlisted = bool(c.get("unlisted"))
+        cid = "solana" if not EVM_RE.match(contract) else None if unlisted else EVM_CHAIN_IDS.get(c.get("chain") or "", "other")
+
+        def scan(found: Optional[str]):
+            # An unlisted token's chain comes from where it trades, which saves asking the scan chain by chain.
+            name = CHAIN_NAMES.get(found or "") if unlisted and found != "solana" else None
+            return goplus_scan(name or c.get("chain"), contract, unlisted and not name, listed_on)
+        r2, g2, sec, more = await token_checks.gather(contract, cid, scan)
+        failed = bool((sec or {}).get("scan_failed"))
+        if sec or any(v is not None for v in more.values()):
+            sec = {**(sec or {}), **{k: v for k, v in more.items() if v is not None}}
+            sec.setdefault("traded_on", list(listed_on))       # the scan failed, but we know the exchanges
+            token_checks.apply(r2, g2, sec, ranked=bool(rank), has_age=c.get("age_days") is not None)
+        if failed:
+            c["scan_failed"] = True
+            r2.append(_flag(SCAN_FAILED, "We couldn't check who controls this token or whether selling can be blocked. "
+                            "Check again in a minute.", "low"))
+        red.extend(r2)
+        green.extend(g2)
+        if sec:
+            c["security"] = sec
     # Ranked and trading on a big exchange: may be risky, but not a scam (score_of caps it at "risky").
     c["established"] = bool(rank) and bool(listed_on or (sec or {}).get("traded_on"))
     return red, green, c
@@ -605,6 +651,8 @@ def score_of(red: list[dict], green: list[str], rank: Optional[int] = None,
         s = max(s, 30)                     # a site we don't know is never "Looks safe" (QA 10 Nov), nor a coin list (5 Dec)
     if any(f["title"] in UNIDENTIFIED for f in red):
         s = max(s, 30)                     # a token we can't tie to a ranked coin is never "Looks safe" (4 Dec)
+    if any(f["title"] == SCAN_FAILED for f in red) and not established and not (rank and rank <= 10):
+        s = max(s, 30)                     # not fully checked: never "Looks safe" (27 Dec)
     if any(f["title"] == NOT_ON_EXCHANGES or f["title"].startswith(("Small coin", "Very small")) for f in red):
         s = max(s, 30)                     # small, or on neither exchange: never "Looks safe" (4 Dec: Pi, Hamster Kombat)
     if any(f["title"] == TEAM_CONTROLS for f in red) and not (rank and rank <= 10):
@@ -689,7 +737,7 @@ def supply_check(c: dict) -> Optional[dict]:
     if circ or total:
         line = f"No fixed limit. About {_count(circ or total)} {sym} exist today, and more can be created."
         return {"capped": False, "max": None, "circulating": circ or total, "line": line}
-    if sec:
+    if sec and not sec.get("scan_failed"):
         return {"capped": None, "max": None, "circulating": None,
                 "line": "Price sites don't track this token's supply. The safety scan says whether its creator can print more."}
     return None
@@ -876,7 +924,7 @@ async def run_xray(query: str) -> dict:
         ai = _fake_headline(kind, label, red, coin)
     out = {"kind": kind, "query": q[:300], "label": label, "score": score, "headline": ai.get("headline"),
            "red_flags": red, "green_flags": green, "coin": None, "what_it_does": None, "verdict": None,
-           "disclaimer": DISCLAIMER, "partial": bool(coin and coin.get("lookup_failed"))}
+           "disclaimer": DISCLAIMER, "partial": bool(coin and (coin.get("lookup_failed") or coin.get("scan_failed")))}
     if coin:
         out["coin"] = {"symbol": coin.get("symbol"), "name": coin.get("name"), "rank": coin.get("rank"),
                        "price_usd": smart_round(coin.get("price_usd")), "market_cap_usd": coin.get("market_cap_usd"),

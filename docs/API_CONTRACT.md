@@ -72,12 +72,16 @@ XRay:
  "headline": "One-line plain answer",
  "red_flags": [{"title": "…", "detail": "…", "severity": "high|medium|low"}],
  "green_flags": ["…"],
- "coin": {"symbol", "name", "rank", "price_usd", "market_cap_usd", "volume_24h_usd", "change_24h", "age_days", "chain", "contract"} ,
+ "coin": {"symbol", "name", "rank", "price_usd", "market_cap_usd", "volume_24h_usd", "change_24h", "age_days", "chain", "contract", "security"} ,
  "what_it_does": "…",
  "verdict": Verdict|null,
  "usage": {"used": 1, "limit": 3}, "disclaimer": "…"}
 ```
 `score` = risk 0–100 (higher = riskier). `coin`, `what_it_does`, `verdict` only for `kind: coin`.
+`coin.security` (tokens with a contract; any field can be missing when it couldn't be checked): `{creator, creator_pct, holders, top10_pct,
+can_sell, traded_on: [str], sell_test: "passed"|"failed", buy_tax_pct, sell_tax_pct, wallets_tested, wallets_failed, code_public,
+owner: "none"|"active"|"hidden", owner_powers: [str], liquidity_usd, buys_24h, sells_24h, pool_age_days, pool_locked_pct, scan_failed}`.
+`scan_failed: true` = the contract scan didn't answer; the result has a flag saying so, is never `safe` for a coin that isn't established, and isn't cached.
 `GET /xray/history` → `{items: [{query, kind, label, score, at}]}`
 
 ## Crypto Verdicts
