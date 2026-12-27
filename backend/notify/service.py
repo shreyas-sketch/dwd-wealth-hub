@@ -15,6 +15,7 @@ import uuid
 from typing import Optional
 
 from bson import ObjectId
+from pydantic import BaseModel, Field
 from fastapi import APIRouter, Depends
 
 from core.deps import user_dep
@@ -139,3 +140,15 @@ async def inbox(user: dict = Depends(user_dep())):
 async def read_all(user: dict = Depends(user_dep())):
     await _state["db"].inbox.update_many({"user_id": str(user["_id"]), "read": False}, {"$set": {"read": True}})
     return {"ok": True}
+
+
+class ReadIn(BaseModel):
+    id: str = Field(..., min_length=1, max_length=200)      # in the body: ids hold colons and coin names
+
+
+@router.post("/inbox/read")
+async def read_one(body: ReadIn, user: dict = Depends(user_dep())):
+    """Opening an alert marks it read. Another member's id matches nothing."""
+    uid = str(user["_id"])
+    await _state["db"].inbox.update_one({"_id": body.id, "user_id": uid}, {"$set": {"read": True}})
+    return {"unread": await _state["db"].inbox.count_documents({"user_id": uid, "read": False})}
