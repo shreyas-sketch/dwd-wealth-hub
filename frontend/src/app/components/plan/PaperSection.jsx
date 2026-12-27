@@ -2,19 +2,20 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Coins, Lock, Wallet } from "lucide-react";
 import { api, apiError } from "@/lib/api";
 import { dtime, inr, inrPrice, inrShort, sdate } from "@/lib/format";
 
 const Rs = ({ v }) => <><span className="sm:hidden">{inrShort(v)}</span><span className="hidden sm:inline">{inr(v)}</span></>;
 import { AXIS_TICK, C, TOOLTIP } from "../chart";
-import { Button, Card, Chip, Empty, ErrorCard, Field, Label, MoneyInput, Segmented, Select, Skeleton, Stat } from "../ui";
+import { Button, Card, Chip, Empty, ErrorCard, Field, Label, MoneyInput, Segmented, Select, Skeleton } from "../ui";
 import { SERIES } from "../chart";
 import { RISK_SPLIT } from "./PlanForm";
 import { Move } from "../common";
 import { useConfirm } from "../Confirm";
 
+const HERO_TICK = { ...AXIS_TICK, fill: "var(--bz-hero-muted)" };
 const COINS = ["BTC", "ETH", "SOL", "XRP"];   // fallback; the server sends the full list as `tradable`
 
 // Every practice fill, newest first, shaped like an exchange's trade history (time, pair, side, price, quantity, total,
@@ -23,7 +24,7 @@ function TradeHistory({ trades }) {
   const [all, setAll] = useState(false);
   const rows = trades || [];
   if (!rows.length) return null;
-  const shown = all ? rows : rows.slice(0, 10);
+  const shown = all ? rows : rows.slice(0, 5);
   // Decimals by size, like an exchange: 7,07,334.78 PEPE, 77.3150 DOGE, 0.00017564 BTC.
   const qty = (v) => { const n = Number(v || 0); return n.toLocaleString("en-IN", { maximumFractionDigits: n >= 1000 ? 2 : n >= 1 ? 4 : 8 }); };
   // Exact rupees in a trade log, never "₹2K" for ₹1,500 (QA 1 Dec, phone width).
@@ -32,7 +33,7 @@ function TradeHistory({ trades }) {
   return (
     <Card data-testid="paper-trades">
       <div className="flex items-baseline justify-between gap-3">
-        <Label>Transaction history</Label>
+        <Label>Your trades</Label>
         <span className="text-[12px] text-bz-muted">{rows.length} {rows.length === 1 ? "trade" : "trades"} · practice money, 0.1% fee like KuCoin</span>
       </div>
       <div className="overflow-x-auto -mx-5 px-5">
@@ -65,9 +66,9 @@ function TradeHistory({ trades }) {
           </tbody>
         </table>
       </div>
-      {rows.length > 10 && (
+      {rows.length > 5 && (
         <Button variant="small" className="mt-3" onClick={() => setAll((v) => !v)} data-testid="paper-trades-toggle">
-          {all ? "Show the latest 10" : `Show all ${rows.length}`}
+          {all ? "Show the latest 5" : `Show all ${rows.length}`}
         </Button>
       )}
     </Card>
@@ -99,13 +100,16 @@ const signed = (v, d = 0) => `${Number(v) >= 0 ? "+" : "−"}${inr(Math.abs(Numb
 const tone = (v) => (Number(v) >= 0 ? "text-bz-accent" : "text-bz-miss");
 const PART_ORDER = ["base", "income", "trading", "meme"];
 
+// Up and down on the indigo panel, where the usual green and red are too dark to read.
+const heroTone = (v) => (Number(v) >= 0 ? "text-[#7ee5c6]" : "text-[#ff9dae]");
+
 function LiveBadge({ asOf, fetching }) {
   useNow(1000);
   return (
-    <span className="inline-flex items-center gap-1.5 text-[12px] text-bz-muted" data-testid="paper-live">
+    <span className="inline-flex items-center gap-1.5 text-[12px] text-bz-hero-muted" data-testid="paper-live">
       <span className="relative flex w-2 h-2" aria-hidden>
-        <span className="absolute inline-flex w-full h-full rounded-full bg-bz-accent opacity-60 animate-ping" />
-        <span className="relative inline-flex w-2 h-2 rounded-full bg-bz-accent" />
+        <span className="absolute inline-flex w-full h-full rounded-full bg-[#7ee5c6] opacity-60 motion-safe:animate-ping" />
+        <span className="relative inline-flex w-2 h-2 rounded-full bg-[#7ee5c6]" />
       </span>
       Live prices{asOf ? ` · ${fetching ? "updating…" : `updated ${timeOf(asOf)}`}` : ""}
     </span>
@@ -120,10 +124,10 @@ function EarnCard({ earn, asOf, onRedeem, busy }) {
   return (
     <Card data-testid="paper-earn">
       <div className="flex items-baseline justify-between gap-3">
-        <Label>Earn · your income engine</Label>
+        <Label>Earn, your income engine</Label>
         <span className="text-[12px] text-bz-muted">Practice rates; real rates change daily</span>
       </div>
-      <ul className="divide-y divide-bz-line">
+      <ul className="grid gap-x-8 md:grid-cols-2 divide-y md:divide-y-0 divide-bz-line">
         {earn.map((e) => {
           const perSec = (Number(e.per_day_inr) || 0) / 86400;
           const rewardInr = (Number(e.reward_inr) || 0) + perSec * secs;
@@ -169,15 +173,17 @@ function PartsCard({ parts, value }) {
       <div className="h-3 rounded-full overflow-hidden flex bg-bz-inset" aria-hidden>
         {rows.map((x, i) => <div key={x.key} style={{ width: `${x.pct}%`, background: SERIES[i] }} className="h-full border-r-2 border-bz-card last:border-r-0" />)}
       </div>
-      <ul className="mt-3 grid grid-cols-2 gap-2">
+      <ul className="mt-2 divide-y divide-bz-line">
         {rows.map((x, i) => (
-          <li key={x.key} className="rounded-bzbtn border border-bz-line px-3 py-2 min-w-0">
-            <div className="flex items-center gap-1.5 text-[12px] font-medium text-bz-muted truncate"><span className="w-2.5 h-2.5 rounded-[3px] shrink-0" style={{ background: SERIES[i] }} aria-hidden />{x.label}</div>
-            <div className="text-[16px] font-medium tabular mt-0.5">{inr(x.value_inr)}</div>
-            <div className="text-[12px] text-bz-muted tabular">{x.pct}% of {inrShort(value)}</div>
+          <li key={x.key} className="py-2.5 flex items-center gap-2.5 text-[14px]">
+            <span className="w-2.5 h-2.5 rounded-[3px] shrink-0" style={{ background: SERIES[i] }} aria-hidden />
+            <span className="min-w-0 flex-1">{x.label}</span>
+            <span className="text-bz-muted tabular">{x.pct}%</span>
+            <span className="font-medium tabular w-[84px] text-right">{inr(x.value_inr)}</span>
           </li>
         ))}
       </ul>
+      <p className="sr-only">Out of {inr(value)}</p>
     </Card>
   );
 }
@@ -187,8 +193,7 @@ function HistoryChart({ history, ticks, start }) {
   const daily = (history || []).length >= 3;
   const rows = daily ? history.map((h) => ({ date: h.date, value: h.value_inr }))
     : [{ date: null, value: start }, ...(ticks || []).map((t) => ({ date: t.at, value: t.value_inr }))].filter((r) => r.date);
-  if (rows.length < 2) return <p className="text-[13px] text-bz-muted">The line starts moving within a few minutes, at live prices.</p>;
-  const up = rows[rows.length - 1].value >= (start || rows[0].value);
+  if (rows.length < 2) return <p className="text-[14px] text-bz-hero-muted">The line starts moving within a few minutes, at live prices.</p>;
   const fmt = daily ? sdate : hm;
   // A fresh ₹1 lakh account moves by a few hundred rupees, so rounding to ₹1,000 made every label "₹100K"
   // (5 Dec). Small moves show full rupees; bigger ones lakhs / thousands with a decimal.
@@ -197,15 +202,15 @@ function HistoryChart({ history, ticks, start }) {
   const yfmt = (v) => (small ? `₹${Math.round(v).toLocaleString("en-IN")}`
     : Math.abs(v) >= 1e5 ? `₹${Number((v / 1e5).toFixed(2))} L` : `₹${Number((v / 1000).toFixed(1))}K`);
   return (
-    <div className="h-48 -mx-2" role="img" aria-label="Paper Money value over time">
+    <div className="h-52 -mx-2" role="img" aria-label="Paper Money value over time">
       <ResponsiveContainer width="100%" height="100%">
-        <LineChart data={rows} margin={{ top: 8, right: 12, bottom: 0, left: 4 }}>
-          <CartesianGrid stroke={C.line} vertical={false} />
-          <XAxis dataKey="date" tick={AXIS_TICK} tickLine={false} axisLine={false} minTickGap={36} tickFormatter={fmt} />
-          <YAxis domain={["auto", "auto"]} tick={AXIS_TICK} tickLine={false} axisLine={false} width={small ? 76 : 64} tickFormatter={yfmt} />
+        <AreaChart data={rows} margin={{ top: 8, right: 12, bottom: 0, left: 4 }}>
+          <CartesianGrid stroke="var(--bz-hero-line)" vertical={false} />
+          <XAxis dataKey="date" tick={HERO_TICK} tickLine={false} axisLine={false} minTickGap={36} tickFormatter={fmt} />
+          <YAxis domain={["auto", "auto"]} tick={HERO_TICK} tickLine={false} axisLine={false} width={small ? 76 : 64} tickFormatter={yfmt} />
           <Tooltip {...TOOLTIP} labelFormatter={fmt} formatter={(v) => [inr(v, 2), "Value"]} />
-          <Line type="monotone" dataKey="value" stroke={up ? C.accent : C.miss} strokeWidth={2.5} dot={false} isAnimationActive={false} />
-        </LineChart>
+          <Area type="monotone" dataKey="value" stroke={C.gold} strokeWidth={2.5} fill={C.gold} fillOpacity={0.14} dot={false} isAnimationActive={false} />
+        </AreaChart>
       </ResponsiveContainer>
     </div>
   );
@@ -289,7 +294,16 @@ function startLine(plan) {
     + "Live prices, a 0.1% fee like KuCoin, and staking that pays by the second. No real money moves.";
 }
 
-export default function PaperSection({ selectedPlan }) {
+// One figure on the indigo panel.
+const HeroStat = ({ label, value, sub }) => (
+  <div className="min-w-0">
+    <div className="text-[13px] text-bz-hero-muted">{label}</div>
+    <div className="text-[18px] font-medium tabular mt-0.5">{value}</div>
+    {sub && <div className="text-[12px] text-bz-hero-muted">{sub}</div>}
+  </div>
+);
+
+export default function PaperSection({ selectedPlan, plansLoading, onMakePlan }) {
   const qc = useQueryClient();
   const q = usePaper();
   const confirm = useConfirm();
@@ -315,7 +329,7 @@ export default function PaperSection({ selectedPlan }) {
       body: "Your practice coins, trades and value history are cleared, and you get a fresh ₹1,00,000 of paper money." })) act("reset");
   };
 
-  if (q.isLoading) return <Card><Skeleton lines={4} /></Card>;
+  if (q.isLoading || plansLoading) return <Card><Skeleton lines={4} /></Card>;
   if (q.isError) return <ErrorCard error={q.error} onRetry={() => q.refetch()} what="Paper Money" />;
   const p = q.data;
   const started = p && (p.started_at || (p.positions || []).length);
@@ -324,7 +338,7 @@ export default function PaperSection({ selectedPlan }) {
       <div className="space-y-2">
         <Empty icon={Wallet} title="Practise your plan with ₹1,00,000 of paper money"
           sub={selectedPlan ? startLine(selectedPlan) : "Make a plan first. Paper Money puts ₹1,00,000 of practice money into its four parts at live prices."}
-          action={selectedPlan ? <Button onClick={() => act("start")} loading={busy === "start"} data-testid="paper-start">Start Paper Money on this plan</Button> : <span className="text-sm text-bz-muted">Make a plan first.</span>} />
+          action={selectedPlan ? <Button onClick={() => act("start")} loading={busy === "start"} data-testid="paper-start">Start Paper Money on this plan</Button> : <Button onClick={onMakePlan}>Make my plan</Button>} />
         {err && <p className="text-sm text-bz-miss text-center" role="alert">{err}</p>}
       </div>
     );
@@ -344,41 +358,46 @@ export default function PaperSection({ selectedPlan }) {
           </div>
         </section>
       )}
-      <Card>
-        <div className="flex items-start justify-between gap-3 flex-wrap">
-          <div>
-            <Label className="mb-1">Paper Money value</Label>
-            <div className="font-bzdisplay text-[32px] font-medium leading-none tabular" data-testid="paper-value">{inr(p.value_inr)}</div>
-            <div className={`text-[15px] font-medium mt-1.5 ${up ? "text-bz-accent" : "text-bz-miss"}`}>{up ? "+" : "−"}{inr(Math.abs(p.pnl_inr || 0))} (<Move v={p.pnl_pct} className="!font-medium" />) since you started</div>
+      <section className="rounded-bzhero bg-bz-hero text-bz-hero-ink p-5 lg:p-7" aria-label="Paper Money value">
+        <div className="grid gap-6 lg:grid-cols-12 lg:gap-8">
+          <div className="lg:col-span-5 min-w-0">
+            <div className="flex items-center justify-between gap-3 flex-wrap">
+              <h2 className="text-[15px] text-bz-hero-muted">Paper Money value</h2>
+              <span className="lg:hidden"><LiveBadge asOf={p.as_of} fetching={q.isFetching} /></span>
+            </div>
+            <div className="text-[40px] lg:text-[44px] font-medium leading-none tabular mt-2" data-testid="paper-value">{inr(p.value_inr)}</div>
+            <div className={`text-[16px] font-medium mt-2.5 ${heroTone(p.pnl_inr)}`}>{up ? "+" : "−"}{inr(Math.abs(p.pnl_inr || 0))} ({up ? "+" : "−"}{Math.abs(Number(p.pnl_pct) || 0).toFixed(1)}%) since you started</div>
+            {p.started_at && <div className="text-[13px] text-bz-hero-muted mt-1">Started {sdate(p.started_at)} with {inr(p.start_inr)}</div>}
+            {b && (
+              <p className="text-[14px] leading-relaxed mt-5 pt-4 border-t border-bz-hero-line text-bz-hero-muted" data-testid="paper-bench">
+                {b.since && p.started_at && String(b.since).slice(0, 10) !== String(p.started_at).slice(0, 10)
+                  ? <>If the {inr(b.base_inr)} you rebalanced on {sdate(b.since)} had gone into Bitcoin alone, it would be </>
+                  : <>If all {inr(b.base_inr || p.start_inr)} had gone into Bitcoin alone, it would be </>}
+                <b className="tabular font-medium text-bz-hero-ink">{inr(b.value_inr)}</b>.{" "}
+                Your plan is <b className={`font-medium ${heroTone(b.ahead_inr)}`}>{Number(b.ahead_inr) >= 0 ? "ahead" : "behind"} by {inr(Math.abs(b.ahead_inr))}</b>.
+              </p>
+            )}
           </div>
-          <div className="text-right space-y-1">
-            <LiveBadge asOf={p.as_of} fetching={q.isFetching} />
-            {p.started_at && <div className="text-[12px] text-bz-muted">Started {sdate(p.started_at)} with {inr(p.start_inr)}</div>}
+          <div className="lg:col-span-7 min-w-0">
+            <div className="hidden lg:flex justify-end mb-2"><LiveBadge asOf={p.as_of} fetching={q.isFetching} /></div>
+            <HistoryChart history={p.history} ticks={p.ticks} start={p.start_inr} />
           </div>
         </div>
-        <div className="grid grid-cols-2 gap-2 mt-4">
-          <Stat label="Trading wallet" value={inr(p.cash_inr)} sub="Cash for practice trades" />
-          <Stat label="In coins" value={inr(p.coins_inr)} />
-          <Stat label="In Earn" value={inr(p.earn_inr)} sub="Staking and USDT Earn" />
-          <Stat label="Fees paid" value={inr(p.fees_inr, 2)} sub={`${p.fee_pct || 0.1}% a trade`} />
+        <div className="mt-6 pt-5 border-t border-bz-hero-line grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-x-4 gap-y-4" data-testid="paper-pnl-split">
+          <HeroStat label="Trading wallet" value={inr(p.cash_inr)} />
+          <HeroStat label="In coins" value={inr(p.coins_inr)} />
+          <HeroStat label="In Earn" value={inr(p.earn_inr)} />
+          <HeroStat label="Coins you hold" value={<span className={heroTone(p.unrealised_inr)}>{signed(p.unrealised_inr)}</span>} sub="profit or loss" />
+          <HeroStat label="Coins you sold" value={<span className={heroTone(p.realised_inr)}>{signed(p.realised_inr)}</span>} sub="profit or loss" />
+          <HeroStat label="Fees paid" value={inr(p.fees_inr, 2)} sub={`${p.fee_pct || 0.1}% a trade`} />
         </div>
-        <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-[13px]" data-testid="paper-pnl-split">
-          <span>On holdings now: <b className={tone(p.unrealised_inr)}>{signed(p.unrealised_inr)}</b></span>
-          <span>Booked on sells: <b className={tone(p.realised_inr)}>{signed(p.realised_inr)}</b></span>
+      </section>
+      <div className="grid gap-4 lg:grid-cols-12 items-start">
+        <div className="lg:col-span-5 lg:order-2 space-y-4 min-w-0">
+          <Card><TradeForm paper={p} onPaper={setPaper} /></Card>
+          <PartsCard parts={p.parts} value={p.value_inr} />
         </div>
-        {b && (
-          <div className="mt-3 rounded-bzbtn bg-bz-inset px-3.5 py-2.5 text-[14px]" data-testid="paper-bench">
-            {b.since && p.started_at && String(b.since).slice(0, 10) !== String(p.started_at).slice(0, 10)
-              ? <>If the {inr(b.base_inr)} you rebalanced on {sdate(b.since)} had gone into Bitcoin alone: </>
-              : <>If all {inr(b.base_inr || p.start_inr)} had gone into Bitcoin alone: </>}
-            <b className="tabular">{inr(b.value_inr)}</b> (<Move v={b.pnl_pct} />).{" "}
-            Your plan is <b className={tone(b.ahead_inr)}>{Number(b.ahead_inr) >= 0 ? "ahead" : "behind"} by {inr(Math.abs(b.ahead_inr))}</b>.
-          </div>
-        )}
-        <div className="mt-4"><HistoryChart history={p.history} ticks={p.ticks} start={p.start_inr} /></div>
-      </Card>
-      <PartsCard parts={p.parts} value={p.value_inr} />
-      <EarnCard earn={p.earn} asOf={p.as_of} onRedeem={redeem} busy={busy} />
+        <div className="lg:col-span-7 space-y-4 min-w-0">
       {(p.positions || []).length > 0 && (
         <Card data-testid="paper-positions">
           <div className="flex items-baseline justify-between gap-3">
@@ -410,7 +429,9 @@ export default function PaperSection({ selectedPlan }) {
           <p className="text-[12px] text-bz-muted mt-2">P&amp;L includes the 0.1% buy fee, so a coin starts a little below zero, just like on an exchange.</p>
         </Card>
       )}
-      <Card><TradeForm paper={p} onPaper={setPaper} /></Card>
+        </div>
+      </div>
+      <EarnCard earn={p.earn} asOf={p.as_of} onRedeem={redeem} busy={busy} />
       <TradeHistory trades={p.trades} />
       <div className="flex flex-wrap gap-2 items-center">
         {selectedPlan && p.plan_id !== selectedPlan.id && <Button variant="quiet" onClick={() => act("start")} loading={busy === "start"}>Restart on "{selectedPlan.goal_name}"</Button>}

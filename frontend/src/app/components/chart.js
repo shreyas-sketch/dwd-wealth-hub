@@ -18,4 +18,4 @@ export const C = {
   ink: "var(--bz-ink)",
 };
 // Distinct fills for stacked weight bars (allocation, baskets).
-export const SERIES = ["var(--bz-gold)", "var(--bz-ink)", "#ffc95c", "#a9a69e", "#b3540a", "#d8d5cd", "#6f6c65"];
+export const SERIES = ["var(--bz-gold)", "var(--bz-ink)", "var(--bz-s3, #ffc95c)", "var(--bz-s4, #a9a69e)", "#b3540a", "#d8d5cd", "#6f6c65"];

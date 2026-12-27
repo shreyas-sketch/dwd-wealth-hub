@@ -29,6 +29,7 @@ CI=false yarn build        # production build in build/ (the backend can serve i
 - **Colours:** `src/index.css` → the `--bz-*` tokens for light (`:root, [data-theme="light"]`) and dark (`[data-theme="dark"]`).
   Token names are kept from Bullzeye. Green (`accent`) = up / bullish / safe, red (`miss`) = down / bearish / scam; use them for nothing else.
   Black (`btn`) = buttons, orange (`gold`) = the brand, active menu item, progress. `shell` = the frame, dark in both themes.
+  My Crypto Plan sits in `.cz-indigo`, which swaps in the earlier indigo for that section only.
   Text sizes: 12, 13, 14, 15, 16, 18, 20, 24, 28, 32 px (the public page's headline goes larger).
   `tailwind.config.js` maps them to classes like `bg-bz-card`, `text-bz-accent`.
 - **Logo:** `public/logo.svg` (also `public/favicon.svg`), an original orange coin with an eye / target mark.
