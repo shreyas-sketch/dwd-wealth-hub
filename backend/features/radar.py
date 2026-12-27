@@ -29,6 +29,9 @@ from util import iso, r2, smart_round
 
 router = APIRouter(tags=["radar"])
 KEEP_DAYS = 14
+# Each kind has its own places. One shared list of 60 let trending coins, whose `seen_at` moves every hour, push new
+# listings off the page (27 Dec).
+SHOW = {"new_listing": 30, "trending": 40}
 
 
 log = logging.getLogger("radar")
@@ -145,7 +148,8 @@ async def job_digest(ctx) -> dict:
 @router.get("/radar")
 async def radar(user: dict = Depends(user_dep())):
     await plans.require(db(), user, "radar")
-    rows = [r async for r in db().radar_items.find({}).sort("seen_at", -1).limit(60)]
+    rows = [r for kind, n in SHOW.items()
+            async for r in db().radar_items.find({"kind": kind}).sort("seen_at", -1).limit(n)]
     merged: dict = {}                      # one card per coin and kind; venues joined ("Binance · KuCoin")
     for r in rows:
         k = (r["symbol"], r["kind"])
