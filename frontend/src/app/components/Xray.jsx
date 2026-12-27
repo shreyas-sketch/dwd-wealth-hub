@@ -86,10 +86,15 @@ function SafetyScan({ s }) {
       <Fact k="Can you sell it?" v={<span className={s.can_sell === false ? "text-bz-miss" : s.can_sell ? "text-bz-accent" : ""}>{sell}</span>} />
       <Fact k="Trading tax" v={tax} />
       <Fact k="What can the owner do?" v={owner} />
-      <Fact k="Money in its trading pools" v={s.liquidity_usd != null ? usdShort(s.liquidity_usd) : null} />
+      <Fact k="Money in its trading pools" v={s.liquidity_usd != null ? usdShort(s.liquidity_usd) : s.pool_failed ? "Couldn't check right now" : null} />
       <Fact k="Pool locked" v={s.pool_locked_pct != null ? `${s.pool_locked_pct}%` : null} />
       <Fact k="Pool trades in 24h" v={trades} />
       <Fact k="Trading for" v={age} />
+      {s.pool_failed && (
+        <p className="text-[14px] mt-3 rounded-bzbtn bg-bz-gold-tint px-4 py-3" data-testid="xray-pool-failed">
+          We couldn't check its trading pool this time, so a warning may be missing. Check again in a minute.
+        </p>
+      )}
       <p className="text-[13px] text-bz-muted mt-3">A clean scan means we found no warning signs. It doesn't prove a coin is genuine.</p>
     </Card>
   );

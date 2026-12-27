@@ -200,12 +200,80 @@ def test_broken_sources_leave_gaps_not_errors(monkeypatch, answer):
     for n in ("HONEYPOTIS", "RUGCHECK", "DEXSCREENER"):
         monkeypatch.setenv(f"{n}_MODE", "live")
     monkeypatch.setattr(tc, "shared_client", lambda: _client(lambda req: answer)())
-    assert run(tc.pools(TOKEN, "1")) == run(tc.sell_test(TOKEN, "1")) == run(tc.solana_report("x")) == {}
+    assert run(tc.sell_test(TOKEN, "1")) == run(tc.solana_report("x")) == {}
+    assert run(tc.pools(TOKEN, "1")) == {"pool_failed": True}
     for b in tc.BREAKERS.values():
         b.success()
+
+
+def _pool_sources(monkeypatch, main, backup):
+    """Live pool lookups against canned answers. `main` and `backup` are lists of responses, used in order."""
+    calls = []
+
+    def answer(req):
+        which = "main" if "dexscreener" in req.url.host else "backup"
+        calls.append(which)
+        return {"main": main, "backup": backup}[which].pop(0)
+    for n in ("DEXSCREENER", "GECKOTERMINAL"):
+        monkeypatch.setenv(f"{n}_MODE", "live")
+    monkeypatch.setattr(tc, "POOL_RETRY_S", 0)
+    monkeypatch.setattr(tc, "shared_client", lambda: _client(answer)())
+    for b in tc.BREAKERS.values():
+        b.success()
+    return calls
+
+
+BUSY = lambda: httpx.Response(429)                                              # noqa: E731
+MAIN_OK = {"pairs": [{"chainId": "ethereum", "baseToken": {"address": TOKEN}, "liquidity": {"usd": 5000},
+                      "txns": {"h24": {"buys": 7, "sells": 3}}}]}
+BACKUP_OK = {"data": [
+    {"attributes": {"reserve_in_usd": "4200.5", "pool_created_at": "2027-01-10T08:00:00Z",
+                    "transactions": {"h24": {"buys": 9, "sells": 1}}},
+     "relationships": {"base_token": {"data": {"id": f"eth_{TOKEN}"}}}},
+    {"attributes": {"reserve_in_usd": "999999", "transactions": {"h24": {"buys": 5, "sells": 5}}},
+     "relationships": {"base_token": {"data": {"id": f"eth_{OTHER}"}}}}]}
+
+
+def test_refused_pool_lookup_uses_the_backup(monkeypatch):
+    calls = _pool_sources(monkeypatch, [BUSY()], [httpx.Response(200, json=BACKUP_OK)])
+    p = run(tc.finish_pools(run(tc.pools(TOKEN, "1")), TOKEN, "1"))
+    assert calls == ["main", "backup"]
+    assert (p["liquidity_usd"], p["buys_24h"], p["sells_24h"]) == (4200, 9, 1) and "pool_failed" not in p
+    got = tc.read_backup_pools(BACKUP_OK, TOKEN, "1", now=1_800_000_000)      # 15 Jan 2027, 08:00 UTC
+    assert got["pool_age_days"] == 5
+
+
+def test_pool_lookup_is_tried_once_more_then_reported(monkeypatch):
+    calls = _pool_sources(monkeypatch, [BUSY(), httpx.Response(200, json=MAIN_OK)], [BUSY()])
+    assert run(tc.finish_pools(run(tc.pools(TOKEN, "1")), TOKEN, "1"))["liquidity_usd"] == 5000
+    assert calls == ["main", "backup", "main"]
+    _pool_sources(monkeypatch, [BUSY(), BUSY()], [BUSY()])
+    assert run(tc.finish_pools(run(tc.pools(TOKEN, "1")), TOKEN, "1")) == {"pool_failed": True}
+
+
+def test_token_without_a_pool_is_not_a_failure(monkeypatch):
+    calls = _pool_sources(monkeypatch, [httpx.Response(200, json={"pairs": None})], [])
+    assert run(tc.finish_pools(run(tc.pools(TOKEN, "1")), TOKEN, "1")) == {} and calls == ["main"]
+
+
+def test_missing_pool_check_says_nothing_about_a_big_coin():
+    assert _apply(pool_failed=True)[2]["pool_failed"] is True
+    red, _, f = _apply(ranked=True, pool_failed=True)
+    assert red == {} and "pool_failed" not in f
+
+
+def test_missing_pool_check_is_told_and_not_kept(monkeypatch):
+    _coin(monkeypatch, rank=None)
+
+    async def failed(*a):
+        return {"pool_failed": True}
+    monkeypatch.setattr(tc, "pools", failed)
+    monkeypatch.setattr(tc, "finish_pools", failed)
+    out = run(xray.run_xray("abc"))
+    assert out["partial"] is True and out["coin"]["security"]["pool_failed"] is True
 
 
 def test_no_source_name_reaches_the_member():
     for q in (TOKEN, OTHER, "Pepe", "9BB6NFEcjBCtnNLFko2FqVQBq8HHM13kCyYcdQbgpump"):
         out = json.dumps(run(xray.run_xray(q)))
-        assert not re.search(r"goplus|honeypot\.is|honeypotis|rugcheck|dex ?screener", out, re.I), out
+        assert not re.search(r"goplus|honeypot\.is|honeypotis|rugcheck|dex ?screener|gecko ?terminal", out, re.I), out
