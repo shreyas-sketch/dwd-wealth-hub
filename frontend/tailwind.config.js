@@ -14,7 +14,7 @@ module.exports = {
         bzmono: ['"JetBrains Mono"', "Menlo", "monospace"],                                  // admin / code only
       },
       boxShadow: {
-        bzsheet: "0 -8px 32px rgba(20,19,16,0.18)",
+        bzsheet: "0 -8px 32px rgba(18,20,46,0.18)",
         bzframe: "var(--card-shadow)",
       },
       borderRadius: {

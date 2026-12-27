@@ -1,8 +1,8 @@
 # Coinzeye web (frontend)
 
 React app for **Coinzeye** (working name): the free public page, the member app and the admin panel.
-Look (Dec 2026): a near-black frame (sidebar and top bar) around a neutral grey work area with borderless white cards,
-black pill buttons, one orange accent and one typeface (Figtree, medium weight).
+Look (Dec 2026): an indigo frame (sidebar and top bar, `#1b1f4a`) around a cool grey work area with borderless white cards,
+indigo pill buttons, one orange accent and one typeface (Figtree, medium weight).
 
 Stack: Create React App + craco, Tailwind 3, react-router 7, @tanstack/react-query 5, axios, recharts 3, lucide-react.
 The API it talks to is described in `../docs/API_CONTRACT.md`.
@@ -28,8 +28,7 @@ CI=false yarn build        # production build in build/ (the backend can serve i
   Two static copies exist for the browser itself: `<title>` in `public/index.html` and `name` in `public/manifest.json`. Change them too when the name changes.
 - **Colours:** `src/index.css` → the `--bz-*` tokens for light (`:root, [data-theme="light"]`) and dark (`[data-theme="dark"]`).
   Token names are kept from Bullzeye. Green (`accent`) = up / bullish / safe, red (`miss`) = down / bearish / scam; use them for nothing else.
-  Black (`btn`) = buttons, orange (`gold`) = the brand, active menu item, progress. `shell` = the frame, dark in both themes.
-  My Crypto Plan sits in `.cz-indigo`, which swaps in the earlier indigo for that section only.
+  Indigo (`btn`) = buttons, orange (`gold`) = the brand, active menu item, progress. `shell` = the frame, dark in both themes.
   Text sizes: 12, 13, 14, 15, 16, 18, 20, 24, 28, 32 px (the public page's headline goes larger).
   `tailwind.config.js` maps them to classes like `bg-bz-card`, `text-bz-accent`.
 - **Logo:** `public/logo.svg` (also `public/favicon.svg`), an original orange coin with an eye / target mark.

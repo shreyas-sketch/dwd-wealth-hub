@@ -69,7 +69,7 @@ export default function MyPlan() {
   const header = <PageHeader title="My Crypto Plan" sub="Set a goal, see where it could end up, then practise it with paper money." />;
   return (
     <Gate feature="plan" header={header}>
-      <div className="cz-indigo space-y-5">
+      <div className="space-y-5">
         {header}
         <Segmented options={TABS} value={tab} onChange={setTab} label="Section" testid="plan-tab" className="sm:max-w-[460px]" />
         {tab === "plan" && <>
