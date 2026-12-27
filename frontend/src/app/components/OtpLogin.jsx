@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/context/AuthContext";
 import { deviceId, getUtm } from "@/lib/attribution";
 import { Button, inputCls } from "./ui";
+import PhoneField, { EMPTY_PHONE, phoneError } from "./PhoneField";
 import { useTrialDays } from "@/lib/trial";
 
 const digits = (s) => String(s || "").replace(/\D/g, "");
@@ -11,7 +12,7 @@ export default function OtpLogin({ onDone, onStep }) {
   const { requestOtp, verifyOtp } = useAuth();
   const trialDays = useTrialDays();
   const [step, setStep] = useState("phone");
-  const [phone, setPhone] = useState("");
+  const [phone, setPhone] = useState(EMPTY_PHONE);      // {country, phone}
   const [code, setCode] = useState("");
   const [name, setName] = useState("");
   const [ch, setCh] = useState(null);
@@ -29,10 +30,10 @@ export default function OtpLogin({ onDone, onStep }) {
 
   const send = async (channel = "auto") => {
     setErr("");
-    const ph = digits(phone).slice(-10);
-    if (ph.length !== 10) { setErr("Enter your 10-digit mobile number."); return; }
+    const bad = phoneError(phone);
+    if (bad) { setErr(bad); return; }
     setBusy(true);
-    const r = await requestOtp(ph, channel);
+    const r = await requestOtp(phone, channel);
     setBusy(false);
     if (!r.ok) { setErr(r.error); if (r.retryIn) setWait(r.retryIn); return; }
     setCh(r); setStep("code"); setCode(""); setWait(r.resend_in || 30);
@@ -42,7 +43,7 @@ export default function OtpLogin({ onDone, onStep }) {
   const verify = async (value = code) => {
     if (value.length !== 6 || busy) return;
     setErr(""); setBusy(true);
-    const r = await verifyOtp({ challengeId: ch?.challenge_id, phone: digits(phone).slice(-10), code: value,
+    const r = await verifyOtp({ challengeId: ch?.challenge_id, ...phone, code: value,
       name: ch?.is_new ? name : undefined, utm: getUtm(), deviceId: deviceId() });
     setBusy(false);
     if (!r.ok) {
@@ -56,15 +57,10 @@ export default function OtpLogin({ onDone, onStep }) {
   if (step === "phone") {
     return (
       <form onSubmit={(e) => { e.preventDefault(); send(); }} className="space-y-4">
-        <label className="block">
-          <span className="block text-[14px] font-semibold text-bz-muted mb-1.5">Mobile number</span>
-          <div className="relative">
-            <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[19px] font-semibold text-bz-muted">+91</span>
-            <input id="phone" type="tel" inputMode="numeric" autoComplete="tel-national" placeholder="98765 43210" autoFocus
-              value={phone} onChange={(e) => setPhone(e.target.value)} maxLength={20} data-testid="login-phone"
-              className={`${inputCls} h-14 pl-14 text-[20px] font-semibold tracking-wide tabular`} />
-          </div>
-        </label>
+        <div>
+          <label htmlFor="phone" className="block text-[14px] font-semibold text-bz-muted mb-1.5">Mobile number</label>
+          <PhoneField id="phone" value={phone} onChange={setPhone} autoFocus large testid="login-phone" />
+        </div>
         {err && <p className="rounded-bzbtn border border-bz-miss bg-bz-miss-tint px-3.5 py-3 text-[14px] text-bz-miss" role="alert" data-testid="login-error">{err}</p>}
         <Button type="submit" className="w-full h-14" loading={busy} disabled={busy || wait > 0} data-testid="login-send">
           {busy ? "Sending" : wait > 0 ? `Try again in ${wait}s` : "Send code"}

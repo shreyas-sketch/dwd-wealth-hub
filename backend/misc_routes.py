@@ -43,13 +43,13 @@ async def qa_login(body: QaLoginIn, response: Response):
     if not settings.qa_mode or settings.is_production:
         raise HTTPException(status_code=404, detail={"code": "not_found", "msg": "Not found"})
     from datetime import timedelta
-    from accounts.phone import normalise_in_mobile
+    from accounts.phone import normalise_mobile
     from accounts.routes import create_member
     from auth import public_user, set_auth_cookies
     d = db()
     default = "+919000000002" if body.role == "admin" else {"free": "+919000000010", "lite": "+919000000011",
                                                             "pro": "+919000000012"}.get(body.plan or "pro")
-    phone = normalise_in_mobile(body.phone or default)
+    phone = normalise_mobile(body.phone or default)
     user = await d.users.find_one({"phone": phone})
     if not user:
         user = await create_member(d, phone, name="Admin (QA)" if body.role == "admin" else "Demo Member",

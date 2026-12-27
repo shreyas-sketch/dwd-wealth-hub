@@ -5,6 +5,8 @@ import { api, apiError } from "@/lib/api";
 import { PLAN_LABEL } from "@/lib/features";
 import { hdate } from "@/lib/format";
 import { Button, Card, Chip, Field, Input, Label, Select, Sheet, Skeleton } from "../components/ui";
+import { useConfirm } from "../components/Confirm";
+import PhoneField, { EMPTY_PHONE, phoneError } from "../components/PhoneField";
 import { AdminLoadable, dt, Table, useAdmin } from "./shared";
 
 const PLAN_TONE = { free: "muted", lite: "gold", pro: "solid" };
@@ -30,6 +32,8 @@ function Detail({ id, onClose }) {
   const q = useQuery({ queryKey: ["admin", "user", id], queryFn: async () => (await api.get(`/admin/users/${id}`)).data, enabled: !!id });
   const [grant, setGrant] = useState({ plan: "lite", months: 1 });
   const [days, setDays] = useState(3);
+  const [phone, setPhone] = useState(EMPTY_PHONE);
+  const confirm = useConfirm();
   const [busy, setBusy] = useState(null);
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
@@ -39,6 +43,26 @@ function Detail({ id, onClose }) {
       await api.post(`/admin/users/${id}/${path}`, body);
       setMsg("Saved."); q.refetch(); qc.invalidateQueries({ queryKey: ["admin", "users"] });
     } catch (e) { setErr(apiError(e)); } finally { setBusy(null); }
+  };
+  const changePhone = async (swap = false) => {
+    setMsg(""); setErr("");
+    const bad = phoneError(phone);
+    if (bad) { setErr(bad); return; }
+    setBusy("phone");
+    try {
+      await api.post(`/admin/users/${id}/phone`, { ...phone, swap });
+      setMsg(`Number changed. ${swap ? "If the member is logged in with the new number, ask them to log out and log in again." : "The member logs in with the new number from now on."}`);
+      setPhone(EMPTY_PHONE); q.refetch(); qc.invalidateQueries({ queryKey: ["admin", "users"] });
+    } catch (e) {
+      const x = e?.response?.data?.detail;
+      if (x?.code === "phone_taken" && x.other && !swap) {
+        setBusy(null);
+        if (await confirm({ title: "This number already has an account", confirmLabel: "Swap the numbers",
+          body: `${x.other.name || "An account with no name"}, joined ${dt(x.other.created_at)}, uses this number. If it's the same person, swap the numbers: this account gets the new number, and the other account gets this one's old number. Nothing is deleted.` })) await changePhone(true);
+        return;
+      }
+      setErr(apiError(e));
+    } finally { setBusy(null); }
   };
   const d = q.data || {};
   const u = d.user || {};
@@ -74,6 +98,16 @@ function Detail({ id, onClose }) {
               </div>
               <p className="text-[13px] text-bz-muted mt-1">Ending the trial moves the account to its paid or granted plan, or to Free (useful for testing the Free plan).</p>
             </div>
+            {u.role !== "admin" && (
+              <div>
+                <Label>Change number</Label>
+                <div className="flex flex-wrap gap-2 items-end">
+                  <div className="w-full sm:w-80"><PhoneField value={phone} onChange={setPhone} testid="admin-phone" /></div>
+                  <Button variant="secondary" onClick={() => changePhone()} loading={busy === "phone"} disabled={!phone.phone.trim()} data-testid="admin-phone-save">Change number</Button>
+                </div>
+                <p className="text-[13px] text-bz-muted mt-1">The member logs in with the new number and keeps their plan and history. Check that the number is theirs first.</p>
+              </div>
+            )}
             <div>
               <Label>Access</Label>
               {revoked ? <Button variant="secondary" onClick={() => run("status", "status", { status: "active" })} loading={busy === "status"}>Restore access</Button>

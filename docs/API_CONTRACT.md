@@ -25,8 +25,8 @@ airdrops, nftgames, autopilot, chart, ask, baskets, radar, calendar, p2p, news`
 
 | Method | Path | Body | Returns |
 |---|---|---|---|
-| POST | /auth/otp/request | `{phone, channel?: "auto"\|"sms"\|"whatsapp"}` | `{challenge_id, channel, sent_to, expires_in, resend_in, is_new, can_sms, dev_code?}` (`can_sms` false = WhatsApp-only: hide "Send by SMS") (`dev_code` only in QA mode) |
-| POST | /auth/otp/verify | `{challenge_id, phone, code, name?, utm?, device_id?}` | `{user, is_new}` + cookies. **Creates the account if the number is new.** |
+| POST | /auth/otp/request | `{phone, country?: "IN", channel?: "auto"\|"sms"\|"whatsapp"}` | `{challenge_id, channel, sent_to, expires_in, resend_in, is_new, can_sms, dev_code?}` (`can_sms` false = WhatsApp-only: hide "Send by SMS") (`dev_code` only in QA mode) |
+| POST | /auth/otp/verify | `{challenge_id, phone, country?, code, name?, utm?, device_id?}` | `{user, is_new}` + cookies. **Creates the account if the number is new.** |
 | GET | /auth/session | — | Always 200: `{user, plan: PlanInfo, reason: null}` when logged in, else `{user: null, plan: null, reason: null\|"expired"\|"revoked"}`. Renews the session from the refresh cookie when the access cookie has expired. The web app uses this on load (no 401 in the console on public pages). |
 | GET | /auth/me | — | `{user, plan: PlanInfo}` (401 if logged out) |
 | POST | /auth/logout | — | `{ok}` |
@@ -253,6 +253,7 @@ offers: [{merchant, price, min_inr, max_inr, completion_pct, orders, payment: [s
 | POST | /admin/users/{id}/grant | `{plan: "lite"\|"pro"\|"free", months}` |
 | POST | /admin/users/{id}/trial | `{days}` |
 | POST | /admin/users/{id}/status | `{status: "active"\|"revoked"}` |
+| POST | /admin/users/{id}/phone | `{phone, country?: "IN", swap?: false}` → same as GET /admin/users/{id}. 409 `phone_taken` + `other` when another account has the number; `swap: true` exchanges the two numbers |
 | GET / POST | /admin/flags | list / `{key, on: true\|false\|null}` |
 | GET / POST | /admin/settings | `{trial_days, scenario_rates: {bad, average, good}, crash_levels: [20, 30, 40], anon_xray_per_day}`. Out-of-range or non-numeric values are **rejected, never clipped**: `400 {"code": "bad_setting", "field", "msg", "errors": {field: msg}}` (fields: `trial_days`, `anon_xray_per_day`, `scenario_rates.bad\|average\|good`, `scenario_rates` (must rise bad → good), `crash_levels`); nothing is saved if any field is wrong. |
 | GET | /admin/settings/spec | `{fields: {<field>: {label, min, max, integer, unit}}, max_crash_levels}`: the limits the server checks. |
