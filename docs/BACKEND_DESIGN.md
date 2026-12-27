@@ -81,7 +81,7 @@ Admin settings collection `settings` `{_id: "app", trial_days, scenario_rates, c
 - calendar: `crypto_events` admin CRUD + seeded halving; `yours` when a coin is in watchlist/plan/holdings; day-before inbox alert job.
 - p2p: cached 5 min; safety high = completion ≥ 98% and orders ≥ 500, medium ≥ 95%/100, else low; tips list.
 - news: job every 2 h: fetch RSS, tag coins by name/symbol, LLM summary + what_it_means + sentiment (batch); `yours` by user coins;
-  `/news/check` LLM verdict real/hype/unclear.
+  `/news/check` LLM verdict real/hype/unclear. If the AI fails, the headline is saved anyway and explained on a later run.
 
 ## Market data sources (9 Nov 2026)
 `market/__init__.py` routes each call: prices and daily history go to Twelve Data (`market/twelvedata.py`) when

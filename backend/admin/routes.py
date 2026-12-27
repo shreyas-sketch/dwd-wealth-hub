@@ -481,6 +481,13 @@ async def set_settings(body: dict, _: dict = Admin):
     return await appsettings.update(db(), body)
 
 
+@router.get("/ai-status")
+async def ai_status(_: dict = Admin):
+    """Is the AI account refused? Shown on every admin page until an AI call works again."""
+    r = await db().ai_status.find_one({"_id": "account"}) or {}
+    return {"problem": r.get("problem"), "since": iso(r.get("since")), "checked_at": iso(r.get("checked_at"))}
+
+
 @router.get("/vendors")
 async def vendors(_: dict = Admin):
     out = []

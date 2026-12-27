@@ -2,6 +2,8 @@
 coin, plus a "real or hype?" check on any pasted link or text.
 
 news {_id: hash(url), title, source, url, published_at, coins, summary, what_it_means, sentiment, fetched_at}
+A story the AI couldn't explain is kept with summary/what_it_means/sentiment null (and `raw`), shown as a headline and
+link, and explained on a later run.
 Feeds (RSS, live): CoinDesk, Cointelegraph, Decrypt. # NEEDS: confirm feed URLs once with network.
 """
 from __future__ import annotations
@@ -13,6 +15,8 @@ import time
 import xml.etree.ElementTree as ET
 from datetime import timedelta
 from email.utils import parsedate_to_datetime
+from typing import Optional
+
 import httpx
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
@@ -99,6 +103,39 @@ async def _fetch_rss() -> list[dict]:
     return out
 
 
+NOT_EXPLAINED = {"summary": None, "what_it_means": None, "sentiment": None}
+RETRY_PER_RUN = 40
+GIVE_UP_AFTER = 3                        # AI failures in a row before a run stops asking
+
+
+class _Explainer:
+    """Plain-English summaries for one run. Stops asking once the AI account is refused or keeps failing, so a run
+    doesn't make 40 calls that can't work."""
+
+    def __init__(self):
+        self.failed, self.stopped = 0, False
+
+    async def explain(self, title: str, raw: str, sentiment: str) -> Optional[dict]:
+        if self.stopped:
+            return None
+        sys = ("Explain one crypto news item to an Indian beginner. `summary`: one or two plain sentences. "
+               "`what_it_means`: one or two sentences on what it means for a long-term small investor — no buy/sell "
+               "instructions, no price predictions. `sentiment`: positive|negative|neutral for crypto prices.")
+        try:
+            out = await llm.complete_json(task="news", system=sys, prompt=f"News: {raw[:900]}\nReturn "
+                                          '{"summary", "what_it_means", "sentiment"}.',
+                                          fake=lambda: _fake_summary(title, sentiment))
+        except llm.LLMError:
+            self.failed += 1
+            self.stopped = llm.account_down() or self.failed >= GIVE_UP_AFTER
+            return None
+        self.failed = 0
+        if not out.get("summary"):
+            return None
+        return {"summary": out["summary"], "what_it_means": out.get("what_it_means"),
+                "sentiment": out.get("sentiment") if out.get("sentiment") in ("positive", "negative", "neutral") else "neutral"}
+
+
 async def job_fetch(ctx) -> dict:
     if not is_on("NEWS"):
         return {"status": "off"}
@@ -108,29 +145,29 @@ async def job_fetch(ctx) -> dict:
         return {"status": "off"}
     items = _fake_items(now) if mode == "fake" else await _fetch_rss()
     added = 0
+    ai = _Explainer()
     for it in items[:40]:
         _id = hashlib.sha1(it["url"].encode()).hexdigest()[:20]
         if await d.news.find_one({"_id": _id}, {"_id": 1}):
             continue
-        sent = it.get("sentiment") or "neutral"
-        sys = ("Explain one crypto news item to an Indian beginner. `summary`: one or two plain sentences. "
-               "`what_it_means`: one or two sentences on what it means for a long-term small investor — no buy/sell "
-               "instructions, no price predictions. `sentiment`: positive|negative|neutral for crypto prices.")
-        try:
-            ai = await llm.complete_json(task="news", system=sys, prompt=f"News: {it['raw'][:900]}\nReturn "
-                                         '{"summary", "what_it_means", "sentiment"}.',
-                                         fake=lambda: _fake_summary(it["title"], sent))
-        except llm.LLMError:
-            continue
+        said = await ai.explain(it["title"], it["raw"], it.get("sentiment") or "neutral")
+        # Without the AI the story is still shown (headline and link) and explained on a later run.
         # upsert, not insert: two workers (or the QA seed and the job) may fetch the same item at once
         await d.news.update_one({"_id": _id}, {"$setOnInsert": {"title": it["title"], "source": it["source"], "url": it["url"],
-                                 "published_at": it["published_at"], "coins": it["coins"],
-                                 "summary": ai.get("summary"), "what_it_means": ai.get("what_it_means"),
-                                 "sentiment": ai.get("sentiment") if ai.get("sentiment") in ("positive", "negative", "neutral") else "neutral",
-                                 "fetched_at": now}}, upsert=True)
+                                 "published_at": it["published_at"], "coins": it["coins"], "fetched_at": now,
+                                 **(said or {**NOT_EXPLAINED, "raw": it["raw"][:900]})}}, upsert=True)
         added += 1
     await d.news.delete_many({"published_at": {"$lt": now - timedelta(days=KEEP_DAYS)}})
-    return {"added": added}
+    explained = 0
+    async for n in d.news.find({"summary": None, "fetched_at": {"$lt": now}}).sort("published_at", -1).limit(RETRY_PER_RUN):
+        said = await ai.explain(n["title"], n.get("raw") or n["title"], "neutral")
+        if ai.stopped:
+            break
+        if said:
+            await d.news.update_one({"_id": n["_id"]}, {"$set": said, "$unset": {"raw": ""}})
+            explained += 1
+    waiting = await d.news.count_documents({"summary": None})
+    return {"added": added, "explained_later": explained, "waiting_for_ai": waiting}
 
 
 @router.get("")
@@ -141,7 +178,7 @@ async def news(user: dict = Depends(user_dep())):
     await events.track(db(), "news_viewed", user_id=str(user["_id"]))
     return {"items": [{"id": n["_id"], "title": n["title"], "source": n["source"], "url": n["url"],
                        "published_at": iso(n["published_at"]), "coins": n.get("coins") or [], "summary": n.get("summary"),
-                       "what_it_means": n.get("what_it_means"), "sentiment": n.get("sentiment", "neutral"),
+                       "what_it_means": n.get("what_it_means"), "sentiment": n.get("sentiment"),
                        "yours": bool(set(n.get("coins") or []) & mine)} for n in rows]}
 
 

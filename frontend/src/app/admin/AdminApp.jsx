@@ -6,6 +6,7 @@ import { loginRedirect, useAuth } from "@/context/AuthContext";
 import { ThemeToggle } from "@/context/ThemeContext";
 import Logo from "../components/Logo";
 import { Button, Card, Spinner } from "../components/ui";
+import { dt, useAdmin } from "./shared";
 import Pulse from "./Pulse";
 import Webinar from "./Webinar";
 import Usage from "./Usage";
@@ -74,6 +75,25 @@ function SideNav({ onGo }) {
   );
 }
 
+const AI_PROBLEM = {
+  key_rejected: { title: "The AI key is being rejected", fix: "Create a new key in the Anthropic Console, then replace ANTHROPIC_API_KEY on the server." },
+  no_credit: { title: "The AI account is out of credit", fix: "Add credit in the Anthropic Console." },
+};
+
+// On every admin page: a refused AI account is easy to miss, because most features quietly use a backup answer.
+function AiWarning() {
+  const { data } = useAdmin("ai-status", null, { refetchInterval: 60_000 });
+  const p = AI_PROBLEM[data?.problem];
+  if (!p) return null;
+  return (
+    <Card className="mb-5 border-bz-miss" role="alert" data-testid="ai-warning">
+      <p className="text-[16px] font-medium text-bz-miss">{p.title}</p>
+      <p className="text-[15px] mt-1">Since {dt(data.since)}. Chart Reader isn't working, new stories have no summaries, and other AI features show simpler backup answers.</p>
+      <p className="text-[15px] mt-1">{p.fix} This message goes away after the next AI call that works.</p>
+    </Card>
+  );
+}
+
 function Shell() {
   const { pathname } = useLocation();
   const [drawer, setDrawer] = useState(false);
@@ -104,6 +124,7 @@ function Shell() {
       <main className="flex-1 min-w-0 bg-bz-bg lg:rounded-l-[24px] lg:min-h-screen">
        <div className="px-4 lg:px-8 py-5 lg:py-8 max-w-[1240px] mx-auto">
         <h1 className="hidden lg:block font-bzdisplay text-[32px] font-medium leading-[1.05] mb-6">{page.label}</h1>
+        <AiWarning />
         <Routes>
           {ALL.map((p) => {
             const El = p.el;

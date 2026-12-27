@@ -220,7 +220,8 @@ offers: [{merchant, price, min_inr, max_inr, completion_pct, orders, payment: [s
 
 ## News Decoder (pro)
 
-`GET /news` → `{items: [{id, title, source, url, published_at, coins, summary, what_it_means, sentiment: "positive|negative|neutral", yours}]}`
+`GET /news` → `{items: [{id, title, source, url, published_at, coins, summary, what_it_means, sentiment: "positive|negative|neutral"|null, yours}]}`.
+`summary`, `what_it_means` and `sentiment` are `null` while a story waits for the AI; show its headline and link.
 `POST /news/check` `{text}` (a link or pasted text) → `{verdict: "real|hype|unclear", reasons: [str], summary}`
 
 ## Inbox (alerts)
@@ -255,6 +256,7 @@ offers: [{merchant, price, min_inr, max_inr, completion_pct, orders, payment: [s
 | GET / POST | /admin/flags | list / `{key, on: true\|false\|null}` |
 | GET / POST | /admin/settings | `{trial_days, scenario_rates: {bad, average, good}, crash_levels: [20, 30, 40], anon_xray_per_day}`. Out-of-range or non-numeric values are **rejected, never clipped**: `400 {"code": "bad_setting", "field", "msg", "errors": {field: msg}}` (fields: `trial_days`, `anon_xray_per_day`, `scenario_rates.bad\|average\|good`, `scenario_rates` (must rise bad → good), `crash_levels`); nothing is saved if any field is wrong. |
 | GET | /admin/settings/spec | `{fields: {<field>: {label, min, max, integer, unit}}, max_crash_levels}`: the limits the server checks. |
+| GET | /admin/ai-status | `{problem: null\|"key_rejected"\|"no_credit", since, checked_at}`: is the whole AI account refused? Shown on every admin page until an AI call works. |
 | GET | /admin/vendors | `{vendors: [{name, mode}], ai_pools: [{pool: "fast\|strong\|vision", size, in_flight, waiting, queue_wait_s, rejected}], ai_calls: [{task, ok, failed, last_error, last_error_at}]}` (this worker; `last_error` says why a feature used its backup answer) |
 | GET / POST / PUT / DELETE | /admin/airdrops[/{id}] | Airdrop fields (no done_steps). `steps: [{id?, text}]` (max 30): send back each loaded step's `id` so members' ticks stay on that step when steps are reordered; steps without an id reuse an old id with the same text or get a new one. Ticks on removed steps are dropped. |
 | GET / POST / PUT / DELETE | /admin/games[/{id}] | Game fields (no done_steps, no price). Steps work as in airdrops. The coin and the site are X-Rayed on save. |

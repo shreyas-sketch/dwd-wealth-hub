@@ -45,17 +45,18 @@ function Checker() {
 }
 
 function Item({ n }) {
-  const s = SENT[n.sentiment] || SENT.neutral;
+  const s = SENT[n.sentiment];            // none yet when the story is still waiting for its summary
   return (
     <Card className={`p-4 sm:p-5 ${n.yours ? "border-bz-gold" : ""}`} data-testid={`news-${n.id}`}>
       <div className="flex items-center gap-1.5 flex-wrap">
-        <Chip tone={s.tone}>{s.label}</Chip>
+        {s && <Chip tone={s.tone}>{s.label}</Chip>}
         {n.yours && <Chip tone="solid">Yours</Chip>}
         {(n.coins || []).map((c) => <Chip key={c} tone="gold">{c}</Chip>)}
       </div>
       <h3 className="text-[16px] font-medium leading-snug mt-2">{n.title}</h3>
       <p className="text-[12px] text-bz-muted mt-0.5">{[n.source, n.published_at && ago(n.published_at)].filter(Boolean).join(" · ")}</p>
-      {n.summary && <p className="text-[15px] mt-2.5">{n.summary}</p>}
+      {n.summary ? <p className="text-[15px] mt-2.5">{n.summary}</p>
+        : <p className="text-[14px] text-bz-muted mt-2.5">Our plain-words summary isn't ready yet.</p>}
       {n.what_it_means && (
         <div className="mt-3 rounded-bzbtn bg-bz-inset px-3.5 py-2.5">
           <div className="text-[12px] text-bz-gold-deep">What it means for you</div>
