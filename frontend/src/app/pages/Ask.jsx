@@ -1,4 +1,4 @@
-// /app/ask — Ask the coach AI: coach card (goal + crash note), thread list, chat with collapsible sources.
+// /app/ask — Ask the coach AI: crash note, thread list with the goal under it, chat with collapsible sources and follow-ups.
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -6,7 +6,7 @@ import { AlertTriangle, BookOpen, MessageCircle, Plus, Send, ShieldAlert } from 
 import { api, apiError } from "@/lib/api";
 import { ago, inr } from "@/lib/format";
 import brand from "@/brand";
-import { Button, Card, Chip, Label, Meter, PageHeader, Sheet, Spinner } from "../components/ui";
+import { Button, Card, Label, Meter, PageHeader, Sheet, Spinner } from "../components/ui";
 import RichText from "../components/RichText";
 import { Gate, LockCard, UsageLine } from "../components/common";
 
@@ -15,35 +15,40 @@ const STARTERS = [
   "What is a Bitcoin halving and why does it matter?",
   "How much of my savings should be in crypto?",
   "How do I keep my coins safe on an exchange?",
+  "What tax do I pay on crypto in India?",
+  "What is a stablecoin like USDT?",
 ];
+// Offered under the last answer. Each is a normal question in the same chat.
+const FOLLOW_UPS = ["Explain that more simply", "Give me an example", "What are the risks?"];
 
-function CoachCard() {
-  const q = useQuery({ queryKey: ["coach"], queryFn: async () => (await api.get("/ask/coach", { _silentGate: true })).data });
-  const g = q.data?.goal;
-  const c = q.data?.crash;
-  if (!g && !c?.active) return null;
+const useCoach = () => useQuery({ queryKey: ["coach"], queryFn: async () => (await api.get("/ask/coach", { _silentGate: true })).data });
+
+function GoalNote() {
+  const g = useCoach().data?.goal;
+  if (!g) return null;
   return (
-    <div className="grid gap-3 md:grid-cols-2">
-      {g && (
-        <Card inset data-testid="coach-goal">
-          <Label className="mb-1">Your goal</Label>
-          <p className="font-medium">{g.name}</p>
-          <div className="flex justify-between text-[13px] mt-1.5"><span className="tabular">{inr(g.value_inr || 0)} of {inr(g.target_inr)}</span><span className="tabular font-medium">{Math.round(Number(g.pct) || 0)}%</span></div>
-          <Meter value={g.pct} className="mt-1.5" label="Goal progress" />
-        </Card>
-      )}
-      {c?.active && (
-        <Card className="border-bz-miss bg-bz-miss-tint" data-testid="coach-crash">
-          <div className="flex gap-2.5">
-            <AlertTriangle className="w-5 h-5 text-bz-miss shrink-0 mt-0.5" aria-hidden />
-            <div>
-              <p className="font-medium">Market drop: Bitcoin {c.drawdown_pct != null ? `−${Math.abs(Number(c.drawdown_pct)).toFixed(0)}%` : "down sharply"}{c.level ? ` (past the ${c.level}% level)` : ""}</p>
-              {c.note && <p className="text-[14px] mt-1">{c.note}</p>}
-            </div>
-          </div>
-        </Card>
-      )}
-    </div>
+    <Link to="/app/plan" className="block mt-3 pt-3 px-1 border-t border-bz-line" data-testid="coach-goal">
+      <span className="block text-[13px] text-bz-muted">Your goal</span>
+      <span className="block text-[15px] font-medium">{g.name}</span>
+      <span className="flex justify-between text-[13px] mt-1.5"><span className="tabular">{inr(g.value_inr || 0)} of {inr(g.target_inr)}</span><span className="tabular font-medium">{Math.round(Number(g.pct) || 0)}%</span></span>
+      <Meter value={g.pct} className="mt-1.5" label="Goal progress" />
+    </Link>
+  );
+}
+
+function CrashNote() {
+  const c = useCoach().data?.crash;
+  if (!c?.active) return null;
+  return (
+    <Card className="border-bz-miss bg-bz-miss-tint" data-testid="coach-crash">
+      <div className="flex gap-2.5">
+        <AlertTriangle className="w-5 h-5 text-bz-miss shrink-0 mt-0.5" aria-hidden />
+        <div>
+          <p className="font-medium">Market drop: Bitcoin {c.drawdown_pct != null ? `−${Math.abs(Number(c.drawdown_pct)).toFixed(0)}%` : "down sharply"}{c.level ? ` (past the ${c.level}% level)` : ""}</p>
+          {c.note && <p className="text-[14px] mt-1">{c.note}</p>}
+        </div>
+      </div>
+    </Card>
   );
 }
 
@@ -122,7 +127,9 @@ function Chat() {
   const endRef = useRef(null);
   const items = threads.data?.items || [];
 
-  useEffect(() => { endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" }); }, [msgs, busy]);
+  // Not on an empty chat: that scrolled the page down before anything was asked.
+  useEffect(() => { if (msgs.length) endRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }); }, [msgs, busy]);
+  const last = msgs[msgs.length - 1];
 
   const open = async (id) => {
     setListOpen(false); setErr(""); setGate(null);
@@ -157,6 +164,7 @@ function Chat() {
     <div className="grid gap-4 lg:grid-cols-[230px_minmax(0,1fr)] items-start">
       <aside className="hidden lg:block rounded-bzcard bg-bz-panel p-3 sticky top-4 max-h-[70vh] overflow-y-auto">
         <ThreadList threads={items} active={tid} onPick={open} onNew={fresh} />
+        <GoalNote />
       </aside>
       <div className="rounded-bzcard bg-bz-panel flex flex-col lg:min-h-[60vh]">
         <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-bz-line">
@@ -176,12 +184,17 @@ function Chat() {
               <p className="hidden sm:block text-[14px] text-bz-muted mt-1">Ask in your own words and get a plain answer. It won't tell you what to buy or sell; it will help you understand.</p>
               <div className="mt-2 sm:mt-4 grid gap-2 sm:grid-cols-2">
                 {STARTERS.map((s, i) => (
-                  <button key={s} type="button" onClick={() => send(s)} className={`${i > 1 ? "hidden sm:block " : ""}text-left rounded-bzbtn border border-bz-line bg-bz-card px-3.5 py-3 text-[14px] hover:border-bz-line-strong min-h-[48px]`}>{s}</button>
+                  <button key={s} type="button" onClick={() => send(s)} className={`${i > 3 ? "hidden sm:block " : ""}text-left rounded-bzbtn border border-bz-line bg-bz-card px-3.5 py-3 text-[14px] hover:border-bz-line-strong min-h-[48px]`}>{s}</button>
                 ))}
               </div>
             </div>
           )}
           {msgs.map((m, i) => <Bubble key={i} m={m} />)}
+          {last?.role === "assistant" && !last.refused && !busy && !gate && !loadingThread && (
+            <div className="flex flex-wrap gap-2" data-testid="ask-follow-ups">
+              {FOLLOW_UPS.map((f) => <button key={f} type="button" onClick={() => send(f)} className="min-h-[36px] rounded-full border border-bz-line px-3.5 py-1.5 text-[14px] hover:border-bz-line-strong">{f}</button>)}
+            </div>
+          )}
           {busy && <div className="flex items-center gap-2 text-bz-muted text-[14px]"><span className="flex gap-1" aria-hidden><span className="w-1.5 h-1.5 rounded-full bg-bz-gold animate-bounce" /><span className="w-1.5 h-1.5 rounded-full bg-bz-gold animate-bounce [animation-delay:120ms]" /><span className="w-1.5 h-1.5 rounded-full bg-bz-gold animate-bounce [animation-delay:240ms]" /></span>{brand.coach} AI is thinking</div>}
           {gate && <LockCard feature="ask" planNeeded={gate.plan_needed} kind={gate.code === "limit" ? "limit" : "locked"} used={gate.used} limit={gate.limit} msg={gate.msg} />}
           {err && <p className="text-sm text-bz-miss" role="alert">{err}</p>}
@@ -203,13 +216,13 @@ function Chat() {
 }
 
 export default function Ask() {
-  const header = <PageHeader title={`Ask ${brand.coach} AI`} sub={`Ask in your own words. Plain answers in ${brand.coach}'s teaching style, at any hour.`} right={<Chip tone="gold">₹5,000 plan</Chip>} />;
+  const header = <PageHeader title={`Ask ${brand.coach} AI`} sub={`Ask in your own words. Plain answers in ${brand.coach}'s teaching style, at any hour.`} />;
   return (
     <Gate feature="ask" header={header}>
       <div className="space-y-4">
         {header}
+        <CrashNote />
         <Chat />
-        <CoachCard />
         <p className="text-[12px] text-bz-muted">AI answers can be wrong. This is education, not investment advice.</p>
       </div>
     </Gate>

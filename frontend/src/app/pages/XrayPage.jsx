@@ -2,42 +2,58 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useLocation, useNavigate } from "react-router-dom";
-import { History } from "lucide-react";
 import { api } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
 import { ago } from "@/lib/format";
 import XrayBox from "../components/Xray";
-import { Card, Chip, Empty, ErrorCard, Label, PageHeader, Skeleton } from "../components/ui";
+import { Card, Chip, ErrorCard, Label, PageHeader, Skeleton } from "../components/ui";
 import { Gate, UsageLine, XRAY } from "../components/common";
 
 const KIND = { coin: "Coin", link: "Link", message: "Message" };
 
-function HistoryList() {
+// What we look at, for a member who hasn't checked anything yet.
+const LOOKS = [["Coin", "Who made it, who holds it, whether you can sell it, and its trading pool."],
+  ["Link", "Whether the site is known, how new it is, and tricks in the address."],
+  ["Message", "Promises of fixed returns, pressure to hurry, and requests for keys or money."]];
+
+function HistoryList({ onAgain }) {
+  const [all, setAll] = useState(false);
   const q = useQuery({ queryKey: ["xray-history"], queryFn: async () => (await api.get("/xray/history")).data });
   if (q.isLoading) return <Card><Skeleton lines={3} /></Card>;
   if (q.isError) return <ErrorCard error={q.error} onRetry={() => q.refetch()} what="your checks" />;
   const items = q.data?.items || [];
-  if (!items.length) return <Empty icon={History} title="No checks yet" sub="Everything you X-Ray shows up here, so you can look back at it." />;
+  if (!items.length) {
+    return (
+      <Card>
+        <Label>What we look at</Label>
+        <dl className="space-y-3.5">{LOOKS.map(([t, d]) => <div key={t}><dt className="text-[15px] font-medium">{t}</dt><dd className="text-[14px] text-bz-muted mt-0.5">{d}</dd></div>)}</dl>
+        <p className="mt-4 pt-4 border-t border-bz-line text-[13px] text-bz-muted">Your checks will be listed here so you can look back at them.</p>
+      </Card>
+    );
+  }
+  const bad = items.filter((h) => ["risky", "likely_scam"].includes(h.label)).length;
   return (
     <Card>
-      <Label>Your recent checks</Label>
+      <Label className="mb-1">Your recent checks</Label>
+      <p className="text-[13px] text-bz-muted mb-2">{bad ? `${bad} of ${items.length} came back risky or a likely scam` : "None came back risky"}</p>
       <ul className="divide-y divide-bz-line" data-testid="xray-history">
-        {items.map((h, i) => {
+        {(all ? items : items.slice(0, 6)).map((h, i) => {
           const x = XRAY[h.label];
           return (
-            <li key={`${h.at}-${i}`} className="py-3 flex items-start justify-between gap-3">
-              <span className="min-w-0">
-                <span className="block text-[15px] font-medium break-words line-clamp-2">{h.query}</span>
-                <span className="block text-[12px] text-bz-muted mt-0.5">{KIND[h.kind] || h.kind}{h.at ? ` · ${ago(h.at)}` : ""}</span>
-              </span>
-              <span className="flex flex-col items-end gap-1 shrink-0">
-                {x && <Chip tone={x.tone}>{x.label}</Chip>}
-                {h.score != null && <span className="text-[12px] text-bz-muted tabular">Risk {h.score}</span>}
-              </span>
+            <li key={`${h.at}-${i}`} className="py-3">
+              <div className="flex items-start justify-between gap-3">
+                <span className="min-w-0 text-[15px] font-medium break-words [overflow-wrap:anywhere] line-clamp-2">{h.query}</span>
+                {x && <Chip tone={x.tone} className="shrink-0">{x.label}</Chip>}
+              </div>
+              <div className="flex items-center justify-between gap-3 text-[13px] text-bz-muted">
+                <span>{[KIND[h.kind] || h.kind, h.score != null && `risk ${h.score}`, h.at && ago(h.at)].filter(Boolean).join(", ")}</span>
+                <button type="button" onClick={() => onAgain(h.query)} className="min-h-[36px] font-medium hover:text-bz-ink shrink-0">Check again</button>
+              </div>
             </li>
           );
         })}
       </ul>
+      {items.length > 6 && <button type="button" onClick={() => setAll(!all)} aria-expanded={all} className="min-h-[40px] text-[14px] font-medium text-bz-muted hover:text-bz-ink">{all ? "Show fewer" : `Show all ${items.length}`}</button>}
     </Card>
   );
 }
@@ -61,11 +77,13 @@ export default function XrayPage() {
     <Gate feature="xray" header={header}>
       <div className="space-y-5">
         {header}
-        <div>
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px] items-start">
+        <div className="min-w-0">
           <XrayBox panel key={seed.n} initialQuery={seed.q} autoFocus={!seed.q} onDone={() => { setChecked(true); refreshMe(); }} />
           {!checked && <UsageLine usage={plan?.limits?.xray} what="checks" className="mt-3" />}
         </div>
-        <HistoryList />
+        <HistoryList onAgain={(text) => { setSeed((s) => ({ q: text, n: s.n + 1 })); window.scrollTo({ top: 0 }); }} />
+        </div>
       </div>
     </Gate>
   );
