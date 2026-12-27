@@ -71,6 +71,40 @@
   color-scheme: dark;
 }
 
+/* My Crypto Plan and Paper Money keep the earlier indigo. Setting the tokens here recolours the shared buttons,
+   inputs, bars and charts inside the section; the canvas and the frame around it stay neutral. */
+[data-theme="light"] .cz-indigo {
+  --bz-ink: #1b1f4a;
+  --bz-muted: #5c6189;
+  --bz-line: #e1e3f0;
+  --bz-line-strong: #c9cce2;
+  --bz-inset: #f1f2fa;
+  --bz-btn: #1b1f4a;
+  --bz-hero: #1b1f4a;
+  --bz-hero-ink: #f5f6fb;
+  --bz-hero-muted: #aeb2d6;
+  --bz-hero-line: rgba(245, 246, 251, 0.16);
+  --bz-s3: #7f86cf;
+  --bz-s4: #c4c8ea;
+}
+[data-theme="dark"] .cz-indigo {
+  --bz-ink: #ecedfa;
+  --bz-muted: #a9adcf;
+  --bz-card: #1b1e40;
+  --bz-line: #2a2e57;
+  --bz-line-strong: #3f4577;
+  --bz-inset: #22264d;
+  --bz-btn: #ecedfa;
+  --bz-on-btn: #12142e;
+  --bz-hero: #252a63;
+  --bz-hero-ink: #ecedfa;
+  --bz-hero-muted: #b0b4dc;
+  --bz-hero-line: rgba(236, 237, 250, 0.16);
+  --bz-s3: #7f86cf;
+  --bz-s4: #4d5496;
+}
+.cz-indigo { color: var(--bz-ink); }
+
 html,
 body,
 #root {

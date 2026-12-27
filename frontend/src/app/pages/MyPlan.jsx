@@ -1,5 +1,6 @@
-// /app/plan — My Crypto Plan + Paper Money + My real portfolio.
+// /app/plan: three tabs, kept in the address (?tab=paper) so other screens can link straight to one.
 import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, Target } from "lucide-react";
 import { api, apiError } from "@/lib/api";
@@ -7,7 +8,7 @@ import PlanForm from "../components/plan/PlanForm";
 import PlanCard from "../components/plan/PlanCard";
 import PaperSection from "../components/plan/PaperSection";
 import PortfolioSection from "../components/plan/PortfolioSection";
-import { Button, Card, Empty, Label, Loadable, PageHeader } from "../components/ui";
+import { Button, Card, Empty, Label, Loadable, PageHeader, Segmented } from "../components/ui";
 import { Gate } from "../components/common";
 import { useConfirm } from "../components/Confirm";
 
@@ -25,7 +26,14 @@ function PlanTabs({ plans, sel, setSel }) {
   );
 }
 
+// Small buttons sitting on the indigo panel.
+const HERO_BTN = "!bg-transparent !text-bz-hero-ink !border-bz-hero-line hover:!border-bz-hero-ink";
+const TABS = [{ value: "plan", label: "Plan" }, { value: "paper", label: "Paper Money" }, { value: "real", label: "Real portfolio" }];
+
 export default function MyPlan() {
+  const [params, setParams] = useSearchParams();
+  const tab = TABS.some((t) => t.value === params.get("tab")) ? params.get("tab") : "plan";
+  const setTab = (t) => setParams(t === "plan" ? {} : { tab: t }, { replace: true });
   const qc = useQueryClient();
   const confirm = useConfirm();
   const q = useQuery({ queryKey: ["plans"], queryFn: async () => (await api.get("/plan")).data });
@@ -58,16 +66,18 @@ export default function MyPlan() {
     catch (e) { setErr(apiError(e)); }
   };
 
-  const header = <PageHeader title="My Crypto Plan" sub="Tell us the goal. We show a simple monthly plan, what it could become in bad, average and good years, and let you practise it with paper money." />;
+  const header = <PageHeader title="My Crypto Plan" sub="Set a goal, see where it could end up, then practise it with paper money." />;
   return (
     <Gate feature="plan" header={header}>
-      <div className="space-y-6">
+      <div className="cz-indigo space-y-5">
         {header}
+        <Segmented options={TABS} value={tab} onChange={setTab} label="Section" testid="plan-tab" className="sm:max-w-[460px]" />
+        {tab === "plan" && <>
         <Loadable q={q} what="your plans" lines={5}>
           {() => (
             <>
               {mode ? (
-                <Card>
+                <Card className="max-w-[720px]">
                   <Label>{mode === "edit" ? "Edit plan" : "New plan"}</Label>
                   <PlanForm key={mode + (current?.id || "")} initial={mode === "edit" ? current : null} onSubmit={save} busy={busy} error={err}
                     onCancel={plans.length ? () => { setMode(null); setErr(""); } : null} />
@@ -84,9 +94,9 @@ export default function MyPlan() {
                     ) : <span className="text-[12px] text-bz-muted">{plans.length} of {max} plan{max === 1 ? "" : "s"} on your account</span>}
                   </div>
                   {current && (
-                    <PlanCard p={current} actions={<>
-                      <Button variant="small" onClick={() => setMode("edit")} data-testid="plan-edit">Edit</Button>
-                      <Button variant="small" onClick={remove} className="text-bz-miss" data-testid="plan-delete">Delete</Button>
+                    <PlanCard p={current} onPractice={() => setTab("paper")} actions={<>
+                      <Button variant="small" className={HERO_BTN} onClick={() => setMode("edit")} data-testid="plan-edit">Edit</Button>
+                      <Button variant="small" className={HERO_BTN} onClick={remove} data-testid="plan-delete">Delete</Button>
                     </>} />
                   )}
                   {err && <p className="text-sm text-bz-miss" role="alert">{err}</p>}
@@ -96,21 +106,9 @@ export default function MyPlan() {
           )}
         </Loadable>
 
-        <section className="space-y-3">
-          <div>
-            <h2 className="font-bzdisplay text-[24px] font-medium leading-tight">Paper Money</h2>
-            <p className="text-[15px] text-bz-muted mt-0.5">Practise your plan with pretend money before using real money.</p>
-          </div>
-          <PaperSection selectedPlan={current} />
-        </section>
-
-        <section className="space-y-3">
-          <div>
-            <h2 className="font-bzdisplay text-[24px] font-medium leading-tight">Your real portfolio</h2>
-            <p className="text-[15px] text-bz-muted mt-0.5">What you actually hold on your linked exchange.</p>
-          </div>
-          <PortfolioSection />
-        </section>
+        </>}
+        {tab === "paper" && <PaperSection selectedPlan={current} plansLoading={q.isLoading} onMakePlan={() => { setTab("plan"); setMode("new"); }} />}
+        {tab === "real" && <PortfolioSection />}
       </div>
     </Gate>
   );

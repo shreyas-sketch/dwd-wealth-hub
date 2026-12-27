@@ -33,7 +33,7 @@ function PracticeSheet({ b, onClose }) {
         <div className="space-y-3">
           <p className="text-[16px] font-medium text-bz-accent">Done. {inr(amount)} of paper money is now in {b.name}.</p>
           <p className="text-[14px] text-bz-muted">Paper Money value: {inr(done.value_inr)}.</p>
-          <Link to="/app/plan" className="block"><Button className="w-full">See my Paper Money</Button></Link>
+          <Link to="/app/plan?tab=paper" className="block"><Button className="w-full">See my Paper Money</Button></Link>
         </div>
       ) : (
         <div className="space-y-4">
