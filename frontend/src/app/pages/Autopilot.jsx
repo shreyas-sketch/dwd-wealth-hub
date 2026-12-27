@@ -2,14 +2,15 @@
 // Patterns from Bullzeye CryptoDca.jsx + Earn.jsx (LinkExchangeSheet, DcaCard).
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Repeat, ShieldCheck } from "lucide-react";
+import { Check, ShieldCheck } from "lucide-react";
 import { useFeature } from "@/context/AuthContext";
 import { api, apiError } from "@/lib/api";
-import { inr, venueName } from "@/lib/format";
-import { Button, Card, Chip, Empty, Field, Input, Label, Loadable, MoneyInput, PageHeader, Segmented, Sheet } from "../components/ui";
+import { dtime, inr, venueName } from "@/lib/format";
+import { Button, Card, Chip, Field, Input, Label, Loadable, MoneyInput, PageHeader, Segmented, Sheet } from "../components/ui";
 import { Gate } from "../components/common";
 import { DcaPlanCard, ScheduleFields, scheduleBody, VenuePicker } from "../components/Dca";
 import { useConfirm } from "../components/Confirm";
+import { Hero, HERO_COLORS } from "../components/Hero";
 
 const VENUES = ["kucoin", "binance"];
 
@@ -66,14 +67,23 @@ function LinkSheet({ open, onClose, initialVenue, choices = VENUES }) {
   );
 }
 
-function Balance({ venue }) {
+// `need`: one round of this exchange's active autopilots. A buy is skipped when the USDT runs short, so say it first.
+function Balance({ venue, need = 0 }) {
   const q = useQuery({ queryKey: ["autopilot-balance", venue], queryFn: async () => (await api.get(`/autopilot/balance/${venue}`, { _silentGate: true })).data, staleTime: 60_000 });
   if (q.isLoading) return <span className="text-[13px] text-bz-muted">Checking balance…</span>;
   if (q.isError || !q.data) return <span className="text-[13px] text-bz-muted">Balance not available</span>;
-  return <span className="text-[13px]"><b className="tabular">{Number(q.data.usdt || 0).toLocaleString("en-IN", { maximumFractionDigits: 2 })} USDT</b> <span className="text-bz-muted">≈ {inr(q.data.inr_est)}{venue === "kucoin" ? " in your Trading account" : ""}</span></span>;
+  const have = Number(q.data.inr_est) || 0;
+  return (
+    <>
+      <span className="text-[14px]"><b className="font-medium tabular">{Number(q.data.usdt || 0).toLocaleString("en-IN", { maximumFractionDigits: 2 })} USDT</b> <span className="text-bz-muted">about {inr(have)}{venue === "kucoin" ? ", in your Trading account" : ""}</span></span>
+      {need > 0 && (have < need
+        ? <p className="mt-2 rounded-bzbtn bg-bz-gold-tint px-3 py-2 text-[14px]" data-testid={`short-${venue}`}><b className="font-medium text-bz-gold-deep">About {inr(need - have)} short.</b> One round of your autopilots here needs {inr(need)}. Add USDT or we'll skip a buy.</p>
+        : <p className="mt-1 text-[13px] text-bz-accent">Enough for {Math.floor(have / need) === 1 ? "the next round" : `the next ${Math.floor(have / need)} rounds`} of buys</p>)}
+    </>
+  );
 }
 
-function VenueRow({ v, onLink }) {
+function VenueRow({ v, need, onLink }) {
   const qc = useQueryClient();
   const confirm = useConfirm();
   const [busy, setBusy] = useState(false);
@@ -94,7 +104,7 @@ function VenueRow({ v, onLink }) {
           {v.key_tail && <span className="text-[12px] text-bz-muted">key …{v.key_tail}</span>}
         </div>
         {v.reason && <p className="text-[13px] text-bz-miss mt-1">{v.reason}</p>}
-        {v.linked && <div className="mt-1"><Balance venue={v.venue} /></div>}
+        {v.linked && <div className="mt-1"><Balance venue={v.venue} need={need} /></div>}
       </div>
       {v.linked ? <Button variant="small" onClick={unlink} loading={busy} data-testid={`unlink-${v.venue}`}>Unlink</Button>
         : <Button variant="small" onClick={() => onLink(v.venue)} data-testid={`link-${v.venue}`}>Link</Button>}
@@ -144,6 +154,25 @@ function NewPlan({ d }) {
   );
 }
 
+function Totals({ plans, invested, value }) {
+  const next = plans.filter((p) => p.status === "active" && p.next_at).sort((a, b) => String(a.next_at).localeCompare(String(b.next_at)))[0];
+  const gain = value - invested;
+  return (
+    <Hero data-testid="autopilot-totals" className="grid gap-x-12 gap-y-6 md:grid-cols-2">
+      <div>
+        <p className="text-[14px] text-bz-hero-muted">Next buy</p>
+        <p className="mt-1 text-[24px] lg:text-[28px] font-medium leading-tight">{next ? `${inr(next.amount_inr)} into ${next.kind === "basket" ? "your basket" : next.coin}` : "Nothing planned"}</p>
+        <p className="mt-1.5 text-[15px] text-bz-hero-muted">{next ? `${dtime(next.next_at)}, on ${venueName(next.venue)}` : "All your autopilots are paused."}</p>
+      </div>
+      <dl className="grid grid-cols-3 gap-5 md:border-l md:border-bz-hero-line md:pl-10 md:items-center">
+        <div><dt className="text-[13px] text-bz-hero-muted">Put in</dt><dd className="mt-1 text-[18px] font-medium tabular">{inr(invested)}</dd></div>
+        <div><dt className="text-[13px] text-bz-hero-muted">Worth now</dt><dd className="mt-1 text-[18px] font-medium tabular">{inr(value)}</dd></div>
+        <div><dt className="text-[13px] text-bz-hero-muted">Return</dt><dd className="mt-1 text-[18px] font-medium tabular" style={{ color: invested ? (gain >= 0 ? HERO_COLORS.good : HERO_COLORS.bad) : undefined }}>{invested ? `${gain >= 0 ? "+" : "−"}${Math.abs((gain / invested) * 100).toFixed(1)}%` : "—"}</dd></div>
+      </dl>
+    </Hero>
+  );
+}
+
 export default function Autopilot() {
   const can = useFeature("autopilot");
   const q = useQuery({ queryKey: ["autopilot"], queryFn: async () => (await api.get("/autopilot")).data, enabled: can });
@@ -165,30 +194,38 @@ export default function Autopilot() {
             const value = plans.reduce((s, p) => s + (Number(p.value_inr) || 0), 0);
             return (
               <>
-                <Card>
-                  <Label>Your exchanges</Label>
-                  <ul className="divide-y divide-bz-line">{venues.map((v) => <VenueRow key={v.venue} v={v} onLink={setLink} />)}</ul>
-                  {!anyLinked && choices.length > 0 && <Button className="w-full sm:w-auto mt-4" onClick={() => setLink(choices[0])} data-testid="link-open">Link {choices.length === 1 ? `your ${venueName(choices[0])} account` : "an exchange"}</Button>}
-                  {!choices.length && <p className="text-[14px] text-bz-muted mt-3">Linking an exchange is paused right now. Your plans are safe.</p>}
-                </Card>
-                {d.enabled === false && <Card inset><p className="text-[14px]">Autopilot buys are paused for maintenance. Your plans are safe and will resume.</p></Card>}
-                {plans.length > 0 && (
-                  <Card>
-                    <Label>All autopilots</Label>
-                    <div className="grid grid-cols-3 gap-2 mb-4">
-                      <div className="rounded-bzbtn bg-bz-inset px-3 py-2.5"><div className="text-[12px] text-bz-muted ">Put in</div><div className="font-medium tabular">{inr(invested)}</div></div>
-                      <div className="rounded-bzbtn bg-bz-inset px-3 py-2.5"><div className="text-[12px] text-bz-muted ">Worth</div><div className="font-medium tabular">{inr(value)}</div></div>
-                      <div className="rounded-bzbtn bg-bz-inset px-3 py-2.5"><div className="text-[12px] text-bz-muted ">Return</div><div className={`font-medium tabular ${value >= invested ? "text-bz-accent" : "text-bz-miss"}`}>{invested ? `${value >= invested ? "+" : ""}${(((value - invested) / invested) * 100).toFixed(1)}%` : "—"}</div></div>
-                    </div>
-                    <div className="space-y-3">{plans.map((p) => <DcaPlanCard key={p.id} p={p} />)}</div>
-                  </Card>
+                {plans.length ? <Totals plans={plans} invested={invested} value={value} /> : (
+                  <Hero data-testid="autopilot-start">
+                    <h2 className="text-[24px] lg:text-[28px] font-medium leading-[1.2]">{anyLinked ? "Your exchange is linked. Pick a coin and a day" : "Three steps to your first automatic buy"}</h2>
+                    <ol className="mt-5 grid gap-x-8 gap-y-5 md:grid-cols-3">
+                      {[["Link your exchange", `Use a key from ${names} that can trade but not withdraw. We refuse any other kind.`, anyLinked],
+                        ["Keep some USDT there", "Each buy uses USDT from your own account. If it runs short, we skip that buy and tell you.", false],
+                        ["Pick a coin, amount and day", "We buy at about 10 am on that day. Pause or stop whenever you want.", false]].map(([t, x, done], i) => (
+                        <li key={t} className="flex gap-3">
+                          <span className={`w-7 h-7 rounded-full grid place-items-center shrink-0 text-[14px] font-medium ${done ? "bg-bz-gold text-bz-on-gold" : "border border-bz-hero-line"}`}>{done ? <Check className="w-4 h-4" aria-label="Done" /> : i + 1}</span>
+                          <div><p className="text-[16px] font-medium">{t}</p><p className="mt-1 text-[14px] text-bz-hero-muted">{x}</p></div>
+                        </li>
+                      ))}
+                    </ol>
+                    {!anyLinked && choices.length > 0 && <Button variant="gold" className="w-full sm:w-auto mt-6" onClick={() => setLink(choices[0])} data-testid="link-open">Link {choices.length === 1 ? `your ${venueName(choices[0])} account` : "an exchange"}</Button>}
+                  </Hero>
                 )}
-                <Card>
-                  <Label>{plans.length ? "Add another autopilot" : "Start an autopilot"}</Label>
-                  {anyLinked ? <NewPlan d={{ ...d, venues }} /> : (
-                    <Empty icon={Repeat} title="Link an exchange to start" sub={`You need a ${names} account with some USDT in it. We buy from there; your coins stay with you.`} />
-                  )}
-                </Card>
+                {d.enabled === false && <Card inset><p className="text-[14px]">Autopilot buys are paused for maintenance. Your plans are safe and will resume.</p></Card>}
+                <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_360px] items-start">
+                  <div className="space-y-4 min-w-0">
+                    {plans.map((p) => <DcaPlanCard key={p.id} p={p} />)}
+                    <Card>
+                      <Label>{plans.length ? "Add another autopilot" : "Start an autopilot"}</Label>
+                      {anyLinked ? <NewPlan d={{ ...d, venues }} />
+                        : <p className="text-[15px] text-bz-muted" data-testid="dca-needs-link">You can set this up once {choices.length === 1 ? `your ${venueName(choices[0])} account is` : "an exchange is"} linked. Your coins always stay in your own account.</p>}
+                    </Card>
+                  </div>
+                  <Card>
+                    <Label>Your exchanges</Label>
+                    <ul className="divide-y divide-bz-line">{venues.map((v) => <VenueRow key={v.venue} v={v} onLink={setLink} need={plans.filter((p) => p.venue === v.venue && p.status === "active").reduce((s, p) => s + (Number(p.amount_inr) || 0), 0)} />)}</ul>
+                    {!choices.length && <p className="text-[14px] text-bz-muted mt-3">Linking an exchange is paused right now. Your plans are safe.</p>}
+                  </Card>
+                </div>
                 <p className="text-[12px] text-bz-muted">Buys run at about 10 am IST. Keep enough USDT in your exchange (on KuCoin, in the Trading account); if it's short we skip that buy and tell you in your inbox. Crypto is unregulated in India and volatile; 30% tax and 1% TDS apply.</p>
               </>
             );

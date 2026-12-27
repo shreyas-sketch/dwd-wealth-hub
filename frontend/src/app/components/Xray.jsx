@@ -7,11 +7,14 @@ import { api, apiError } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
 import { track } from "@/lib/attribution";
 import { usd, usdShort } from "@/lib/format";
-import { Button, Card, Chip, Disclaimer, Label, LinkButton, Meter } from "./ui";
+import { Button, Card, Chip, Disclaimer, Label, LinkButton } from "./ui";
+import { Hero, HERO_COLORS } from "./Hero";
 import { LockCard, Move, UsageLine, VerdictChip, XRAY } from "./common";
 import { newAccountLine, signupLabel, useTrialDays } from "@/lib/trial";
 
 const SEV = { high: "bear", medium: "gold", low: "muted" };
+// What people get sent. A tap fills the box; nothing is checked until they press the button.
+const EXAMPLES = ["Pepe", "Double your USDT in 7 days, join our group", "https://claim-free-usdt.example"];
 const KIND = { coin: "Coin", link: "Link", message: "Message" };
 
 function Fact({ k, v }) {
@@ -102,61 +105,57 @@ function SafetyScan({ s }) {
 
 export function XrayResult({ r }) {
   const { user } = useAuth();
-  const x = XRAY[r.label] || { label: r.label || "Unknown", tone: "muted", bar: "gold" };
+  const x = XRAY[r.label] || { label: r.label || "Unknown", tone: "muted" };
+  const tone = { safe: HERO_COLORS.good, likely_scam: HERO_COLORS.bad }[r.label] || HERO_COLORS.warn;
   const c = r.coin;
   const score = Math.max(0, Math.min(100, Number(r.score) || 0));
   return (
     <div className="space-y-3 rise-in" data-testid="xray-result">
-      <Card className={r.label === "likely_scam" ? "border-bz-miss" : r.label === "safe" ? "border-bz-accent" : "border-bz-gold"}>
-        <div className="flex items-center gap-2 flex-wrap">
-          <Chip tone={x.tone} className="text-[12px] px-2.5 py-1">{x.label}</Chip>
-          {r.kind && <Chip>{KIND[r.kind] || r.kind}</Chip>}
+      <Hero>
+        <p className="text-[15px] font-medium" style={{ color: tone }}>{x.label}{r.kind ? <span className="text-bz-hero-muted font-normal">, {(KIND[r.kind] || r.kind).toLowerCase()} check</span> : null}</p>
+        <p className="text-[24px] sm:text-[28px] font-medium leading-snug mt-1.5 max-w-[34ch] break-words" data-testid="xray-headline">{r.headline || "Here is what we found."}</p>
+        <div className="mt-6">
+          <div className="flex justify-between items-baseline text-[14px]"><span>Risk score</span><span className="tabular"><b className="text-[20px] font-medium">{score}</b> of 100</span></div>
+          <div className="mt-2 h-2.5 rounded-full bg-bz-hero-line overflow-hidden" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={score} aria-label="Risk score"><div className="h-full rounded-full" style={{ width: `${Math.max(score, 2)}%`, background: tone }} /></div>
+          <div className="flex justify-between text-[13px] text-bz-hero-muted mt-1.5"><span>Lower risk</span><span>Higher risk</span></div>
         </div>
-        <p className="font-bzdisplay text-[24px] sm:text-[28px] font-medium leading-snug mt-3" data-testid="xray-headline">{r.headline || "Here is what we found."}</p>
-        <div className="mt-4">
-          <div className="flex justify-between text-[13px] mb-1.5">
-            <span className="font-medium">Risk score</span>
-            <span className="tabular font-medium">{score} / 100</span>
-          </div>
-          <Meter value={score} tone={x.bar} label="Risk score" />
-          <div className="flex justify-between text-[12px] text-bz-muted mt-1"><span>Lower risk</span><span>Higher risk</span></div>
-        </div>
-        {r.query && <p className="text-[12px] text-bz-muted mt-3 break-all">You checked: {r.query}</p>}
-      </Card>
+        {r.query && <p className="text-[13px] text-bz-hero-muted mt-3 break-all line-clamp-2">You checked: {r.query}</p>}
+      </Hero>
 
-      {r.red_flags?.length > 0 && (
-        <Card>
-          <Label tone="bear">Red flags ({r.red_flags.length})</Label>
-          <ul className="space-y-3">
-            {r.red_flags.map((f, i) => (
-              <li key={i} className="flex gap-2.5">
-                <XCircle className="w-5 h-5 text-bz-miss shrink-0 mt-0.5" aria-hidden />
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap"><span className="font-medium text-[15px]">{f.title}</span>{f.severity && <Chip tone={SEV[f.severity] || "muted"}>{f.severity}</Chip>}</div>
-                  {f.detail && <p className="text-[14px] text-bz-muted mt-0.5">{f.detail}</p>}
-                </div>
-              </li>
-            ))}
-          </ul>
-        </Card>
-      )}
-
-      {r.green_flags?.length > 0 && (
-        <Card>
-          <Label tone="bull">Good signs</Label>
-          <ul className="space-y-2">
-            {r.green_flags.map((g, i) => (
-              <li key={i} className="flex gap-2.5 text-[15px]"><CheckCircle2 className="w-5 h-5 text-bz-accent shrink-0 mt-0.5" aria-hidden />{g}</li>
-            ))}
-          </ul>
-        </Card>
-      )}
+      <div className={r.red_flags?.length > 0 && r.green_flags?.length > 0 ? "grid gap-3 md:grid-cols-2" : ""}>
+        {r.red_flags?.length > 0 && (
+          <Card>
+            <Label tone="bear">Red flags ({r.red_flags.length})</Label>
+            <ul className="space-y-3">
+              {r.red_flags.map((f, i) => (
+                <li key={i} className="flex gap-2.5">
+                  <XCircle className="w-5 h-5 text-bz-miss shrink-0 mt-0.5" aria-hidden />
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap"><span className="font-medium text-[15px]">{f.title}</span>{f.severity && <Chip tone={SEV[f.severity] || "muted"}>{f.severity}</Chip>}</div>
+                    {f.detail && <p className="text-[14px] text-bz-muted mt-0.5">{f.detail}</p>}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </Card>
+        )}
+        {r.green_flags?.length > 0 && (
+          <Card>
+            <Label tone="bull">Good signs ({r.green_flags.length})</Label>
+            <ul className="space-y-2">
+              {r.green_flags.map((g, i) => (
+                <li key={i} className="flex gap-2.5 text-[15px]"><CheckCircle2 className="w-5 h-5 text-bz-accent shrink-0 mt-0.5" aria-hidden />{g}</li>
+              ))}
+            </ul>
+          </Card>
+        )}
+      </div>
 
       {r.checks && <FourChecks checks={r.checks} verdict={r.verdict} user={user} />}
       {c?.security && <SafetyScan s={c.security} />}
 
       {(c || r.what_it_does) && (
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className={`grid gap-3 ${c && r.what_it_does && !r.checks ? "sm:grid-cols-2" : ""}`}>
           {c && (
             <Card>
               <Label>Coin facts</Label>
@@ -239,6 +238,12 @@ export default function XrayBox({ panel = false, onDone, autoFocus = false, init
         <Button type="submit" className="w-full sm:w-auto mt-3" data-testid="xray-submit" loading={state.status === "loading"} disabled={!query.trim()}>
           <ScanSearch className="w-4 h-4" aria-hidden /> {state.status === "loading" ? "Checking" : "X-Ray it"}
         </Button>
+        {panel && !query && state.status === "idle" && (
+          <div className="mt-4 flex flex-wrap items-center gap-2" data-testid="xray-examples">
+            <span className="text-[13px] text-bz-muted">Try one:</span>
+            {EXAMPLES.map((x) => <button key={x} type="button" onClick={() => setQuery(x)} className="min-h-[36px] text-left rounded-full border border-bz-line px-3.5 py-1.5 text-[14px] hover:border-bz-line-strong break-all">{x}</button>)}
+          </div>
+        )}
       </form>
       {state.status === "error" && <p className="text-sm text-bz-miss" role="alert">{state.msg}</p>}
       {state.status === "limit" && (user ? (
