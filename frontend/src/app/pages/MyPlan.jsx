@@ -42,7 +42,7 @@ export default function MyPlan() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const plans = q.data?.plans || [];
-  const max = q.data?.max ?? 1;
+  const max = q.data?.max ?? null;            // null = unlimited (₹5,000 plan)
   const current = plans.find((p) => p.id === sel) || plans[0] || null;
 
   const firstId = plans[0]?.id;
@@ -89,7 +89,7 @@ export default function MyPlan() {
                 <>
                   <div className="flex items-center justify-between gap-2 flex-wrap">
                     <PlanTabs plans={plans} sel={current?.id} setSel={setSel} />
-                    {plans.length < max ? (
+                    {max == null || plans.length < max ? (
                       <Button variant="small" onClick={() => setMode("new")} data-testid="plan-new"><Plus className="w-3.5 h-3.5" aria-hidden /> New plan</Button>
                     ) : <span className="text-[12px] text-bz-muted">{plans.length} of {max} plan{max === 1 ? "" : "s"} on your account</span>}
                   </div>

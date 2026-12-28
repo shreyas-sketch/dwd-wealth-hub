@@ -45,9 +45,9 @@ Limits per IST month (`usage` collection `{_id: uid:YYYY-MM, <feature>: n}`):
 | debate | 0 | 10 | ∞ |
 | chart | 0 | 10 | ∞ |
 | ask | 0 | 0 | ∞ (fair use 300) |
-Feature access: free → whatif, xray, verdicts (no details), plan (1, view), paper (view). lite adds verdict_details, pulse,
+Feature access: free → whatif, xray, verdicts (no details), plan (5, view), paper (view). lite adds verdict_details, pulse,
 watchlist, monday_picks, paper_trade, airdrops, nftgames, autopilot (BTC monthly), chart, forecast, debate. pro adds ask, baskets, radar,
-calendar, p2p, news, autopilot all coins weekly/monthly, plans_max 3.
+calendar, p2p, news, autopilot all coins weekly/monthly, plans_max unlimited (free and lite: 5).
 `require(db, user, feature)` → 403 locked; `consume(db, user, feature)` → 402 limit. Anonymous X-Ray: 1/day per anon cookie+IP.
 Admin settings collection `settings` `{_id: "app", trial_days, scenario_rates, crash_levels, anon_xray_per_day}`.
 
