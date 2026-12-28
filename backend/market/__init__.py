@@ -5,8 +5,8 @@ Live sources:
                    MARKET_PRICE_SOURCE=coingecko|twelvedata forces one; any coin Twelve Data can't give (unknown
                    pair, out of credits, error) is fetched from CoinGecko instead, so a page never goes blank.
   CoinGecko v3     everything Twelve Data doesn't have: top coins by market cap, search and coin details,
-                   contract lookup, market totals, trending (and prices/history when Twelve Data is off)
-  alternative.me   Fear & Greed index
+                   contract lookup, market totals, Fear & Greed, trending (and prices/history when Twelve Data is off)
+  alternative.me   Fear & Greed index, only when CoinGecko gives none
   Binance / KuCoin spot symbol lists (Early Coin Radar's new-listing diff)
 
 `vendor_mode("market")`: live by default, fake in QA_MODE/tests, never fake in production.
@@ -487,6 +487,15 @@ async def global_stats() -> dict:
 
 
 async def fear_greed() -> dict:
+    """CoinGecko's index, from the same cached call as the market totals (28 Dec: it has to match CoinGecko's site).
+    Alternative.me's index, which scores differently, stands in only when CoinGecko gives none."""
+    try:
+        fg = (await global_stats()).get("fear_greed")
+    except Exception:  # noqa: BLE001
+        fg = None
+    if fg:
+        return fg
+    log.warning("no Fear & Greed from CoinGecko: using alternative.me")
     return await _cached("fng", 1800, lambda: provider().fear_greed())
 
 

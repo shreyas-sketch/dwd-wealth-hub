@@ -93,8 +93,8 @@ cd ../backend && python ../scripts/qa_server.py     # http://localhost:8765, sam
    Don't quote any figure until it shows at least 30 calls; check that the edge over chance is positive before
    marketing the verdicts.
 4. **Check each live data source once with internet access.** Parsing is tested only against mocked responses:
-   - CoinGecko (prices, history, search, trending, global)
-   - alternative.me (Fear & Greed)
+   - CoinGecko (prices, history, search, trending, global with Fear & Greed)
+   - alternative.me (backup for Fear & Greed)
    - Binance and KuCoin symbol lists
    - GoPlus (contract checks)
    - RSS news feeds

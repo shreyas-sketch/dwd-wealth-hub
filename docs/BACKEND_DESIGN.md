@@ -20,7 +20,7 @@ external cron. Brand from `BRAND_NAME` (default "Coinzeye").
   `LLM_MODEL_STRONG` (claude-sonnet-5-5), vision `LLM_MODEL_VISION` (claude-opus-5-5). Fake returns deterministic task-shaped JSON.
 - `market` (no key needed: CoinGecko public, optional COINGECKO_API_KEY) — `market/provider.py`: `prices(symbols)`, `history(symbol, days)`
   (daily closes), `top_coins(n)`, `search(query)` (name/symbol/contract), `coin_detail(id)`, `global()` (total mcap, dominance),
-  `trending()`; Fear & Greed from alternative.me; new listings from Binance `exchangeInfo` + KuCoin `/api/v2/symbols` snapshots.
+  `trending()`; Fear & Greed from CoinGecko `/global` (alternative.me as backup); new listings from Binance `exchangeInfo` + KuCoin `/api/v2/symbols` snapshots.
   Fake: deterministic random walk seeded by symbol, realistic magnitudes (BTC ~68k, ETH ~3.4k, SOL ~160…), BTC monthly history back to 2016
   that includes a 2021 peak and 2022 drawdown so What If has a "worst start".
 - `kronos` (KRONOS_API_URL/KEY) for forecasts; else statistical forecast (drift + volatility band). Reuse Bullzeye's request shape if simple.
