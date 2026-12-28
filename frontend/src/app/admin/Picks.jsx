@@ -1,4 +1,4 @@
-// Admin › Monday Picks: suggest button, two rows symbol + reasoning, publish toggle.
+// Admin › Monday Picks: published by themselves every Monday (job monday_picks); edit or replace them here. Suggest button, two rows symbol + reasoning, publish toggle.
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Sparkles } from "lucide-react";
@@ -13,7 +13,9 @@ function mondayOf() {   // Monday of this week in India (the backend's week_of)
 }
 const EMPTY_ROWS = [{ symbol: "", reasoning: "" }, { symbol: "", reasoning: "" }];
 
-function Editor({ data }) {
+function Editor({ data: latest }) {
+  // An older week's set is history: start this week's instead of saving over it.
+  const data = latest.week_of && String(latest.week_of).slice(0, 10) < mondayOf() ? {} : latest;
   const qc = useQueryClient();
   const [weekOf, setWeekOf] = useState(data.week_of ? String(data.week_of).slice(0, 10) : mondayOf());
   const [published, setPublished] = useState(!!data.published);
@@ -33,16 +35,16 @@ function Editor({ data }) {
       const list = Array.isArray(s) ? s : s?.picks || s?.items || s?.suggestions || [];
       if (!list.length) { setErr("No suggestions right now."); return; }
       setRows([0, 1].map((i) => ({
-        symbol: list[i]?.symbol || rows[i].symbol,
-        reasoning: list[i]?.reasoning || list[i]?.summary || rows[i].reasoning,
+        symbol: list[i]?.symbol || "",
+        reasoning: list[i]?.reasoning || list[i]?.summary || "",
       })));
-      setOk("Filled with today's top two Bullish coins. Edit the reasoning before publishing.");
+      setOk("Filled from today's calls: Bullish coins first, then the largest Neutral ones. Check the reasoning before publishing.");
     } catch (e) { setErr(apiError(e)); } finally { setBusy(null); }
   };
   const save = async () => {
     setErr(""); setOk("");
     const picks = rows.filter((r) => r.symbol.trim()).map((r) => ({ symbol: r.symbol.trim().toUpperCase(), reasoning: r.reasoning.trim() }));
-    if (published && picks.length < 2) { setErr("Add two coins before publishing."); return; }
+    if (published && !picks.length) { setErr("Add a coin before publishing."); return; }
     if (picks.some((p) => !p.reasoning)) { setErr("Every pick needs reasoning."); return; }
     setBusy("save");
     try {
@@ -54,6 +56,7 @@ function Editor({ data }) {
 
   return (
     <Card className="space-y-4">
+      <p className="text-sm text-bz-muted">Picks publish by themselves every Monday after 6 am, unless you've already saved a set for that week. You can edit them here at any time.</p>
       <div className="flex flex-wrap items-end gap-3 justify-between">
         <Field label="Week of (Monday)" className="w-52"><Input type="date" value={weekOf} onChange={(e) => setWeekOf(e.target.value)} /></Field>
         <Button variant="quiet" onClick={suggest} loading={busy === "suggest"} data-testid="picks-suggest"><Sparkles className="w-4 h-4" aria-hidden /> Suggest</Button>

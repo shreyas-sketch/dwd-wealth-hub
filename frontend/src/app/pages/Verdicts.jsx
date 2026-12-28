@@ -19,19 +19,26 @@ function MondayPicks() {
   const color = { Bullish: HERO_COLORS.good, Bearish: HERO_COLORS.bad, Neutral: HERO_COLORS.warn };
   return (
     <Loadable q={q} what="Monday Picks">
-      {(d) => !d.published || !(d.picks || []).length ? (
-        <Empty title="This week's picks are coming" sub="Two coins are picked every Monday morning, with the reasoning in plain words." />
+      {(d) => !d.published ? (
+        <Empty title="This week's picks are coming" sub="Up to two coins are picked every Monday morning, with the reasoning in plain words." />
       ) : (
         <Hero>
           <div className="flex items-baseline justify-between gap-3 flex-wrap">
             <h2 className="text-[20px] font-medium">Monday Picks</h2>
             {d.week_of && <p className="text-[13px] text-bz-hero-muted">Week of {hdate(d.week_of)}</p>}
           </div>
+          {d.note && <p className="mt-2 text-[15px] max-w-[64ch]" data-testid="picks-note">{d.note}</p>}
+          {!d.picks?.length && (
+            <div className="mt-3" data-testid="picks-none">
+              <p className="text-[24px] lg:text-[28px] font-medium leading-[1.2]">No picks this week</p>
+              <p className="mt-2 text-[15px] text-bz-hero-muted max-w-[64ch]">Every coin was Bearish when this week's picks were made, so there was nothing to pick. New picks come next Monday.</p>
+            </div>
+          )}
           <div className="mt-4 grid gap-x-10 gap-y-6 md:grid-cols-2 md:[&>*+*]:border-l md:[&>*+*]:border-bz-hero-line md:[&>*+*]:pl-10">
-            {d.picks.map((p) => (
+            {(d.picks || []).map((p) => (
               <div key={p.symbol} data-testid={`pick-${p.symbol}`} className="flex flex-col">
                 <Link to={`/app/coin/${p.symbol}`} className="self-start text-[28px] lg:text-[32px] font-medium leading-tight hover:underline decoration-bz-gold decoration-2 underline-offset-4">{p.name || p.symbol}</Link>
-                <p className="mt-0.5 text-[14px]"><span style={{ color: color[p.verdict] }}>{p.verdict}</span>{p.confidence != null && <span className="text-bz-hero-muted">, {p.confidence}% confidence</span>}</p>
+                <p className="mt-0.5 text-[14px]"><span style={{ color: color[p.verdict] }}>{p.verdict}</span>{p.confidence != null && p.verdict !== "Neutral" && <span className="text-bz-hero-muted">, {p.confidence}% confidence</span>}</p>
                 {p.reasoning && <p className="text-[15px] leading-relaxed mt-3 max-w-[56ch]">{p.reasoning}</p>}
                 <dl className="mt-auto pt-5 flex flex-wrap gap-x-8 gap-y-2 text-[13px] text-bz-hero-muted">
                   <div><dt>Picked at</dt><dd className="text-[16px] text-bz-hero-ink tabular">{usd(p.price_at_pick_usd)}</dd></div>

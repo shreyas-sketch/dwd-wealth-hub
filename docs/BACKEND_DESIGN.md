@@ -61,7 +61,8 @@ Admin settings collection `settings` `{_id: "app", trial_days, scenario_rates, c
   chair verdict + confidence) → `verdicts` (date, symbol). Change vs previous → inbox alert to watchers ("verdict changed").
   Forecast (Kronos or statistical) and Debate (LLM, deeper) on demand, metered. Pulse: prices, global, F&G, ETF flows (admin-entered
   `etf_flows`), cycle meter computed from halving dates (2016-07-09, 2020-05-11, 2024-04-20, next est 2028-04) and ATH drawdown.
-  Watchlist. Monday Picks: admin publishes 2 coins + reasoning (`/admin/picks/suggest` = top 2 bullish by confidence).
+  Watchlist. Monday Picks: the hourly `monday_picks` job publishes the week's set once, from Monday 06:00 after the daily calls
+  (Bullish by confidence, then the largest Neutral; never Bearish, so 0–2 coins). A set saved in Admin for the week wins.
 - plan + paper: allocation by risk (safe: BTC 70/ETH 20/USDT 10; moderate: BTC 50/ETH 30/SOL 10/XRP 10; aggressive: BTC 40/ETH 25/SOL 20/XRP 15),
   scenarios from settings.scenario_rates (default bad 0%, average 15%, good 35% a year — labelled assumptions) compounding monthly with
   lump sum + monthly; yearly table. Goal progress from linked portfolio value else paper value. Paper ₹1,00,000, trades at live price,

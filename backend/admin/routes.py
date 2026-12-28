@@ -726,16 +726,19 @@ async def save_picks(body: PicksIn, _: dict = Admin):
     wk = body.week_of or verdicts_f.week_of()
     syms = [p.symbol.upper() for p in body.picks]
     px = await market.prices(syms) if syms else {}
+    # Rewording a pick later in the week keeps the call and price it was picked at.
+    before = {x["symbol"]: x for x in ((await db().picks.find_one({"_id": wk})) or {}).get("picks", [])}
     out = []
     for p in body.picks:
         s = p.symbol.upper()
-        v = await db().verdicts.find_one({"symbol": s}, sort=[("date", -1)])
+        old = before.get(s) or {}
+        v = old if old.get("verdict") else await db().verdicts.find_one({"symbol": s}, sort=[("date", -1)])
         info = px.get(s) or await market.search(s)
         if not info:
             raise HTTPException(status_code=400, detail={"code": "not_found", "msg": f"Unknown coin {s}."})
         out.append({"symbol": s, "name": info.get("name"), "verdict": p.verdict or (v or {}).get("verdict"),
                     "confidence": p.confidence if p.confidence is not None else (v or {}).get("confidence"),
-                    "reasoning": p.reasoning.strip(), "price_at_pick_usd": p.price_at_pick_usd or info.get("price_usd")})
+                    "reasoning": p.reasoning.strip(), "price_at_pick_usd": p.price_at_pick_usd or old.get("price_at_pick_usd") or info.get("price_usd")})
     await db().picks.replace_one({"_id": wk}, {"_id": wk, "published": body.published, "picks": out, "updated_at": utcnow()},
                                  upsert=True)
     return {"week_of": wk, "published": body.published, "picks": out}
