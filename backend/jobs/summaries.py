@@ -46,6 +46,15 @@ def _verdicts(r: dict) -> str:
     return f"{_n(r.get('coins'), 'coin')} rated for {_day(r.get('date'))}; {_n(r.get('changed'), 'verdict')} changed."
 
 
+def _picks(r: dict) -> str:
+    wk = _day(r.get("week_of"))
+    if r.get("status") == "published":
+        return f"Published for the week of {wk}: {', '.join(r.get('coins') or []) or 'no picks, every coin is Bearish'}."
+    if r.get("status") == "waiting":
+        return f"Waiting for today's calls before publishing the week of {wk}."
+    return "Monday Picks are switched off." if r.get("status") == "off" else f"The week of {wk} already has its picks."
+
+
 def _reverify(r: dict) -> str:
     s = f"{_n(r.get('verified'), 'key')} OK"
     if r.get("permission_failed"):
@@ -84,6 +93,7 @@ def _radar(r: dict) -> str:
 
 FORMATTERS: dict[str, Callable[[dict], str]] = {
     "verdicts_daily": _verdicts,
+    "monday_picks": _picks,
     "exchange_reverify": _reverify,
     "verdict_scoring": lambda r: (f"Scored {_n(r.get('scored_7d'), 'verdict')} at 7 days and {_n(r.get('scored_30d'), 'verdict')} at 30 days."
                                   + (f" {_n(r.get('skipped'), 'verdict')} had no price yet." if r.get("skipped") else "")),

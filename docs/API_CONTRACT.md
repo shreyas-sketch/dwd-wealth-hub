@@ -101,7 +101,7 @@ Verdict:
 | GET | /pulse | MarketPulse (lite+; the public version is `/public/pulse`) |
 | GET | /watchlist | `{symbols: [..]}` |
 | POST / DELETE | /watchlist/{symbol} | `{symbols}` |
-| GET | /picks/monday | `{week_of, published, picks: [{symbol, name, verdict, confidence, reasoning, price_at_pick_usd, price_now_usd, change_pct}], disclaimer}` |
+| GET | /picks/monday | `{week_of, published, picks: [{symbol, name, verdict, confidence, reasoning, price_at_pick_usd, price_now_usd, change_pct}], note, disclaimer}`. `note` is set when no pick is Bullish; published with no picks = every coin was Bearish |
 
 Forecast: `{symbol, horizon_days, last_price_usd, expected_price_usd, low_usd, high_usd, expected_move_pct,
 path: [{day, price_usd, low_usd, high_usd}], model: "kronos|statistical", as_of, usage, disclaimer}`

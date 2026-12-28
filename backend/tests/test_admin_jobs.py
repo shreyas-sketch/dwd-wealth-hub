@@ -136,6 +136,8 @@ def test_picks_entered_after_their_monday_keep_that_days_call_and_price(seeded_c
     call and price, so "Picked at" and the change since are true; without them, today's call and live price."""
     c = seeded_client
     qa_login(c, role="admin")
+    import state
+    run(state.db().picks.delete_many({}))                  # the sample set for the current week would be newer
     pk = c.post("/api/admin/picks", json={"week_of": "2026-11-30", "published": True, "picks": [
         {"symbol": "XRP", "reasoning": "Neutral on 30 Nov.", "verdict": "Neutral", "confidence": 55, "price_at_pick_usd": 0.9387},
         {"symbol": "SOL", "reasoning": "Neutral on 30 Nov."}]}).json()

@@ -15,7 +15,7 @@ import re
 import statistics
 import time
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date, timedelta, timezone
 from typing import Literal, Optional
 
 import logging
@@ -23,6 +23,7 @@ import logging
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
+from pymongo.errors import DuplicateKeyError
 
 import llm
 import market
@@ -655,7 +656,7 @@ async def monday(user: dict = Depends(user_dep())):
     p = await db().picks.find_one({"published": True}, sort=[("_id", -1)])
     if not p:
         return {"week_of": None, "published": False, "picks": [], "disclaimer": DISCLAIMER}
-    live = await market.prices([x["symbol"] for x in p["picks"]])
+    live = await market.prices([x["symbol"] for x in p["picks"]]) if p["picks"] else {}
     out = []
     for x in p["picks"]:
         now = (live.get(x["symbol"]) or {}).get("price_usd")
@@ -664,15 +665,76 @@ async def monday(user: dict = Depends(user_dep())):
                     "confidence": x.get("confidence"), "reasoning": x.get("reasoning"),
                     "price_at_pick_usd": smart_round(at), "price_now_usd": smart_round(now),
                     "change_pct": round((now / at - 1) * 100, 1) if now and at else None})
-    return {"week_of": p["_id"], "published": True, "picks": out, "disclaimer": DISCLAIMER}
+    return {"week_of": p["_id"], "published": True, "picks": out, "note": await picks_note(db(), p), "disclaimer": DISCLAIMER}
+
+
+async def picks_note(d, p: dict) -> Optional[str]:
+    """Said on the card when no pick is Bullish, so a Neutral coin isn't read as a tip (28 Dec)."""
+    if not p["picks"] or any(x.get("verdict") == "Bullish" for x in p["picks"]):
+        return None
+    one = len(p["picks"]) == 1
+    note = "This is a large coin to watch, not a signal to buy." if one else "These are large coins to watch, not a signal to buy."
+    if await d.verdicts.find_one({"date": {"$gte": p["_id"]}, "verdict": "Bullish"}, {"_id": 1}):
+        return note                                      # a coin has turned Bullish since Monday
+    return "No coin is Bullish this week. " + note
+
+
+def _reasoning(v: dict) -> str:
+    """The call, how the price has moved, then the chair's balanced view, all from that day's verdict."""
+    name, ind = v.get("name") or v["symbol"], v.get("indicators") or {}
+    day = date.fromisoformat(v["date"])
+    was = v.get("changed_from")
+    call = f"moved from {was} to {v['verdict']}" if was else f"was {v['verdict']}"
+    out = [f"On {day:%A} {day.day} {day:%b} the daily call on {name} {call}."]
+
+    def move(x):
+        return "flat" if round(x, 1) == 0 else f"{'up' if x > 0 else 'down'} {abs(x):.1f}%"
+    if ind.get("chg7") is not None and ind.get("chg30") is not None:
+        out.append(f"The price was {move(ind['chg7'])} over 7 days and {move(ind['chg30'])} over 30 days.")
+    out.append((v.get("chair") if v.get("made_by") == "ai" else None) or v.get("summary") or "")
+    return " ".join(x for x in out if x)[:800]
 
 
 async def suggest_picks(d) -> list[dict]:
+    """Up to two coins from the latest calls: Bullish first (most confident), then Neutral (largest first; their
+    confidence says little). Never a Bearish coin, so a bad week gives one pick or none."""
     day = await latest_date(d)
     if not day:
         return []
-    rows = [v async for v in d.verdicts.find({"date": day, "verdict": "Bullish"}).sort("confidence", -1).limit(2)]
-    if len(rows) < 2:
-        rows += [v async for v in d.verdicts.find({"date": day, "verdict": "Neutral"}).sort("confidence", -1).limit(2 - len(rows))]
+    rows = [v async for v in d.verdicts.find({"date": day, "verdict": {"$in": ["Bullish", "Neutral"]}})]
+    rows.sort(key=lambda v: (0, -v["confidence"], v.get("rank") or 999) if v["verdict"] == "Bullish"
+              else (1, v.get("rank") or 999, 0))
     return [{"symbol": v["symbol"], "name": v.get("name"), "verdict": v["verdict"], "confidence": v["confidence"],
-             "reasoning": (v.get("summary") or "") + " " + " ".join((v.get("bull") or [])[:2])} for v in rows]
+             "reasoning": _reasoning(v)} for v in rows[:2]]
+
+
+PICKS_HOUR = 6                                           # IST; the daily calls start at 05:30
+
+
+async def job_picks(ctx) -> dict:
+    """Publishes the week's Monday Picks by itself. Runs hourly and acts once a week: from Monday 06:00, after that
+    day's calls are finished; if Monday fails, the next hour or day tries again. A set the team has saved for the
+    week, draft or published, is never touched."""
+    if not is_on("MONDAY_PICKS"):
+        return {"status": "off"}
+    d, local = ctx.db, ctx.now.astimezone(IST)
+    today = local.date()
+    wk = week_of(today)
+    if await d.picks.find_one({"_id": wk}, {"_id": 1}):
+        return {"status": "kept", "week_of": wk}
+    start = local.replace(hour=0, minute=0, second=0, microsecond=0).astimezone(timezone.utc)
+    calls_done = ctx.manual or (local.hour >= PICKS_HOUR and await d.job_runs.find_one(
+        {"name": "verdicts_daily", "ok": True, "at": {"$gte": start}}, {"_id": 1}))      # written when the run ends
+    if not calls_done or await latest_date(d) != today.isoformat():
+        return {"status": "waiting", "week_of": wk}
+    picks = await suggest_picks(d)
+    px = await market.prices([p["symbol"] for p in picks]) if picks else {}
+    for p in picks:
+        p["price_at_pick_usd"] = (px.get(p["symbol"]) or {}).get("price_usd")
+        if not p["price_at_pick_usd"]:
+            raise RuntimeError(f"no price for {p['symbol']}")         # next hour tries again
+    try:
+        await d.picks.insert_one({"_id": wk, "published": True, "picks": picks, "auto": True, "updated_at": ctx.now})
+    except DuplicateKeyError:
+        return {"status": "kept", "week_of": wk}
+    return {"status": "published", "week_of": wk, "coins": [p["symbol"] for p in picks]}
