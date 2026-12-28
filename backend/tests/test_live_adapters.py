@@ -94,3 +94,19 @@ async def test_binance_list_falls_back_when_main_host_refuses():
         return httpx.Response(404, json={})
     lm = LiveMarket(httpx.AsyncClient(transport=httpx.MockTransport(handler)))
     assert await lm.listings("binance") == ["BTC"]
+
+
+async def test_fear_greed_is_coingeckos_with_alternative_me_as_backup(monkeypatch):
+    import market
+    alt = {"data": [{"value": "13", "value_classification": "Extreme Fear"}]}
+    base = {"total_market_cap": {"usd": 2e12}, "market_cap_percentage": {"btc": 55}}
+    cases = [({"data": {**base, "fear_and_greed_index": {"value": 28, "sentiment": "extreme_fear"}}}, 28),
+             ({"data": {**base, "fear_and_greed_index": {"value": 0, "sentiment": "extreme_fear"}}}, 0),
+             ({"data": base}, 13), ({"data": {**base, "fear_and_greed_index": {"value": None, "sentiment": None}}}, 13),
+             (None, 13)]                                      # None: CoinGecko is down
+    for body, want in cases:
+        lm = LiveMarket(_client({"alternative.me": alt, **({"/global": body} if body else {})}))
+        monkeypatch.setattr(market, "provider", lambda lm=lm: lm)
+        market.clear_cache()
+        assert await market.fear_greed() == {"value": want, "label": "Extreme Fear"}
+    market.clear_cache()

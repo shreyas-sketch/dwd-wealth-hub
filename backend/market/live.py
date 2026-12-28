@@ -69,6 +69,15 @@ def _row(m: dict) -> dict:
             "max_supply": m.get("max_supply")}
 
 
+def _mood(x) -> Optional[dict]:
+    """CoinGecko's {"value": 18, "sentiment": "extreme_fear"} → {"value": 18, "label": "Extreme Fear"}; None if unusable."""
+    try:
+        v, s = int(x["value"]), str(x["sentiment"])
+    except (KeyError, TypeError, ValueError):
+        return None
+    return {"value": v, "label": s.replace("_", " ").title()} if 0 <= v <= 100 and s else None
+
+
 class LiveMarket:
     def __init__(self, client: Optional[httpx.AsyncClient] = None):
         self._client = client
@@ -234,9 +243,11 @@ class LiveMarket:
     async def global_stats(self) -> dict:
         d = (await self._get(f"{CG}/global")).get("data") or {}
         return {"total_mcap_usd": (d.get("total_market_cap") or {}).get("usd"),
-                "btc_dominance_pct": (d.get("market_cap_percentage") or {}).get("btc")}
+                "btc_dominance_pct": (d.get("market_cap_percentage") or {}).get("btc"),
+                "fear_greed": _mood(d.get("fear_and_greed_index"))}
 
     async def fear_greed(self) -> dict:
+        """Alternative.me's index: only the backup for CoinGecko's own, which comes with global_stats()."""
         d = (await self._get(FNG, headers={"accept": "application/json"})).get("data") or [{}]
         return {"value": int(d[0].get("value", 50)), "label": d[0].get("value_classification", "Neutral")}
 
