@@ -65,7 +65,7 @@ AUTOPILOT = {
     "lite": {"coins": ["BTC"], "frequencies": ["monthly"]},
     "pro": {"coins": ["BTC", "ETH", "SOL", "XRP"], "frequencies": ["weekly", "monthly"]},
 }
-PLANS_MAX = {"free": 5, "lite": 5, "pro": 5}      # 4 Dec: 5 crypto plans for every member
+PLANS_MAX: dict[str, Optional[int]] = {"free": 5, "lite": 5, "pro": None}      # crypto plans kept; None = unlimited (28 Dec)
 
 CATALOG = [
     {"id": "free", "name": "Free", "price_inr": 0, "gst_pct": 0, "gst_inr": 0, "total_inr": 0, "period": "month", "features": [
@@ -77,7 +77,7 @@ CATALOG = [
         "My Crypto Plan (up to 5 plans) + ₹1 lakh Paper Money, with your KuCoin/Binance holdings",
         "Airdrop Finder", "NFT & Game Finder", "SIP Autopilot: BTC, monthly", "Chart Reader: 10 charts a month"]},
     {"id": "pro", "name": "₹5,000 plan", "price_inr": 5000, "gst_pct": 18, "gst_inr": 900, "total_inr": 5900, "period": "month", "features": [
-        "Everything in ₹2,000, without limits",
+        "Everything in ₹2,000, without limits", "My Crypto Plan: unlimited plans",
         "SIP Autopilot: BTC, ETH, SOL, XRP — weekly or monthly", "Ask Deepak AI", "Crypto Baskets",
         "Early Coin Radar", "Crypto Events Calendar", "P2P Rate Finder", "News Decoder"]},
 ]

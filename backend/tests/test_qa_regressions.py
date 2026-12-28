@@ -52,25 +52,29 @@ def test_admin_settings_bad_number_is_400_not_500(client):
 
 
 # ---- My Crypto Plan ---------------------------------------------------------------------------------------
-def test_pro_at_plan_cap_is_not_told_to_upgrade(client):
-    qa_login(client)                                      # pro trial: 5 plans (4 Dec)
+def test_five_plans_below_pro_then_unlimited_after_an_upgrade(client):
+    """28 Dec: Free and ₹2,000 members keep 5 plans and are pointed to the ₹5,000 plan, which has no limit."""
     body = {"goal_name": "G", "target_inr": 100000, "lump_sum_inr": 0, "monthly_inr": 1000, "years": 3, "risk": "safe"}
-    for _ in range(5):
-        assert client.post("/api/plan", json=body).status_code == 200
-    r = client.post("/api/plan", json=body)
-    assert r.status_code == 400 and r.json()["detail"]["code"] == "plans_full"
-    assert "₹5,000 plan holds" not in r.json()["detail"]["msg"]
+    for plan in ("free", "lite"):
+        qa_login(client, plan=plan)
+        while len(client.get("/api/plan").json()["plans"]) < 5:
+            assert client.post("/api/plan", json=body).status_code == 200
+        r = client.post("/api/plan", json=body)
+        d = r.json()["detail"]
+        assert r.status_code == 403 and (d["code"], d["plan_needed"]) == ("locked", "pro")
+        assert "up to 5" in d["msg"] and "unlimited" in d["msg"]
+        assert client.get("/api/plan").json()["max"] == 5
+    uid = client.get("/api/auth/me").json()["user"]["id"]
+    import state
+    from datetime import timedelta
+    from conftest import run
+    from growth.clock import utcnow
 
-
-def test_lite_plan_cap_is_5_and_not_told_to_upgrade(client):
-    # 4 Dec: every member keeps 5 plans, so a full Lite member is not sent to a plan that holds no more.
-    qa_login(client, plan="lite")
-    body = {"goal_name": "G", "target_inr": 100000, "lump_sum_inr": 0, "monthly_inr": 1000, "years": 3, "risk": "safe"}
-    for _ in range(5):
-        assert client.post("/api/plan", json=body).status_code == 200
-    r = client.post("/api/plan", json=body)
-    assert r.status_code == 400 and r.json()["detail"]["code"] == "plans_full"
-    assert "₹5,000 plan holds" not in r.json()["detail"]["msg"]
+    async def grant():
+        await state.db().plan_grants.insert_one({"user_id": uid, "plan": "pro", "ends_at": utcnow() + timedelta(days=93)})
+    run(grant())
+    assert client.post("/api/plan", json=body).status_code == 200
+    assert client.get("/api/plan").json()["max"] is None
 
 
 # ---- Autopilot ----------------------------------------------------------------------------------------------

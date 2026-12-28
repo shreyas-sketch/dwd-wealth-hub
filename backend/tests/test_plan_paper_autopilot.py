@@ -10,7 +10,7 @@ PLAN = {"goal_name": "Kids' education", "target_inr": 2_500_000, "lump_sum_inr":
 
 
 def test_plan_scenarios_and_limits(client):
-    qa_login(client, plan="lite")
+    qa_login(client)                                     # ₹5,000 plan
     p = client.post("/api/plan", json=PLAN).json()
     assert [a["symbol"] for a in p["allocation"]] == ["BTC", "ETH", "SOL"]          # the 50% base (4 Dec)
     assert [(x["key"], x["pct"]) for x in p["parts"]] == [("base", 50), ("income", 35), ("trading", 10), ("meme", 5)]
@@ -20,11 +20,10 @@ def test_plan_scenarios_and_limits(client):
     assert sc["bad"]["annual_pct"] < 0 and sc["bad"]["end_value_inr"] < 350000
     assert sc["good"]["end_value_inr"] > sc["average"]["end_value_inr"] > 350000
     assert len(p["yearly"]) == 5
-    for _ in range(4):                                   # 5 crypto plans for every member (4 Dec)
+    for _ in range(7):                                   # no limit on the ₹5,000 plan (28 Dec)
         assert client.post("/api/plan", json=PLAN).status_code == 200
-    r = client.post("/api/plan", json=PLAN)
-    assert r.status_code == 400 and r.json()["detail"]["code"] == "plans_full" and "5" in r.json()["detail"]["msg"]
-    assert client.get("/api/plan").json()["max"] == 5
+    got = client.get("/api/plan").json()
+    assert got["max"] is None and len(got["plans"]) == 8
 
 
 def test_paper_start_trade_and_free_lock(client):

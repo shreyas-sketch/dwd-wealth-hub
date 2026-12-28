@@ -44,7 +44,7 @@ airdrops, nftgames, autopilot, chart, ask, baskets, radar, calendar, p2p, news`
  "features": {"xray": true, "ask": true, ...},
  "limits": {"xray": {"used": 2, "limit": 30}, "forecast": {...}, "debate": {...}, "chart": {...}, "ask": {...}},
  "autopilot": {"coins": ["BTC"], "frequencies": ["monthly"]},
- "plans_max": 1}
+ "plans_max": 5}
 ```
 
 `GET /plans/catalog` (public) → `{"trial_days": 3, "plans": [{"id": "free|lite|pro", "name", "price_inr", "period": "month", "features": ["line", ...]}]}`
@@ -134,7 +134,7 @@ CryptoPlan:
 ```
 | Method | Path | Body / Returns |
 |---|---|---|
-| GET | /plan | `{plans: [CryptoPlan], max}` |
+| GET | /plan | `{plans: [CryptoPlan], max}` (`max` and `plans_max` are null when unlimited: ₹5,000 plan) |
 | POST | /plan | `{goal_name, target_inr, lump_sum_inr, monthly_inr, years, risk}` → CryptoPlan |
 | PUT / DELETE | /plan/{id} | same body / `{ok}` |
 | GET | /portfolio | `{linked: ["kucoin"], holdings: [{venue, symbol, qty, price_usd, value_usd, value_inr}], total_inr, total_usd, vs_plan: [{symbol, plan_pct, actual_pct}], as_of}` |

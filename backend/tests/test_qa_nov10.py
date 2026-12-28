@@ -207,7 +207,7 @@ PLAN_BODY = {"goal_name": "Flat", "target_inr": 1_000_000, "lump_sum_inr": 50_00
 
 
 def test_risk_level_changes_the_projection(client):
-    qa_login(client)                                     # pro trial: 3 plans
+    qa_login(client)                                     # pro trial
     got = {}
     for risk in ("safe", "moderate", "aggressive"):
         p = client.post("/api/plan", json={**PLAN_BODY, "risk": risk}).json()
