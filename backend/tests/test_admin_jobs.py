@@ -33,6 +33,24 @@ def test_pulse_users_grant_trial(client, mdb):
     assert client.get(f"/api/admin/users/{uid}").json()["events"]
 
 
+def test_upgrade_for_three_months(client):
+    """Admin › Users › Upgrade for 3 months: the plan starts now, and a new upgrade replaces the last one."""
+    from datetime import datetime, timedelta, timezone
+    login(client)
+    client.post("/api/auth/logout")
+    qa_login(client, role="admin")
+    uid = client.get("/api/admin/users?q=98765").json()["items"][0]["id"]
+    client.post(f"/api/admin/users/{uid}/trial", json={"days": 0})
+    for plan in ("lite", "pro"):
+        d = client.post(f"/api/admin/users/{uid}/grant", json={"plan": plan, "months": 3}).json()
+        assert (d["plan"]["plan"], d["plan"]["source"]) == (plan, "grant")
+        now = datetime.now(timezone.utc)
+        live = [g for g in d["grants"] if datetime.fromisoformat(g["ends_at"].replace("Z", "+00:00")) > now]
+        assert [g["plan"] for g in live] == [plan]
+        left = datetime.fromisoformat(live[0]["ends_at"].replace("Z", "+00:00")) - now
+        assert timedelta(days=89) < left < timedelta(days=94)
+
+
 def test_flags_settings_vendors(client):
     qa_login(client, role="admin")
     items = client.get("/api/admin/flags").json()["items"]
