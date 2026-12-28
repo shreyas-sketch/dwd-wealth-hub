@@ -10,6 +10,7 @@ import PhoneField, { EMPTY_PHONE, phoneError } from "../components/PhoneField";
 import { AdminLoadable, dt, Table, useAdmin } from "./shared";
 
 const PLAN_TONE = { free: "muted", lite: "gold", pro: "solid" };
+const UPGRADE_MONTHS = 3;
 
 function Usage({ usage }) {
   if (!usage || typeof usage !== "object") return <p className="text-sm text-bz-muted">No usage yet.</p>;
@@ -44,6 +45,15 @@ function Detail({ id, onClose }) {
       setMsg("Saved."); q.refetch(); qc.invalidateQueries({ queryKey: ["admin", "users"] });
     } catch (e) { setErr(apiError(e)); } finally { setBusy(null); }
   };
+  // One tap for the usual upgrade. A new grant replaces the current one, so say so before it's cut short.
+  const upgrade = async (plan) => {
+    const notes = [`${u.name || u.phone || "This member"} gets the ${PLAN_LABEL[plan]} for ${UPGRADE_MONTHS} months from today. No payment is taken.`];
+    if (granted) notes.push(`This replaces their current ${PLAN_LABEL[granted.plan]} grant, which runs to ${hdate(granted.ends_at)}.`);
+    if (p.paid_until) notes.push("Their paid subscription keeps running and isn't cancelled.");
+    if (await confirm({ title: `Upgrade to the ${PLAN_LABEL[plan]}?`, body: notes.join(" "), confirmLabel: `Upgrade for ${UPGRADE_MONTHS} months` })) {
+      await run(`upgrade-${plan}`, "grant", { plan, months: UPGRADE_MONTHS });
+    }
+  };
   const changePhone = async (swap = false) => {
     setMsg(""); setErr("");
     const bad = phoneError(phone);
@@ -68,6 +78,7 @@ function Detail({ id, onClose }) {
   const u = d.user || {};
   const p = d.plan || {};
   const revoked = u.status === "revoked";
+  const granted = (d.grants || []).find((g) => new Date(g.ends_at) > new Date());
   return (
     <Sheet open={!!id} onClose={onClose} title={u.name || u.phone || "User"} wide>
       {q.isLoading ? <Skeleton lines={6} /> : q.isError ? <p className="text-sm text-bz-miss">{apiError(q.error)}</p> : (
@@ -76,15 +87,22 @@ function Detail({ id, onClose }) {
             <div><span className="text-bz-muted">Phone</span> <b>{u.phone || "—"}</b>{u.email ? <span className="text-bz-muted"> · {u.email}</span> : null}</div>
             <div><span className="text-bz-muted">Joined</span> {dt(u.created_at)} · <span className="text-bz-muted">role</span> {u.role || "user"}{u.status ? <> · <Chip tone={revoked ? "bear" : "bull"}>{u.status}</Chip></> : null}</div>
             <div className="flex items-center gap-2 flex-wrap"><span className="text-bz-muted">Plan</span> <Chip tone={PLAN_TONE[p.plan] || "muted"}>{p.label || PLAN_LABEL[p.plan] || p.plan || "free"}</Chip>
-              <span className="text-bz-muted">{p.source}{p.trial_ends_at ? ` · trial to ${hdate(p.trial_ends_at)}` : ""}{p.paid_until ? ` · paid to ${hdate(p.paid_until)}` : ""}</span></div>
+              <span className="text-bz-muted">{p.source}{p.trial_ends_at ? ` · trial to ${hdate(p.trial_ends_at)}` : ""}{p.paid_until ? ` · paid to ${hdate(p.paid_until)}` : ""}{granted ? ` · ${PLAN_LABEL[granted.plan]} granted to ${hdate(granted.ends_at)}` : ""}</span></div>
           </div>
           <Card inset className="space-y-4">
+            <div>
+              <Label>Upgrade for {UPGRADE_MONTHS} months</Label>
+              <div className="flex flex-wrap gap-2">
+                {["lite", "pro"].map((x) => <Button key={x} onClick={() => upgrade(x)} loading={busy === `upgrade-${x}`} disabled={!!busy} data-testid={`admin-upgrade-${x}`}>{PLAN_LABEL[x]}</Button>)}
+              </div>
+              <p className="text-[13px] text-bz-muted mt-1">Starts today, with no payment. For any other length, use the form below.</p>
+            </div>
             <div>
               <Label>Grant a plan</Label>
               <div className="flex flex-wrap gap-2 items-end">
                 <Field label="Plan" className="w-40"><Select value={grant.plan} onChange={(e) => setGrant({ ...grant, plan: e.target.value })}>{["lite", "pro", "free"].map((x) => <option key={x} value={x}>{PLAN_LABEL[x]}</option>)}</Select></Field>
                 <Field label="Months" className="w-28"><Input type="number" min="1" value={grant.months} onChange={(e) => setGrant({ ...grant, months: Number(e.target.value) })} /></Field>
-                <Button onClick={() => run("grant", "grant", grant)} loading={busy === "grant"} data-testid="admin-grant">Grant</Button>
+                <Button variant="secondary" onClick={() => run("grant", "grant", grant)} loading={busy === "grant"} data-testid="admin-grant">Grant</Button>
               </div>
             </div>
             <div>
